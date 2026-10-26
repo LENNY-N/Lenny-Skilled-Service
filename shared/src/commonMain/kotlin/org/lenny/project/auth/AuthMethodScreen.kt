@@ -4,11 +4,19 @@ package org.lenny.project.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.google_icon
+import lenny.shared.generated.resources.mail_icon
+import lenny.shared.generated.resources.phone_icon
+import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.theme.background
+import org.lenny.project.utils.TopBar
+
 
 enum class AuthMode {
     SIGN_UP,
@@ -46,9 +54,9 @@ fun AuthMethodScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        AuthTopBar(
+        TopBar(
             title = title,
-            onBack = if (isSignUp) null else onBack
+            onBack =  onBack
         )
 
         Column(
@@ -68,10 +76,11 @@ fun AuthMethodScreen(
 
             AuthMethodItem(
                 title = "Continue with Google",
-                symbol = "G",
+                symbol = Res.drawable.google_icon,
                 isGoogle = true,
                 onClick = onGoogleClick
             )
+
 
             Spacer(Modifier.height(18.dp))
 
@@ -84,7 +93,7 @@ fun AuthMethodScreen(
                     "Sign up with Email"
                 else
                     "Sign in with Email",
-                symbol = "✉",
+                symbol = Res.drawable.mail_icon,
                 onClick = onEmailClick
             )
 
@@ -95,7 +104,7 @@ fun AuthMethodScreen(
                     "Sign up with Phone Number"
                 else
                     "Sign in with Phone Number",
-                symbol = "▯",
+                symbol = Res.drawable.phone_icon,
                 onClick = onPhoneClick
             )
         }

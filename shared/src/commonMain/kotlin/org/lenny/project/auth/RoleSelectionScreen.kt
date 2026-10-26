@@ -14,12 +14,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.arrow
+import lenny.shared.generated.resources.provider_icon
+import lenny.shared.generated.resources.search_icon
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.theme.border
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.text
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.primary
+import org.lenny.project.theme.text_gray
 
 @Composable
 fun RoleSelectionScreen(
@@ -58,7 +65,7 @@ fun RoleSelectionScreen(
         Spacer(Modifier.height(32.dp))
 
         RoleCard(
-            symbol = "☷",
+            symbol = Res.drawable.search_icon,
             label = "Customer",
             title = "I need a service",
             description = "Find skilled providers or post a job and receive proposals.",
@@ -69,7 +76,7 @@ fun RoleSelectionScreen(
         Spacer(Modifier.height(14.dp))
 
         RoleCard(
-            symbol = "▣",
+            symbol = Res.drawable.provider_icon,
             label = "Service Provider",
             title = "I provide services",
             description = "Receive service requests, find available jobs and submit proposals.",
@@ -77,33 +84,6 @@ fun RoleSelectionScreen(
             onClick = onProviderClick
         )
 
-        Spacer(Modifier.height(26.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    softSurface,
-                    RoundedCornerShape(9.dp)
-                )
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "♧",
-                color = primary,
-                fontSize = 19.sp
-            )
-
-            Spacer(Modifier.width(12.dp))
-
-            Text(
-                text = "You can add or switch trade profiles anytime later from account settings.",
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = secondaryText
-            )
-        }
 
         Spacer(Modifier.height(30.dp))
 
@@ -119,7 +99,7 @@ fun RoleSelectionScreen(
 
 @Composable
 private fun RoleCard(
-    symbol: String,
+    symbol: DrawableResource,
     label: String,
     title: String,
     description: String,
@@ -140,21 +120,13 @@ private fun RoleCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            Box(
-                modifier = Modifier
-                    .size(43.dp)
-                    .background(
-                        softSurface,
-                        RoundedCornerShape(9.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = symbol,
-                    fontSize = 22.sp,
-                    color = primary
-                )
-            }
+
+            Icon(
+                painter= painterResource(symbol),
+                "$label icon",
+                modifier=Modifier.size(43.dp),
+                tint = Color.Unspecified
+            )
 
             Spacer(Modifier.weight(1f))
 
@@ -170,16 +142,6 @@ private fun RoleCard(
                     .padding(horizontal = 9.dp, vertical = 4.dp)
             )
 
-            Spacer(Modifier.width(9.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .background(
-                        border,
-                        RoundedCornerShape(50)
-                    )
-            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -213,10 +175,11 @@ private fun RoleCard(
                 modifier = Modifier.weight(1f)
             )
 
-            Text(
-                text = "→",
-                fontSize = 19.sp,
-                color = primary
+            Icon(
+                painter = painterResource(Res.drawable.arrow),
+                "back arrow",
+                modifier = Modifier.size(12.dp),
+                tint = secondaryText
             )
         }
     }

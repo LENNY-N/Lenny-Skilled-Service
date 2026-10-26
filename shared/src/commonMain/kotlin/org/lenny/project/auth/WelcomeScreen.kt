@@ -7,10 +7,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -26,6 +30,7 @@ import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.primary
 import org.lenny.project.theme.background
+import org.lenny.project.utils.TopBarInitial
 
 @Composable
 fun WelcomeScreen(
@@ -41,49 +46,18 @@ fun WelcomeScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        TopBarInitial(Modifier)
+
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(57.dp)
-                .padding(horizontal = 16.dp),
+            modifier = Modifier,
             verticalAlignment = Alignment.CenterVertically
         ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(28.dp)
-//                    .background(
-//                        color = primary,
-//                        shape = RoundedCornerShape(5.dp)
-//                    ),
-//                contentAlignment = Alignment.Center
-//            ) {
-//                Text(
-//                    text = "L",
-//                    color = surface,
-//                    fontWeight = FontWeight.Bold
-//                )
-//            }
-            Image(
-                painter = painterResource(Res.drawable.main_logo),
-                "main logo",
-                modifier= Modifier.size(28.dp)
+            Icon(
+                painter = painterResource(Res.drawable.arrow),
+                "Arrow",
+                modifier = Modifier.size(12.dp).rotate(180f),
+                tint = secondaryText
             )
-
-            Spacer(Modifier.width(10.dp))
-
-            Text(
-                text = "Service Onboarding",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = text
-            )
-        }
-
-        HorizontalDivider(color = border)
-
-        Row(modifier=Modifier,
-            verticalAlignment = Alignment.CenterVertically){
-            Image(painter = painterResource(Res.drawable.arrow),"Arrow")
             Spacer(modifier.height(4.dp))
             Text(
                 text = "Roles",

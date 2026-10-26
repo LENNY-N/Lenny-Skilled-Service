@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.main_logo
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.theme.border
 import org.lenny.project.theme.softSurface
@@ -72,44 +73,7 @@ fun AuthButton(
     }
 }
 
-@Composable
-fun AuthTopBar(
-    title: String,
-    onBack: (() -> Unit)? = null
-) {
-    Column {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = text
-            )
 
-            if (onBack != null) {
-                Text(
-                    text = "‹",
-                    fontSize = 32.sp,
-                    color = text,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .clickable(onClick = onBack)
-                        .padding(horizontal = 20.dp)
-                )
-            }
-        }
-
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = border
-        )
-    }
-}
 
 @Composable
 fun AuthHeader(
@@ -125,7 +89,7 @@ fun AuthHeader(
             text = title,
             fontSize = 25.sp,
             fontWeight = FontWeight.SemiBold,
-            color =text,
+            color = text,
             textAlign = TextAlign.Center
         )
 
@@ -135,7 +99,7 @@ fun AuthHeader(
             text = subtitle,
             fontSize = 13.sp,
             lineHeight = 19.sp,
-            color =secondaryText,
+            color = secondaryText,
             textAlign = TextAlign.Center
         )
     }
@@ -144,7 +108,7 @@ fun AuthHeader(
 @Composable
 fun AuthMethodItem(
     title: String,
-    symbol: String,
+    symbol: DrawableResource,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isGoogle: Boolean = false
@@ -159,25 +123,14 @@ fun AuthMethodItem(
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(35.dp)
-                .background(
-                    if (isGoogle) Color.White
-                    else softSurface,
-                    RoundedCornerShape(10.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = symbol,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isGoogle)
-                    Color(0xFF4285F4)
-                else primary
-            )
-        }
+
+        Icon(
+            painter = painterResource(symbol),
+            contentDescription = "$title icon",
+            modifier = Modifier.size(35.dp),
+            tint = Color.Unspecified
+
+        )
 
         Spacer(Modifier.width(12.dp))
 
@@ -274,7 +227,7 @@ fun LennyLogo(
         Image(
             painter = painterResource(Res.drawable.main_logo),
             "main logo",
-            modifier= Modifier.size(60.dp)
+            modifier = Modifier.size(60.dp)
         )
     }
 }
