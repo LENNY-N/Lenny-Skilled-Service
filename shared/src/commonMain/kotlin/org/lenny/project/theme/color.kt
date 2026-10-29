@@ -11,6 +11,7 @@ val text = Color(0xFF202322)
 val secondaryText = Color(0xFF68758A)
 val border = Color(0xFFE9ECE9)
 val surface = Color.White
+val darkerSurface=Color(0xffF4F3F0)
 val softSurface = Color(0xFFF3F3F1)
  val errorRed = Color(0xFFD93036)
  val lightRed = Color(0xFFFFEFED)

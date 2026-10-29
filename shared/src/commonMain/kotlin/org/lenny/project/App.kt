@@ -8,24 +8,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import org.lenny.project.auth.AuthFlowExample
-import org.lenny.project.onboarding.OnboardingScreen
-import org.lenny.project.onboarding.SplashScreen
+import org.lenny.project.catalog.ScreenCatalogScreen
 
 @Composable
 @Preview
 fun App() {
-    var showSplash by remember { mutableStateOf(false) }
+    // Set to true to view all screens in the developer Screen Catalog
+    var showCatalog by remember { mutableStateOf(true) }
 
     MaterialTheme {
-//        if (showSplash) {
-//            SplashScreen()
-//        } else {
-//            OnboardingScreen(
-//                onFinished = {
-//                    // Navigate to authentication
-//                }
-//            )
-//        }
-        AuthFlowExample()
+        if (showCatalog) {
+            ScreenCatalogScreen(
+                onExitCatalog = { showCatalog = false }
+            )
+        } else {
+            AuthFlowExample()
+        }
     }
 }
+

@@ -45,7 +45,7 @@ fun SignUpScreen(
     AuthLayout(
         title = "Sign Up",
         heading = "Create your account",
-        description = "Enter your email and create a secure password to\nbook certified specialists.",
+        description = "Enter your email and create a secure password to book certified specialists.",
         onBack = onBack
     ) {
         FieldLabel("Email Address")

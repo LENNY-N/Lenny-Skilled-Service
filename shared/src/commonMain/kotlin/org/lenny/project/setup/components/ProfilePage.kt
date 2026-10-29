@@ -1,0 +1,62 @@
+package org.lenny.project.setup.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.lenny.project.theme.background
+import org.lenny.project.theme.primary
+import org.lenny.project.theme.text
+import org.lenny.project.utils.TopBar
+
+@Composable
+fun ProfilePage(
+    title: String,
+    subtitle: String,
+    onBack: () -> Unit,
+    buttonText: String,
+    onContinue: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(background).statusBarsPadding()) {
+        TopBar(title = title, onBack = onBack)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                subtitle,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = text,
+                lineHeight = 27.sp
+            )
+            content()
+        }
+//        HorizontalDivider(color = border)
+        Button(
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                .height(48.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = primary)
+        ) { Text(buttonText) }
+    }
+}

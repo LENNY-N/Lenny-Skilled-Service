@@ -1,6 +1,7 @@
 package org.lenny.project.setup
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,10 +17,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.add_icon
+import lenny.shared.generated.resources.add_image_icon_2
+import org.lenny.project.setup.components.CvUploadSection
 import org.lenny.project.theme.primary
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.text
+import org.lenny.project.setup.components.ProfilePage
+import org.lenny.project.setup.components.Hint
+import org.lenny.project.setup.components.PreviousWorkCard
+import org.lenny.project.setup.components.QualificationCard
+import org.lenny.project.setup.components.Section
+import org.lenny.project.setup.components.SectionAddButton
+import org.lenny.project.setup.components.cardShape
 
 
 @Composable
@@ -40,7 +52,7 @@ fun ProviderExperienceScreen(
         "Provider Profile Setup",
         "Experience & Qualifications",
         onBack,
-        "Continue  →",
+        "Continue",
         onContinue
     ) {
         Hint("Showcase your background, trade credentials, and past work to establish trust with local clients in Addis Ababa.")
@@ -48,87 +60,76 @@ fun ProviderExperienceScreen(
             "CV / Resume",
             "Upload your CV or resume to highlight work experience and professional expertise."
         )
-        OutlinedButton(
-            onClick = onPickCv,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(9.dp)
-        ) {
-            Text("▧  Upload CV / Resume", color = primary)
-        }
-        Hint("PDF recommended. Attached documents should be validated by your backend.")
+        CvUploadSection { }
+        Hint("ⓘ PDF recommended. Attached documents should be validated by your backend.")
         Section(
             "Certifications & Qualifications",
             "Add relevant professional certificates, training, or trade qualifications."
         )
-        OutlinedButton(
-            onClick = onAddQualification,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("+ Add Qualification", color = primary) }
-        qualifications.forEachIndexed { index, item ->
-            Column(
-                Modifier.fillMaxWidth().background(surface, cardShape)
-                    .padding(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            item.title,
-                            fontWeight = FontWeight.SemiBold,
-                            color = text
-                        )
-                        Hint(item.issuer)
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Section(
+                "Certifications & Qualifications",
+                "Add relevant professional certificates, training, or trade qualifications."
+            )
+
+            SectionAddButton(
+                label = "Add Qualification",
+                icon = Res.drawable.add_icon,
+                onClick = onAddQualification
+            )
+
+            qualifications.forEachIndexed { index, item ->
+                QualificationCard(
+                    title = item.title,
+                    issuer = item.issuer,
+                    issueYear = "", // Map to item.issueYear
+                    hasDocument = true, // Map to document presence
+                    onEdit = {
+                        // Open qualification editor for index
+                    },
+                    onRemove = {
+                        onRemoveQualification(index)
+                    },
+                    onViewDocument = {
+                        // Open this qualification's document
                     }
-                    TextButton(onClick = { onRemoveQualification(index) }) {
-                        Text(
-                            "Remove",
-                            color = primary
-                        )
-                    }
-                }
-                TextButton(onClick = onPickQualificationDocument) {
-                    Text(
-                        "▧ Attach Document",
-                        color = primary
-                    )
-                }
+                )
             }
-        }
-        Spacer(Modifier.height(4.dp))
-        Section(
-            "Previous Work",
-            "Showcase examples that demonstrate experience and craftsmanship."
-        )
-        OutlinedButton(
-            onClick = onAddWork,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("+ Add Previous Work", color = primary) }
-        work.forEachIndexed { index, item ->
-            Column(
-                Modifier.fillMaxWidth().background(surface, cardShape)
-                    .padding(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            item.title,
-                            fontWeight = FontWeight.SemiBold,
-                            color = text
-                        )
-                        Hint(item.description)
+
+            Spacer(Modifier.height(4.dp))
+
+            Section(
+                "Previous Work",
+                "Show customers real examples of completed trade services and craftsmanship."
+            )
+
+            SectionAddButton(
+                label = "Add Previous Work",
+                icon = Res.drawable.add_image_icon_2,
+                onClick = onAddWork
+            )
+
+            work.forEachIndexed { index, item ->
+                PreviousWorkCard(
+                    title = item.title,
+                    description = item.description,
+                    category = "", // Map to item.category
+                    location = "", // Map to item.location
+                    photo = null, // Map to an image Painter
+                    photoCount = 0, // Map to item.photos.size
+                    onEdit = {
+                        // Open work editor for index
+                    },
+                    onRemove = {
+                        onRemoveWork(index)
+                    },
+                    onPhotoClick = {
+                        // Open photo gallery for this work
                     }
-                    TextButton(onClick = { onRemoveWork(index) }) {
-                        Text(
-                            "Remove",
-                            color = primary
-                        )
-                    }
-                }
-                TextButton(onClick = onPickWorkPhoto) {
-                    Text(
-                        "▧ Add Work Photo",
-                        color = primary
-                    )
-                }
+                )
             }
         }
         TextButton(

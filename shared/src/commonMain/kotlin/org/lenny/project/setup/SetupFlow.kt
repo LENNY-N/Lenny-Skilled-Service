@@ -33,7 +33,7 @@ fun ProfileSetupFlow(
     var fullName by remember { mutableStateOf("") }
     var district by remember { mutableStateOf("Bole / Megenagna") }
     var language by remember { mutableStateOf("English") }
-    var skills by remember { mutableStateOf(setOf("Pipe Installation", "Leak Detection")) }
+    var skills by remember { mutableStateOf(listOf("Pipe Installation", "Leak Detection")) }
     var price by remember { mutableStateOf("450") }
     var bio by remember { mutableStateOf("") }
     var verificationType by remember { mutableStateOf("Government ID") }
@@ -51,7 +51,7 @@ fun ProfileSetupFlow(
     var workDescription by remember { mutableStateOf("") }
     var showQualificationForm by remember { mutableStateOf(false) }
     var showWorkForm by remember { mutableStateOf(false) }
-
+var category by remember { mutableStateOf("Plumbing") }
     when {
         !isProvider -> CustomerProfileSetupScreen(
             fullName = fullName, onNameChange = { fullName = it },
@@ -62,7 +62,7 @@ fun ProfileSetupFlow(
             onBack = onBackToAuth, onContinue = onComplete
         )
 
-        page == 0 -> ProviderProfessionalScreen(
+        page == 0 -> ProviderProfileSetUpScreen(
             fullName = fullName, onNameChange = { fullName = it },
             phone = verifiedPhone,
             district = district, onDistrictChange = { district = it },
@@ -71,7 +71,8 @@ fun ProfileSetupFlow(
             price = price, onPriceChange = { price = it },
             bio = bio, onBioChange = { bio = it },
             onPickPhoto = onPickProfilePhoto, onTakePhoto = onTakeProfilePhoto,
-            onBack = onBackToAuth, onContinue = { page = 1 }
+            onBack = onBackToAuth, onContinue = { page = 1 }, onCategoryChanged = {},
+            category = category
         )
 
         page == 1 -> ProviderVerificationScreen(
