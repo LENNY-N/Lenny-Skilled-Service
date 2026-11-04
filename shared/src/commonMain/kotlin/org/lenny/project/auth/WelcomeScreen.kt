@@ -43,7 +43,7 @@ fun WelcomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(background)
-            .statusBarsPadding()
+
             .navigationBarsPadding()
     ) {
         TopBarInitial(Modifier)

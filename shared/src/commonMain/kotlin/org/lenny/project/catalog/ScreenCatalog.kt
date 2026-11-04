@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import org.lenny.project.auth.*
+import org.lenny.project.home.JobFlowPage
+import org.lenny.project.home.components.JobPostingFlow
+import org.lenny.project.home.components.StartJobSheet
 import org.lenny.project.onboarding.OnboardingScreen
 import org.lenny.project.onboarding.SplashScreen
 import org.lenny.project.setup.*
@@ -33,7 +36,9 @@ enum class ScreenCategory(val label: String, val badgeColor: Color) {
     ONBOARDING("Onboarding", Color(0xFFE67E22)),
     AUTH("Authentication", Color(0xFF2980B9)),
     SETUP("Profile Setup", Color(0xFF27AE60)),
-    FLOWS("Full Flows", Color(0xFF8E44AD))
+    FLOWS("Full Flows", Color(0xFF8E44AD)),
+    JOBS("Customer Jobs", primaryDark)
+
 }
 
 /**
@@ -140,13 +145,41 @@ enum class CatalogScreen(
         title = "Provider Profile Setup Flow",
         category = ScreenCategory.FLOWS,
         description = "All 4 multi-step provider setup wizard screens linked sequentially"
+    ),
+
+    CUSTOMER_HOME(
+        title = "Customer Home",
+        category = ScreenCategory.JOBS,
+        description = "Customer dashboard, current jobs and services"
+    ),
+
+    START_JOB(
+        title = "Start Job Bottom Sheet",
+        category = ScreenCategory.JOBS,
+        description = "Choose between assisted and manual posting"
+    ),
+
+    DESCRIBE_ISSUE(
+        title = "Describe Issue",
+        category = ScreenCategory.JOBS,
+        description = "Describe a problem and attach photos"
+    ),
+
+    SERVICE_DETAILS(
+        title = "Service Details",
+        category = ScreenCategory.JOBS,
+        description = "Job classification, scheduling, budget and location"
+    ),
+
+    FLOW_POST_JOB(
+        title = "Full Post a Job Flow",
+        category = ScreenCategory.FLOWS,
+        description = "Interactive customer job posting flow"
     )
+
 }
 
-/**
- * ScreenCatalogScreen: Developer Gallery to inspect and test every screen directly
- * without navigating through other screens.
- */
+
 @Composable
 fun ScreenCatalogScreen(
     onExitCatalog: (() -> Unit)? = null
@@ -176,9 +209,7 @@ fun ScreenCatalogScreen(
     }
 }
 
-/**
- * Main catalog menu list with search and categories
- */
+
 @Composable
 private fun CatalogHome(
     onSelectScreen: (CatalogScreen) -> Unit,
@@ -189,10 +220,11 @@ private fun CatalogHome(
 
     val filteredScreens = remember(searchQuery, selectedCategory) {
         CatalogScreen.values().filter { screen ->
-            val matchesCategory = (selectedCategory == ScreenCategory.ALL || screen.category == selectedCategory)
+            val matchesCategory =
+                (selectedCategory == ScreenCategory.ALL || screen.category == selectedCategory)
             val matchesSearch = searchQuery.isBlank() ||
-                screen.title.contains(searchQuery, ignoreCase = true) ||
-                screen.description.contains(searchQuery, ignoreCase = true)
+                    screen.title.contains(searchQuery, ignoreCase = true) ||
+                    screen.description.contains(searchQuery, ignoreCase = true)
             matchesCategory && matchesSearch
         }
     }
@@ -294,7 +326,10 @@ private fun CatalogHome(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = if (isSelected) primary else softSurface,
-                            border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, border),
+                            border = if (isSelected) null else androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                border
+                            ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
                                 .clickable { selectedCategory = category }
@@ -319,7 +354,10 @@ private fun CatalogHome(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isSelected) Color.White else secondaryText,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        modifier = Modifier.padding(
+                                            horizontal = 5.dp,
+                                            vertical = 1.dp
+                                        )
                                     )
                                 }
                             }
@@ -635,7 +673,15 @@ private fun ScreenPreviewHost(
             var fullName by remember { mutableStateOf("Abebe Bekele") }
             var district by remember { mutableStateOf("Bole / Megenagna") }
             var language by remember { mutableStateOf("English") }
-            var skills by remember { mutableStateOf(listOf("Pipe Installation", "Leak Detection", "Bathroom Fitting")) }
+            var skills by remember {
+                mutableStateOf(
+                    listOf(
+                        "Pipe Installation",
+                        "Leak Detection",
+                        "Bathroom Fitting"
+                    )
+                )
+            }
             var price by remember { mutableStateOf("450") }
             var bio by remember { mutableStateOf("Experienced certified specialist serving the greater Addis Ababa area.") }
             var category by remember { mutableStateOf("Plumbing") }
@@ -658,8 +704,8 @@ private fun ScreenPreviewHost(
                 onTakePhoto = { },
                 onBack = { onBackToCatalog() },
                 onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_VERIFICATION) },
-                category=category,
-                onCategoryChanged = {category=it}
+                category = category,
+                onCategoryChanged = { category = it }
             )
         }
 
@@ -705,8 +751,14 @@ private fun ScreenPreviewHost(
             var workList by remember {
                 mutableStateOf(
                     listOf(
-                        PreviousWork("Bole Villa Piping", "Full plumbing renovation and sanitary fixtures"),
-                        PreviousWork("Commercial Plaza", "Emergency pipe leak repairs & maintenance")
+                        PreviousWork(
+                            "Bole Villa Piping",
+                            "Full plumbing renovation and sanitary fixtures"
+                        ),
+                        PreviousWork(
+                            "Commercial Plaza",
+                            "Emergency pipe leak repairs & maintenance"
+                        )
                     )
                 )
             }
@@ -754,5 +806,57 @@ private fun ScreenPreviewHost(
                 onComplete = { onBackToCatalog() }
             )
         }
+
+        CatalogScreen.CUSTOMER_HOME -> {
+            JobPostingFlow(
+                initialPage = JobFlowPage.HOME
+            )
+        }
+
+        CatalogScreen.START_JOB -> {
+            var showSheet by remember {
+                mutableStateOf(true)
+            }
+
+            Box(Modifier.fillMaxSize()) {
+                Button(
+                    onClick = { showSheet = true },
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    Text("Open Start Job")
+                }
+            }
+
+            if (showSheet) {
+                StartJobSheet(
+                    onDismiss = { showSheet = false },
+                    onHelpMeChoose = {
+                        onNavigateToScreen(CatalogScreen.DESCRIBE_ISSUE)
+                    },
+                    onChooseMyself = {
+                        onNavigateToScreen(CatalogScreen.SERVICE_DETAILS)
+                    }
+                )
+            }
+        }
+
+        CatalogScreen.DESCRIBE_ISSUE -> {
+            JobPostingFlow(
+                initialPage = JobFlowPage.DESCRIBE
+            )
+        }
+
+
+
+        CatalogScreen.SERVICE_DETAILS -> {
+            JobPostingFlow(
+                initialPage = JobFlowPage.DETAILS
+            )
+        }
+
+        CatalogScreen.FLOW_POST_JOB -> {
+            JobPostingFlow()
+        }
+
     }
 }

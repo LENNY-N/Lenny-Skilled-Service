@@ -62,10 +62,6 @@ fun ProviderExperienceScreen(
         )
         CvUploadSection { }
         Hint("ⓘ PDF recommended. Attached documents should be validated by your backend.")
-        Section(
-            "Certifications & Qualifications",
-            "Add relevant professional certificates, training, or trade qualifications."
-        )
 
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp)
