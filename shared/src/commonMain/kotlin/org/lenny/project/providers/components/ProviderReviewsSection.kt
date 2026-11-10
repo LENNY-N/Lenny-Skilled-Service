@@ -1,0 +1,95 @@
+package org.lenny.project.providers.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.review_icon
+import org.lenny.project.home.ProviderReview
+import org.lenny.project.home.components.IconText
+import org.lenny.project.theme.primary
+import org.lenny.project.theme.secondaryText
+import org.lenny.project.theme.surface
+import org.lenny.project.theme.text
+
+@Composable
+fun ProviderReviewsSection(
+    rating: Float,
+    reviewCount: Int,
+    reviews: List<ProviderReview>,
+    onViewAllReviews: () -> Unit,
+    modifier: Modifier = Modifier,
+    ratingCounts: Map<Int, Int> = emptyMap(),
+    reviewLocations: Map<String, String> = emptyMap()
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = surface,
+        shadowElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IconText(
+                icon = Res.drawable.review_icon,
+                text = "Ratings & Reviews",
+                textColor = text,
+                tint = primary,
+                fontSize = 16,
+                fontWeight = FontWeight.SemiBold
+            )
+
+           ProviderRatingSummary(
+                rating = rating,
+                reviewCount = reviewCount,
+                ratingCounts = mapOf(
+                    5 to 32,
+                    4 to 4,
+                    3 to 1,
+                    2 to 0,
+                    1 to 0
+                )
+            )
+
+            reviews.take(2).forEach { review ->
+           ReviewCard(
+                    review = review,
+                    location = reviewLocations[review.id]
+                )
+            }
+
+            if (reviewCount > 2) {
+                TextButton(
+                    onClick = onViewAllReviews,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "View All $reviewCount Reviews →",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primary
+                    )
+                }
+            }
+
+            Text(
+                text = "Reviews can only be submitted by verified customers who completed an agreement through LENNY.",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                fontSize = 10.sp,
+                lineHeight = 15.sp,
+                color = secondaryText
+            )
+        }
+    }
+}

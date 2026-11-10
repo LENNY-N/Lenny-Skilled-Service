@@ -19,12 +19,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.kitchen_work_image
+import lenny.shared.generated.resources.plumbing_icon
 import org.lenny.project.auth.*
+import org.lenny.project.home.ActiveJob
+import org.lenny.project.home.FilterState
+import org.lenny.project.home.JobDraft
 import org.lenny.project.home.JobFlowPage
+import org.lenny.project.home.JobStatus
+import org.lenny.project.home.PostJobDetailsScreen
+import org.lenny.project.home.Provider
+import org.lenny.project.home.ProviderHomeScreen
+import org.lenny.project.home.ProviderReview
+import org.lenny.project.home.ServiceInvitation
+import org.lenny.project.home.Proposal
+import org.lenny.project.home.components.FindProviderFlow
 import org.lenny.project.home.components.JobPostingFlow
 import org.lenny.project.home.components.StartJobSheet
+import org.lenny.project.jobs.CustomerConfirmedJobScreen
+import org.lenny.project.jobs.CustomerInProgressJobScreen
+import org.lenny.project.jobs.JobConfirmationScreen
+import org.lenny.project.jobs.JobPostedScreen
+import org.lenny.project.jobs.ProviderConfirmedJobScreen
+import org.lenny.project.jobs.ProviderInProgressJobScreen
+import org.lenny.project.jobs.ReviewServiceInvitationScreen
 import org.lenny.project.onboarding.OnboardingScreen
 import org.lenny.project.onboarding.SplashScreen
+import org.lenny.project.proposals.AcceptedProposalDetails
+import org.lenny.project.proposals.ProposalAcceptedScreen
+import org.lenny.project.proposals.ProposalDetailsScreen
+import org.lenny.project.proposals.ReceivedProposalsScreen
+import org.lenny.project.providers.matchesFilters
 import org.lenny.project.setup.*
 import org.lenny.project.theme.*
 
@@ -153,6 +179,12 @@ enum class CatalogScreen(
         description = "Customer dashboard, current jobs and services"
     ),
 
+    PROVIDER_HOME(
+        title = "Provider Home Dashboard",
+        category = ScreenCategory.JOBS,
+        description = "Service provider home with current jobs, recommended tasks, and direct invites (Figma 2001:4870)"
+    ),
+
     START_JOB(
         title = "Start Job Bottom Sheet",
         category = ScreenCategory.JOBS,
@@ -166,16 +198,109 @@ enum class CatalogScreen(
     ),
 
     SERVICE_DETAILS(
-        title = "Service Details",
+        title = "Service Details (Invite Flow)",
         category = ScreenCategory.JOBS,
         description = "Job classification, scheduling, budget and location"
+    ),
+
+    POST_JOB_DETAILS(
+        title = "Post Job Details & Fee",
+        category = ScreenCategory.JOBS,
+        description = "Service details with job posting fee card (ETB 100) and broadcast action (Figma 2001:2212)"
     ),
 
     FLOW_POST_JOB(
         title = "Full Post a Job Flow",
         category = ScreenCategory.FLOWS,
         description = "Interactive customer job posting flow"
+    ),
+
+    // 🔍 Provider Discovery
+    MATCHING_PROVIDERS(
+        title = "Matching Providers",
+        category = ScreenCategory.JOBS,
+        description = "Browse and filter verified providers matching a job request"
+    ),
+
+    FILTER_PROVIDERS(
+        title = "Filter Providers Sheet",
+        category = ScreenCategory.JOBS,
+        description = "Filter providers by distance, rating, availability and hourly rate"
+    ),
+
+    PROVIDER_PROFILE(
+        title = "Provider Profile",
+        category = ScreenCategory.JOBS,
+        description = "Full provider profile with bio, services, ratings and reviews"
+    ),
+
+    REVIEW_INVITATION(
+        title = "Review Service Invitation",
+        category = ScreenCategory.JOBS,
+        description = "Confirm job details and optional message before sending invitation"
+    ),
+
+
+    INVITATION_SENT_CONFIRMATION(
+        title = "Invitation Sent Confirmation",
+        category = ScreenCategory.JOBS,
+        description = "Success screen after sending a provider invitation"
+    ),
+
+    CUSTOMER_CONFIRMED_JOB(
+        title = "Customer: Confirmed Job",
+        category = ScreenCategory.JOBS,
+        description = "Customer view of a confirmed job with provider details and status stepper"
+    ),
+
+    CUSTOMER_IN_PROGRESS_JOB(
+        title = "Customer: In Progress Job",
+        category = ScreenCategory.JOBS,
+        description = "Customer view of an in-progress job with Mark Complete action"
+    ),
+
+    PROVIDER_CONFIRMED_JOB(
+        title = "Provider: Confirmed Job",
+        category = ScreenCategory.JOBS,
+        description = "Provider view of a confirmed job with customer details and Mark In Progress action"
+    ),
+
+    PROVIDER_IN_PROGRESS_JOB(
+        title = "Provider: In Progress Job",
+        category = ScreenCategory.JOBS,
+        description = "Provider view of an in-progress job with Mark Complete action"
+    ),
+
+    FLOW_FIND_PROVIDER(
+        title = "Full Find Provider Flow",
+        category = ScreenCategory.FLOWS,
+        description = "End-to-end provider discovery → invitation → job tracking flow"
+    ),
+
+    RECEIVED_PROPOSALS(
+        title = "Received Proposals",
+        category = ScreenCategory.JOBS,
+        description = "View received proposals, prices, timeline and conditions for a posted job"
+    ),
+
+    PROPOSAL_DETAILS(
+        title = "Proposal Details",
+        category = ScreenCategory.JOBS,
+        description = "In-depth proposal overview, provider scope, direct message, and acceptance"
+    ),
+
+    JOB_POSTED(
+    title = "Job Posted",
+    category = ScreenCategory.FLOWS,
+    description = "Job publishing success, summary and next steps"
+    ),
+
+    PROPOSAL_ACCEPTED(
+    title = "Proposal Accepted",
+    category = ScreenCategory.FLOWS,
+    description = "Accepted proposal, agreement and next steps"
     )
+
 
 }
 
@@ -648,7 +773,7 @@ private fun ScreenPreviewHost(
             )
         }
 
-        // 🛠 Profile Setup Screens (with realistic editable state)
+        // Profile Setup Screens (with realistic editable state)
         CatalogScreen.CUSTOMER_PROFILE -> {
             var fullName by remember { mutableStateOf("Liya Kebede") }
             var district by remember { mutableStateOf("Bole / Atlas") }
@@ -665,7 +790,7 @@ private fun ScreenPreviewHost(
                 onPickPhoto = { },
                 onTakePhoto = { },
                 onBack = { onBackToCatalog() },
-                onContinue = { onBackToCatalog() }
+                onContinue = { onNavigateToScreen(CatalogScreen.CUSTOMER_HOME) }
             )
         }
 
@@ -778,7 +903,7 @@ private fun ScreenPreviewHost(
                 onAddQualification = { },
                 onAddWork = { },
                 onBack = { onBackToCatalog() },
-                onContinue = { onBackToCatalog() }
+                onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_HOME) }
             )
         }
 
@@ -794,7 +919,7 @@ private fun ScreenPreviewHost(
                 isProvider = false,
                 verifiedPhone = "+251 91 123 4567",
                 onBackToAuth = { onBackToCatalog() },
-                onComplete = { onBackToCatalog() }
+                onComplete = { onNavigateToScreen(CatalogScreen.CUSTOMER_HOME) }
             )
         }
 
@@ -803,7 +928,7 @@ private fun ScreenPreviewHost(
                 isProvider = true,
                 verifiedPhone = "+251 91 123 4567",
                 onBackToAuth = { onBackToCatalog() },
-                onComplete = { onBackToCatalog() }
+                onComplete = { onNavigateToScreen(CatalogScreen.PROVIDER_HOME) }
             )
         }
 
@@ -811,6 +936,31 @@ private fun ScreenPreviewHost(
             JobPostingFlow(
                 initialPage = JobFlowPage.HOME
             )
+        }
+
+        CatalogScreen.PROVIDER_HOME -> {
+            var selectedJob by remember { mutableStateOf<ActiveJob?>(null) }
+            if (selectedJob != null) {
+                if (selectedJob!!.status == JobStatus.IN_PROGRESS) {
+                    ProviderInProgressJobScreen(
+                        job = selectedJob!!,
+                        onBack = { selectedJob = null },
+                        onMarkComplete = { selectedJob = null }
+                    )
+                } else {
+                    ProviderConfirmedJobScreen(
+                        job = selectedJob!!,
+                        onBack = { selectedJob = null },
+                        onMarkInProgress = {
+                            selectedJob = selectedJob!!.copy(status = JobStatus.IN_PROGRESS)
+                        }
+                    )
+                }
+            } else {
+                ProviderHomeScreen(
+                    onJobClick = { job -> selectedJob = job }
+                )
+            }
         }
 
         CatalogScreen.START_JOB -> {
@@ -854,9 +1004,326 @@ private fun ScreenPreviewHost(
             )
         }
 
+        CatalogScreen.POST_JOB_DETAILS -> {
+            var draftState by remember {
+                mutableStateOf(
+                    JobDraft(
+                        title = "Kitchen Sink Leak Repair",
+                        category = "Plumbing",
+                        tags = listOf("Plumbing", "Leak Repair"),
+                        description = "My kitchen sink is leaking underneath and water collects inside the cabinet whenever I use it. The drainage pipe seems loose around the PVC joint and drips continuously when the faucet runs.",
+                        aiPrefilled = true,
+                        area = "Bole, Addis Ababa"
+                    )
+                )
+            }
+            PostJobDetailsScreen(
+                draft = draftState,
+                onDraftChange = { draftState = it },
+                onBack = { onBackToCatalog() },
+                onPostJob = { onNavigateToScreen(CatalogScreen.JOB_POSTED) },
+                onPickPhoto = {},
+                postingFee = 100
+            )
+        }
+
         CatalogScreen.FLOW_POST_JOB -> {
             JobPostingFlow()
         }
 
+        // 🔍 Provider Discovery Screens
+        CatalogScreen.MATCHING_PROVIDERS -> {
+            org.lenny.project.providers.MatchingProvidersScreen(
+                jobDraft = JobDraft(
+                    title = "Kitchen Sink Leak Repair",
+                    category = "Plumbing",
+                    area = "Bole, Addis Ababa",
+                    preferredDate = "Tomorrow",
+                    timeWindow = "2:00 PM – 5:00 PM",
+                    budgetMin = "800",
+                    budgetMax = "1200"
+                ),
+                onProviderClick = { onNavigateToScreen(CatalogScreen.PROVIDER_PROFILE) },
+                onInviteClick = { onNavigateToScreen(CatalogScreen.REVIEW_INVITATION) },
+                onBack = { onBackToCatalog() }
+            )
+        }
+
+        CatalogScreen.FILTER_PROVIDERS -> {
+            var showFilter by remember { mutableStateOf(true) }
+            Box(Modifier.fillMaxSize()) {
+                Button(
+                    onClick = { showFilter = true },
+                    modifier = Modifier.align(Alignment.Center)
+                ) { Text("Open Filter") }
+            }
+            if (showFilter) {
+//                FilterBottomSheet(
+//                    filterState = org.lenny.project.home.FilterState(),
+//                    onApply = { showSheet = false },
+//                    onDismiss = { showSheet = false }
+//                )
+                org.lenny.project.providers.components.ProviderFilterSheet(
+                    current = FilterState(),
+                    onApply = {
+                        showFilter = false
+                    },
+                    onDismiss = {
+                        showFilter = false
+                    },
+                    providerCount = { candidateFilters ->
+                        org.lenny.project.providers.mockProviders.count { provider ->
+                            provider.matchesFilters(candidateFilters)
+                        }
+                    }
+
+                )
+            }
+        }
+
+        CatalogScreen.PROVIDER_PROFILE -> {
+            val sampleProvider = Provider(
+                id = "p1",
+                name = "Abebe Alemayehu",
+                trade = "Plumber",
+                rating = 4.8f,
+                reviewCount = 42,
+                distanceKm = 1.2f,
+                area = "Bole, Addis Ababa",
+                hourlyRate = 450,
+                isVerified = true,
+                isAvailable = true,
+                serviceAreas = listOf(
+                    "Bole",
+                    "Kirkos",
+                    "Yeka",
+                    "Lideta"
+                ),
+                tags = listOf("Leak Repair", "Pipe Install", "Drainage"),
+                bio = "Certified plumber with 8 years of experience in residential and commercial plumbing across Addis Ababa.",
+                completedJobs = 127,
+                responseTime = "< 30 min",
+                reviews = listOf(
+                    ProviderReview("r1", "Liya Kebede", 5f, "Excellent work! Fixed the leak quickly and cleanly.", "Oct 2024"),
+                    ProviderReview("r2", "Dawit Tesfaye", 4f, "Professional and on time. Would recommend.", "Sep 2024")
+                )
+            )
+            org.lenny.project.providers.ProviderProfileScreen(
+                provider = sampleProvider,
+                onBack = { onBackToCatalog() },
+                onInvite = { onNavigateToScreen(CatalogScreen.REVIEW_INVITATION) }
+            )
+        }
+
+        CatalogScreen.REVIEW_INVITATION -> {
+            val sampleProvider = Provider(
+                id = "p1",
+                name = "Abebe Alemayehu",
+                trade = "Plumber",
+                rating = 4.8f,
+                reviewCount = 42,
+                distanceKm = 1.2f,
+                area = "Bole, Addis Ababa",
+                hourlyRate = 450,
+                isVerified = true,
+                isAvailable = true,
+                tags = listOf("Leak Repair", "Pipe Install"),
+                reviews = emptyList(),
+                serviceAreas = listOf(
+                    "Bole",
+                    "Kirkos",
+                    "Yeka",
+                    "Lideta"
+                )
+            )
+            ReviewServiceInvitationScreen(
+                invitation = ServiceInvitation(
+                    id = "inv_001",
+                    provider = sampleProvider,
+                    jobDraft = JobDraft(
+                        title = "Kitchen Sink Leak Repair",
+                        category = "Plumbing",
+                        preferredDate = "Tomorrow",
+                        timeWindow = "2:00 PM – 5:00 PM",
+                        urgency = "Normal",
+                        budgetMin = "800",
+                        budgetMax = "1200",
+                        area = "Bole, Addis Ababa"
+                    )
+                ),
+                onBack = { onBackToCatalog() },
+                onSend = { onNavigateToScreen(CatalogScreen.INVITATION_SENT_CONFIRMATION) }
+            )
+        }
+
+
+        CatalogScreen.INVITATION_SENT_CONFIRMATION -> {
+            JobConfirmationScreen(
+                jobTitle = "Kitchen Sink Leak Repair",
+                isInvitation = true,
+                onTrackJob = { onNavigateToScreen(CatalogScreen.CUSTOMER_CONFIRMED_JOB) },
+                onPostAnother = { onNavigateToScreen(CatalogScreen.MATCHING_PROVIDERS) }
+            )
+        }
+
+        CatalogScreen.CUSTOMER_CONFIRMED_JOB -> {
+            CustomerConfirmedJobScreen(
+                job = sampleActiveJob(JobStatus.CONFIRMED),
+                onBack = { onBackToCatalog() },
+                onMarkComplete = { onNavigateToScreen(CatalogScreen.CUSTOMER_IN_PROGRESS_JOB) }
+            )
+        }
+
+        CatalogScreen.CUSTOMER_IN_PROGRESS_JOB -> {
+            CustomerInProgressJobScreen(
+                job = sampleActiveJob(JobStatus.IN_PROGRESS),
+                onBack = { onBackToCatalog() },
+                onMarkComplete = { onBackToCatalog() }
+            )
+        }
+
+        CatalogScreen.PROVIDER_CONFIRMED_JOB -> {
+            ProviderConfirmedJobScreen(
+                job = sampleActiveJob(JobStatus.CONFIRMED),
+                onBack = { onBackToCatalog() },
+                onMarkInProgress = { onNavigateToScreen(CatalogScreen.PROVIDER_IN_PROGRESS_JOB) }
+            )
+        }
+
+        CatalogScreen.PROVIDER_IN_PROGRESS_JOB -> {
+            ProviderInProgressJobScreen(
+                job = sampleActiveJob(JobStatus.IN_PROGRESS),
+                onBack = { onBackToCatalog() },
+                onMarkComplete = { onBackToCatalog() }
+            )
+        }
+
+        CatalogScreen.FLOW_FIND_PROVIDER -> {
+            FindProviderFlow(
+                initialJobDraft = JobDraft(
+                    title = "Kitchen Sink Leak Repair",
+                    category = "Plumbing",
+                    area = "Bole, Addis Ababa",
+                    preferredDate = "Tomorrow",
+                    timeWindow = "2:00 PM – 5:00 PM",
+                    budgetMin = "800",
+                    budgetMax = "1200",
+                    icon = Res.drawable.plumbing_icon
+                ),
+                onBack = { onBackToCatalog() }
+            )
+        }
+
+        CatalogScreen.RECEIVED_PROPOSALS -> {
+            var selectedProposal by remember { mutableStateOf<Proposal?>(null) }
+            if (selectedProposal != null) {
+                ProposalDetailsScreen(
+                    proposal = selectedProposal!!,
+                    onBack = { selectedProposal = null },
+                    onViewFullProfile = { onNavigateToScreen(CatalogScreen.PROVIDER_PROFILE) },
+                    onViewJobDetails = { onNavigateToScreen(CatalogScreen.SERVICE_DETAILS) },
+                    onAcceptProposal = { onNavigateToScreen(CatalogScreen.CUSTOMER_CONFIRMED_JOB) },
+                    onDecline = { selectedProposal = null }
+                )
+            } else {
+                ReceivedProposalsScreen(
+                    onBack = { onBackToCatalog() },
+                    onSelectProposal = { proposal -> selectedProposal = proposal },
+                    onViewProfile = { onNavigateToScreen(CatalogScreen.PROVIDER_PROFILE) },
+                    onAcceptProposal = { onNavigateToScreen(CatalogScreen.CUSTOMER_CONFIRMED_JOB) }
+                )
+            }
+        }
+
+        CatalogScreen.PROPOSAL_DETAILS -> {
+            ProposalDetailsScreen(
+                onBack = { onBackToCatalog() },
+                onViewFullProfile = { onNavigateToScreen(CatalogScreen.PROVIDER_PROFILE) },
+                onViewJobDetails = { onNavigateToScreen(CatalogScreen.SERVICE_DETAILS) },
+                onAcceptProposal = { onNavigateToScreen(CatalogScreen.CUSTOMER_CONFIRMED_JOB) },
+                onDecline = { onBackToCatalog() }
+            )
+        }
+
+        CatalogScreen.JOB_POSTED->{
+
+            JobPostedScreen(
+                jobTitle = "Kitchen Sink Leak Repair",
+                category = "Plumbing",
+                service = "Leak Repair",
+                location = "Bole, Addis Ababa",
+                budget = "ETB 800–1,200",
+                jobPhoto = Res.drawable.kitchen_work_image,
+                onBack = {
+                    // Navigate back
+                },
+                onViewJob = {
+                    // Navigate to Job Details
+                },
+                onBackHome = {
+                    // Navigate to Customer Home
+                }
+            )
+
+        }
+
+        CatalogScreen.PROPOSAL_ACCEPTED ->{
+            ProposalAcceptedScreen(
+                details = AcceptedProposalDetails(
+                    providerName = "Abebe Alemayehu",
+                    providerTrade = "Plumbing Technician",
+                    providerRating = 4.8f,
+                    providerVerified = true,
+                    agreedRate = "1,000 ETB",
+                    schedule = "Oct 8, 2026 · 2–3 hours",
+                    conditions = "Labor covered. Extra materials agreed before purchase."
+                ),
+                onContactProvider = {
+                    // Open chat with provider
+                },
+                onViewJob = {
+                    // Navigate to Job Details
+                }
+            )
+
+        }
+
     }
+}
+
+private fun sampleActiveJob(status: JobStatus): ActiveJob {
+    val provider = Provider(
+        id = "p1",
+        name = "Abebe Alemayehu",
+        trade = "Plumber",
+        rating = 4.8f,
+        reviewCount = 42,
+        distanceKm = 1.2f,
+        area = "Bole, Addis Ababa",
+        hourlyRate = 450,
+        isVerified = true,
+        isAvailable = true,
+        tags = listOf("Leak Repair", "Pipe Install"),
+        reviews = emptyList(),
+        serviceAreas = listOf(
+            "Bole",
+            "Kirkos",
+            "Yeka",
+            "Lideta"
+        )
+    )
+    return ActiveJob(
+        id = "job_001",
+        title = "Kitchen Sink Leak Repair",
+        category = "Plumbing",
+        provider = provider,
+        customerName = "Dawit Tesfaye",
+        status = status,
+        scheduledDate = "Nov 7, 2026",
+        scheduledTime = "2:00 PM – 5:00 PM",
+        address = "Bole Atlas, House 42, Addis Ababa",
+        agreedRate = 450,
+        estimatedHours = 2,
+        notes = "Please bring PVC fittings. Gate code: 1234."
+    )
 }

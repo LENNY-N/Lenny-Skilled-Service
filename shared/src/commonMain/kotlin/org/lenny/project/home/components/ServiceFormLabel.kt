@@ -1,0 +1,56 @@
+package org.lenny.project.home.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.lenny.project.theme.secondaryText
+import org.lenny.project.theme.text
+
+@Composable
+fun ServiceFormLabel(
+    title: String,
+    subtitle: String? = null,
+    trailing: String? = null
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = text
+            )
+
+            if (trailing != null) {
+                Text(
+                    text = trailing,
+                    fontSize = 10.sp,
+                    color = secondaryText
+                )
+            }
+        }
+
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = secondaryText
+            )
+        }
+    }
+}

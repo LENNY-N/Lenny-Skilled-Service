@@ -51,7 +51,7 @@ fun ProfileSetupFlow(
     var workDescription by remember { mutableStateOf("") }
     var showQualificationForm by remember { mutableStateOf(false) }
     var showWorkForm by remember { mutableStateOf(false) }
-var category by remember { mutableStateOf("Plumbing") }
+    var category by remember { mutableStateOf("Plumbing") }
     when {
         !isProvider -> CustomerProfileSetupScreen(
             fullName = fullName, onNameChange = { fullName = it },

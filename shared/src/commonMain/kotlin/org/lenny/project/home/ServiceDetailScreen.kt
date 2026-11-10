@@ -16,10 +16,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.ai_icon_2
+import lenny.shared.generated.resources.calendar_icon
+import lenny.shared.generated.resources.calendar_icon_2
+import lenny.shared.generated.resources.camera_icon
+import lenny.shared.generated.resources.electrician_icon
 import lenny.shared.generated.resources.main_location_icon
+import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.components.JobHeader
 import org.lenny.project.home.components.JobIcon
 import org.lenny.project.home.components.JobPhotoTile
+import org.lenny.project.home.components.JobPostingFeeCard
 import org.lenny.project.home.components.JobPrimaryButton
 import org.lenny.project.home.components.ServiceChoiceButton
 import org.lenny.project.home.components.ServiceDropdown
@@ -28,6 +35,7 @@ import org.lenny.project.home.components.ServiceFormLabel
 import org.lenny.project.home.components.ServiceTags
 import org.lenny.project.home.components.ServiceTextField
 import org.lenny.project.theme.*
+import org.lenny.project.utils.TopBar
 
 @Composable
 fun ServiceDetailsScreen(
@@ -37,14 +45,17 @@ fun ServiceDetailsScreen(
     onFindProviders: () -> Unit,
     onPickPhoto: () -> Unit,
     onChangeArea: () -> Unit = {},
+    isPostJob: Boolean = false,
+    onPostJob: (() -> Unit)? = null,
+    postingFee: Int = 100,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.statusBarsPadding(),
         containerColor = background,
         topBar = {
-            JobHeader(
-                title = "Describe the issue",
+            TopBar(
+                title = "Describe the issue ",
                 onBack = onBack
             )
         },
@@ -78,9 +89,15 @@ fun ServiceDetailsScreen(
                     }
 
                     JobPrimaryButton(
-                        title = "Find Providers →",
+                        title = if (isPostJob) "Post Job" else "Find Providers →",
                         modifier = Modifier.weight(0.73f),
-                        onClick = onFindProviders,
+                        onClick = {
+                            if (isPostJob) {
+                                (onPostJob ?: onFindProviders)()
+                            } else {
+                                onFindProviders()
+                            }
+                        },
                         enabled = draft.title.isNotBlank() &&
                                 draft.category.isNotBlank() &&
                                 draft.description.isNotBlank()
@@ -122,15 +139,21 @@ fun ServiceDetailsScreen(
                             color = tealTint,
                             shape = RoundedCornerShape(6.dp)
                         ) {
-                            Text(
-                                "✦ AI Prefilled",
-                                modifier = Modifier.padding(
-                                    horizontal = 8.dp,
-                                    vertical = 5.dp
-                                ),
-                                fontSize = 10.sp,
-                                color = primary
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically)
+                            {
+                                Icon(painter = painterResource(Res.drawable.ai_icon_2),"ai icon")
+                                Spacer(modifier=Modifier.width(5.dp))
+                                Text(
+                                    "AI Prefilled",
+                                    modifier = Modifier.padding(
+                                        horizontal = 8.dp,
+                                        vertical = 5.dp
+                                    ),
+                                    fontSize = 10.sp,
+                                    color = primary
+                                )
+                            }
+
                         }
                     }
                 }
@@ -144,49 +167,50 @@ fun ServiceDetailsScreen(
                             draft.copy(title = it)
                         )
                     },
-                    placeholder = "Kitchen Sink Leak Repair"
+                    placeholder = "Kitchen Sink Leak Repair",
+                    hasTrailingIcon = true
                 )
 
                 ServiceFormLabel("Service Category")
-
-                ServiceDropdown(
-                    value = draft.category,
-                    options = listOf(
-                        "Plumbing",
-                        "Electrical",
-                        "Cleaning",
-                        "Appliances",
-                        "Painting",
-                        "Carpentry"
-                    ),
-                    onChange = {
-                        onDraftChange(
-                            draft.copy(
-                                category = it,
-                                tags = emptyList(),
-                                aiPrefilled = false
-                            )
-                        )
-                    }
-                )
-
-                ServiceTags(
-                    tags = draft.tags,
-                    onRemove = { tag ->
-                        onDraftChange(
-                            draft.copy(
-                                tags = draft.tags - tag
-                            )
-                        )
-                    },
-                    onAdd = { tag ->
-                        onDraftChange(
-                            draft.copy(
-                                tags = draft.tags + tag
-                            )
-                        )
-                    }
-                )
+//
+//                ServiceDropdown(
+//                    value = draft.category,
+//                    options = listOf(
+//                        "Plumbing",
+//                        "Electrical",
+//                        "Cleaning",
+//                        "Appliances",
+//                        "Painting",
+//                        "Carpentry"
+//                    ),
+//                    onChange = {
+//                        onDraftChange(
+//                            draft.copy(
+//                                category = it,
+//                                tags = emptyList(),
+//                                aiPrefilled = false
+//                            )
+//                        )
+//                    }
+//                )
+//
+//                ServiceTags(
+//                    tags = draft.tags,
+//                    onRemove = { tag ->
+//                        onDraftChange(
+//                            draft.copy(
+//                                tags = draft.tags - tag
+//                            )
+//                        )
+//                    },
+//                    onAdd = { tag ->
+//                        onDraftChange(
+//                            draft.copy(
+//                                tags = draft.tags + tag
+//                            )
+//                        )
+//                    }
+//                )
             }
 
             // 2. Description
@@ -209,7 +233,7 @@ fun ServiceDetailsScreen(
                 )
 
                 Text(
-                    "✓ Clear problem context improves quote accuracy",
+                    "Clear problem context improves quote accuracy",
                     color = primary,
                     fontSize = 10.sp
                 )
@@ -262,25 +286,27 @@ fun ServiceDetailsScreen(
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     ServiceChoiceButton(
-                        label = "▣ Normal (Flexible)",
+                        label = "Normal (Flexible)",
                         selected = draft.urgency == "Normal",
                         onClick = {
                             onDraftChange(
                                 draft.copy(urgency = "Normal")
                             )
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        icon = Res.drawable.calendar_icon_2
                     )
 
                     ServiceChoiceButton(
-                        label = "ϟ Urgent (< 24h)",
+                        label = "Urgent (< 24h)",
                         selected = draft.urgency == "Urgent",
                         onClick = {
                             onDraftChange(
                                 draft.copy(urgency = "Urgent")
                             )
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        icon = Res.drawable.electrician_icon
                     )
                 }
             }
@@ -410,66 +436,57 @@ fun ServiceDetailsScreen(
                 )
             }
 
-            // 7. Attachments
             ServiceFormCard {
-                ServiceFormLabel(
-                    title = "Photos / Attachments",
-                    subtitle = "Help plumbers bring proper fixtures",
-                    trailing = "${draft.photos.size} of 4 uploaded"
-                )
+                ServiceFormCard {
+                    ServiceFormLabel(
+                        title = "Photos / Attachments",
+                        subtitle = "Helps plumbers bring proper fixtures",
+                        trailing = "${draft.photos.size} of 4 uploaded"
+                    )
 
-                LazyRow(
-                    horizontalArrangement =
-                        Arrangement.spacedBy(8.dp)
-                ) {
-                    items(draft.photos.size) { index ->
-                        val photo = draft.photos[index]
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(
+                            count = draft.photos.size,
+                            key = { index -> draft.photos[index].id }
+                        ) { index ->
+                            val photo = draft.photos[index]
 
-                        Box {
                             JobPhotoTile(
                                 label = photo.label,
-                                onClick = {}
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(3.dp)
-                                    .size(22.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(
-                                        Color.Black.copy(alpha = 0.7f)
-                                    )
-                                    .clickable {
-                                        onDraftChange(
-                                            draft.copy(
-                                                photos = draft.photos
-                                                    .filterNot {
-                                                        it.id == photo.id
-                                                    }
-                                            )
+                                painter = photo.drawableResource,
+                                onClick = {
+                                    // Open image preview
+                                },
+                                onRemove = {
+                                    onDraftChange(
+                                        draft.copy(
+                                            photos = draft.photos.filterNot {
+                                                it.id == photo.id
+                                            }
                                         )
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "×",
-                                    color = Color.White,
-                                    fontSize = 14.sp
+                                    )
+                                }
+                            )
+                        }
+
+                        if (draft.photos.size < 4) {
+                            item(key = "add_photo") {
+                                JobPhotoTile(
+                                    label = "Add Photo",
+                                    onClick = onPickPhoto
                                 )
                             }
                         }
                     }
-
-                    if (draft.photos.size < 4) {
-                        item {
-                            JobPhotoTile(
-                                label = "Add Photo",
-                                onClick = onPickPhoto
-                            )
-                        }
-                    }
                 }
+            }
+
+            if (isPostJob) {
+                JobPostingFeeCard(feeAmount = postingFee)
             }
 
             Spacer(Modifier.height(16.dp))

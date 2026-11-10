@@ -21,6 +21,7 @@ import org.lenny.project.home.components.JobPhotoTile
 import org.lenny.project.home.components.JobPrimaryButton
 import org.lenny.project.home.components.JobSection
 import org.lenny.project.theme.*
+import org.lenny.project.utils.TopBar
 
 @Composable
 fun DescribeIssueScreen(
@@ -37,7 +38,10 @@ fun DescribeIssueScreen(
         modifier = modifier,
         containerColor = background,
         topBar = {
-            JobHeader("Describe the issue", onBack)
+            TopBar(
+                title = "Describe the issue",
+                onBack = onBack
+            )
         },
         bottomBar = {
             Surface(

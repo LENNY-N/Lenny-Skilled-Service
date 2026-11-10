@@ -1,0 +1,92 @@
+package org.lenny.project.jobs.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.lenny.project.theme.*
+
+@Composable
+fun InvitationMessageCard(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    maxCharacters: Int = 500
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = surface
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Message to Provider — Optional",
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = text
+                )
+
+                Text(
+                    text = "${value.length}/$maxCharacters",
+                    fontSize = 10.sp,
+                    color = secondaryText
+                )
+            }
+
+            OutlinedTextField(
+                value = value,
+                onValueChange = { updated ->
+                    if (updated.length <= maxCharacters) {
+                        onValueChange(updated)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 95.dp),
+                minLines = 4,
+                maxLines = 6,
+                placeholder = {
+                    Text(
+                        text = "Add anything you'd like the provider to know before responding...",
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = secondaryText
+                    )
+                },
+                textStyle = TextStyle(
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = text
+                ),
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = primary,
+                    unfocusedBorderColor = border,
+                    focusedContainerColor = softSurface,
+                    unfocusedContainerColor = softSurface,
+                    cursorColor = primary
+                )
+            )
+
+            Text(
+                text = "e.g. Please bring standard 1.5-inch P-trap fittings.",
+                fontSize = 10.sp,
+                color = secondaryText
+            )
+        }
+    }
+}

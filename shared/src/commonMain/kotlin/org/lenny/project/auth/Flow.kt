@@ -2,6 +2,13 @@
 package org.lenny.project.auth
 
 import androidx.compose.runtime.*
+import org.lenny.project.home.ActiveJob
+import org.lenny.project.home.JobFlowPage
+import org.lenny.project.home.JobStatus
+import org.lenny.project.home.ProviderHomeScreen
+import org.lenny.project.home.components.JobPostingFlow
+import org.lenny.project.jobs.ProviderConfirmedJobScreen
+import org.lenny.project.jobs.ProviderInProgressJobScreen
 import org.lenny.project.setup.ProfileSetupFlow
 
 private enum class AuthStep {
@@ -13,7 +20,9 @@ private enum class AuthStep {
     EMAIL_LOGIN,
     PHONE_NUMBER,
     VERIFY_CODE,
-    PROFILE_SETUP
+    PROFILE_SETUP,
+    CUSTOMER_HOME,
+    PROVIDER_HOME
 }
 enum class UserRole {
     CUSTOMER,
@@ -153,7 +162,11 @@ fun AuthFlowExample(
                     // TODO: Forgot password screen
                 },
                 onLoginSuccess = {
-                    // TODO: Authenticate with backend first.
+                    currentStep = if (selectedRole == UserRole.PROVIDER) {
+                        AuthStep.PROVIDER_HOME
+                    } else {
+                        AuthStep.CUSTOMER_HOME
+                    }
                     onAuthenticated()
                 }
             )
@@ -209,8 +222,12 @@ fun AuthFlowExample(
                     currentStep = AuthStep.VERIFY_CODE
                 },
                 onComplete = {
-                    // TODO: Save profile to your backend.
-                    // Navigate to the dashboard after successful save.
+                    currentStep = if (selectedRole == UserRole.PROVIDER) {
+                        AuthStep.PROVIDER_HOME
+                    } else {
+                        AuthStep.CUSTOMER_HOME
+                    }
+                    onAuthenticated()
                 },
                 onPickProfilePhoto = {
                     // TODO: Open photo picker
@@ -225,6 +242,37 @@ fun AuthFlowExample(
                     // TODO: Pick PDF resume
                 }
             )
+        }
+
+        AuthStep.CUSTOMER_HOME -> {
+            JobPostingFlow(
+                initialPage = JobFlowPage.HOME
+            )
+        }
+
+        AuthStep.PROVIDER_HOME -> {
+            var selectedJob by remember { mutableStateOf<ActiveJob?>(null) }
+            if (selectedJob != null) {
+                if (selectedJob!!.status == JobStatus.IN_PROGRESS) {
+                    ProviderInProgressJobScreen(
+                        job = selectedJob!!,
+                        onBack = { selectedJob = null },
+                        onMarkComplete = { selectedJob = null }
+                    )
+                } else {
+                    ProviderConfirmedJobScreen(
+                        job = selectedJob!!,
+                        onBack = { selectedJob = null },
+                        onMarkInProgress = {
+                            selectedJob = selectedJob!!.copy(status = JobStatus.IN_PROGRESS)
+                        }
+                    )
+                }
+            } else {
+                ProviderHomeScreen(
+                    onJobClick = { job -> selectedJob = job }
+                )
+            }
         }
     }
 }
