@@ -7,6 +7,8 @@ plugins {
 
 }
 
+val lennyApiBaseUrl = providers.gradleProperty("lennyApiBaseUrl").orElse("")
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11
@@ -41,6 +43,12 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        val baseUrl = lennyApiBaseUrl.get()
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\r", "\\r")
+            .replace("\n", "\\n")
+        buildConfigField("String", "LENNY_API_BASE_URL", "\"$baseUrl\"")
     }
     packaging {
         resources {
@@ -62,5 +70,6 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }

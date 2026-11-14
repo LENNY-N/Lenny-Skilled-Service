@@ -19,10 +19,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.kitchen_work_image
 import lenny.shared.generated.resources.plumbing_icon
-import org.lenny.project.auth.*
+import org.lenny.project.auth.AuthFlowExample
+import org.lenny.project.auth.UserRole
+import org.lenny.project.auth.presentation.login.LoginScreen
+import org.lenny.project.auth.presentation.method.AuthMethodScreen
+import org.lenny.project.auth.presentation.method.AuthMode
+import org.lenny.project.auth.presentation.phone.PhoneNumberScreen
+import org.lenny.project.auth.presentation.role.RoleSelectionScreen
+import org.lenny.project.auth.presentation.signup.LocalSignUpNavigator
+import org.lenny.project.auth.presentation.signup.SignUpNavigation
+import org.lenny.project.auth.presentation.signup.SignUpScreen
+import org.lenny.project.auth.presentation.verification.VerifyCodeScreen
+import org.lenny.project.auth.presentation.welcome.WelcomeScreen
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.FilterState
 import org.lenny.project.home.JobDraft
@@ -51,7 +64,16 @@ import org.lenny.project.proposals.ProposalAcceptedScreen
 import org.lenny.project.proposals.ProposalDetailsScreen
 import org.lenny.project.proposals.ReceivedProposalsScreen
 import org.lenny.project.providers.matchesFilters
-import org.lenny.project.setup.*
+import org.lenny.project.setup.ProfileSetupFlow
+import org.lenny.project.setup.presentation.availability.DayAvailability
+import org.lenny.project.setup.presentation.availability.ProviderAvailabilityScreen
+import org.lenny.project.setup.presentation.availability.TimeRange
+import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupScreen
+import org.lenny.project.setup.presentation.experience.PreviousWork
+import org.lenny.project.setup.presentation.experience.ProviderExperienceScreen
+import org.lenny.project.setup.presentation.experience.Qualification
+import org.lenny.project.setup.presentation.providerprofile.ProviderProfileSetUpScreen
+import org.lenny.project.setup.presentation.verification.ProviderVerificationScreen
 import org.lenny.project.theme.*
 
 /**
@@ -738,20 +760,31 @@ private fun ScreenPreviewHost(
         }
 
         CatalogScreen.SIGN_UP -> {
-            SignUpScreen(
-                onBack = { onBackToCatalog() },
-                onLoginClick = { onNavigateToScreen(CatalogScreen.LOGIN) },
-                onSignUpSuccess = { _, _ -> onNavigateToScreen(CatalogScreen.PHONE_NUMBER) }
-            )
+            CatalogSignUpPreview {
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
+                    LocalSignUpNavigator provides { destination ->
+                        when (destination) {
+                            SignUpNavigation.Login -> onNavigateToScreen(CatalogScreen.LOGIN)
+                            is SignUpNavigation.Registered ->
+                                onNavigateToScreen(CatalogScreen.FLOW_CUSTOMER_SETUP)
+                        }
+                    }
+                ) {
+                    SignUpScreen(userRole = UserRole.CUSTOMER, onBackClicked = onBackToCatalog)
+                }
+            }
         }
 
         CatalogScreen.LOGIN -> {
-            LoginScreen(
-                onBack = { onBackToCatalog() },
-                onCreateAccount = { onNavigateToScreen(CatalogScreen.SIGN_UP) },
-                onForgotPassword = { /* Forgot password */ },
-                onLoginSuccess = { onBackToCatalog() }
-            )
+            CatalogSignUpPreview {
+                LoginScreen(
+                    onBack = { onBackToCatalog() },
+                    onCreateAccount = { onNavigateToScreen(CatalogScreen.SIGN_UP) },
+                    onForgotPassword = { /* Forgot password */ },
+                    onLoginSuccess = { _ -> onBackToCatalog() }
+                )
+            }
         }
 
         CatalogScreen.PHONE_NUMBER -> {
@@ -780,17 +813,8 @@ private fun ScreenPreviewHost(
             var language by remember { mutableStateOf("English") }
 
             CustomerProfileSetupScreen(
-                fullName = fullName,
-                onNameChange = { fullName = it },
-                phone = "+251 91 123 4567",
-                district = district,
-                onDistrictChange = { district = it },
-                language = language,
-                onLanguageChange = { language = it },
-                onPickPhoto = { },
-                onTakePhoto = { },
                 onBack = { onBackToCatalog() },
-                onContinue = { onNavigateToScreen(CatalogScreen.CUSTOMER_HOME) }
+                onNavigateToScreen = {}
             )
         }
 
@@ -909,9 +933,12 @@ private fun ScreenPreviewHost(
 
         // 🔄 Interactive Flows
         CatalogScreen.FLOW_AUTH -> {
-            AuthFlowExample(
-                onAuthenticated = { onBackToCatalog() }
-            )
+            CatalogSignUpPreview {
+                AuthFlowExample(
+                    signUpAvailable = true,
+                    onAuthenticated = { onBackToCatalog() }
+                )
+            }
         }
 
         CatalogScreen.FLOW_CUSTOMER_SETUP -> {

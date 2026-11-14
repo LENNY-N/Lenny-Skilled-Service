@@ -1,0 +1,67 @@
+package org.lenny.project.catalog
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import org.koin.compose.KoinIsolatedContext
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import org.lenny.project.auth.domain.model.AccountRole
+import org.lenny.project.auth.domain.model.AccountStatus
+import org.lenny.project.auth.domain.model.AuthSession
+import org.lenny.project.auth.domain.model.LoginResult
+import org.lenny.project.auth.domain.model.SignUpResult
+import org.lenny.project.auth.domain.model.User
+import org.lenny.project.auth.domain.repository.AuthRepository
+import org.lenny.project.auth.presentation.login.LoginViewModel
+import org.lenny.project.auth.presentation.signup.SignUpViewModel
+
+@Composable
+internal fun CatalogSignUpPreview(content: @Composable () -> Unit) {
+    val context = remember {
+        koinApplication {
+            modules(module {
+                single<AuthRepository> { CatalogAuthRepository }
+                viewModelOf(::SignUpViewModel)
+                viewModelOf(::LoginViewModel)
+            })
+        }
+    }
+    DisposableEffect(context) {
+        onDispose { context.close() }
+    }
+    KoinIsolatedContext(context = context, content = content)
+}
+
+private object CatalogAuthRepository : AuthRepository {
+    override suspend fun signUpCustomer(email: String, password: String): SignUpResult =
+        previewRegistration(email, AccountRole.CUSTOMER)
+
+    override suspend fun signUpServiceProvider(email: String, password: String): SignUpResult =
+        previewRegistration(email, AccountRole.SERVICE_PROVIDER)
+
+    override suspend fun login(email: String, password: String): LoginResult =
+        LoginResult.Success(
+            user = User("catalog-preview", email, AccountStatus.ACTIVE, setOf(AccountRole.CUSTOMER)),
+            session = AuthSession(
+                tokenType = "Bearer",
+                accessToken = "",
+                accessTokenExpiresAt = "",
+                refreshToken = "",
+                refreshTokenExpiresAt = ""
+            )
+        )
+
+    private fun previewRegistration(email: String, role: AccountRole): SignUpResult.Success =
+        SignUpResult.Success(
+            user = User("catalog-preview", email, AccountStatus.ACTIVE, setOf(role)),
+            session = AuthSession(
+                tokenType = "Bearer",
+                accessToken = "",
+                accessTokenExpiresAt = "",
+                refreshToken = "",
+                refreshTokenExpiresAt = ""
+            )
+        )
+}

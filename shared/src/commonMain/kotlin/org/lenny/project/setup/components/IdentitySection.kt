@@ -1,5 +1,7 @@
 package org.lenny.project.setup.components
 
+import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiEvent
+import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,64 +34,86 @@ import org.lenny.project.theme.text
 
 @Composable
 fun IdentitySection(
-    fullName: String,
-    onNameChange: (String) -> Unit,
-    phone: String,
-    district: String,
-    onDistrictChange: (String) -> Unit,
-    language: String,
-    onLanguageChange: (String) -> Unit,
-    provider: Boolean
+    state: CustomerProfileSetupUiState,
+    onEvent: (CustomerProfileSetupUiEvent) -> Unit
 ) {
     Column(
         Modifier.background(surface, cardShape).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         TextEntry(
-            "Full Name ",
+            label = "Full Name",
             isRequired = true,
-            value = fullName,
-            onChange = onNameChange,
+            value = state.fullName,
+            onChange = {
+                onEvent(CustomerProfileSetupUiEvent.NameChanged(it))
+            },
             has_leading_icon = true,
             icon = Res.drawable.person_icon
         )
         Hint("Name should be the same as on your official identification.")
-        Text("Phone Number", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(CardShape)
-                .height(50.dp)
-                .background(softSurface)
-                .padding(13.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(Res.drawable.call_icon),
-                "call icon",
-                modifier = Modifier.size(24.dp),
-                tint = Color.Unspecified
-            )
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = phone,
-                    fontWeight = FontWeight.SemiBold,
-                    color = text,
-                    fontSize = 14.sp
-                )
-            }
-
-            Icon(
-                painter = painterResource(Res.drawable.verified_inline_status),
-                "verified icon",
-                modifier = Modifier.size(24.dp).weight(0.4f),
-                tint = Color.Unspecified
-            )
+        state.phone?.let { phone ->
+            VerifiedPhoneField(phone)
         }
-        DistrictPicker(district, onDistrictChange, provider)
-        LanguagePicker(language, onLanguageChange)
+
+        DistrictPicker(
+            district = state.district,
+            onChange = {
+                onEvent(CustomerProfileSetupUiEvent.DistrictChanged(it))
+            },
+            provider = false
+        )
+
+        LanguagePicker(
+            value = state.language,
+            onChange = {
+                onEvent(CustomerProfileSetupUiEvent.LanguageChanged(it))
+            }
+        )
+
+    }
+}
+@Composable
+private fun VerifiedPhoneField(phone: String) {
+    Text(
+        text = "Phone Number",
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .height(50.dp)
+            .background(softSurface)
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(Res.drawable.call_icon),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = Color.Unspecified
+        )
+
+        Spacer(Modifier.width(12.dp))
+
+        Text(
+            text = phone,
+            modifier = Modifier.weight(1f),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = text
+        )
+
+        Icon(
+            painter = painterResource(
+                Res.drawable.verified_inline_status
+            ),
+            contentDescription = "Verified",
+            modifier = Modifier.size(24.dp),
+            tint = Color.Unspecified
+        )
     }
 }
