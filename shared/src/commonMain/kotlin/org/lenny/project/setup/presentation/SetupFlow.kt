@@ -1,4 +1,4 @@
-package org.lenny.project.setup
+package org.lenny.project.setup.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,14 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityScreen
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityUiEvent
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityViewModel
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupScreen
-import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiEvent
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupViewModel
 import org.lenny.project.setup.presentation.experience.ProviderExperienceScreen
 import org.lenny.project.setup.presentation.experience.ProviderExperienceUiEvent
@@ -53,8 +51,8 @@ fun ProfileSetupFlow(
     val storeOwner = rememberSetupViewModelStoreOwner()
 
     if (!isProvider) {
-        val model = viewModel(viewModelStoreOwner = storeOwner) { CustomerProfileSetupViewModel() }
-        val state by model.uiState.collectAsStateWithLifecycle()
+//        val model = viewModel(viewModelStoreOwner = storeOwner) { CustomerProfileSetupViewModel() }
+//        val state by model.uiState.collectAsStateWithLifecycle()
         CustomerProfileSetupScreen(
             onBack = { navController.popBackStack() },
             onNavigateToScreen = {}

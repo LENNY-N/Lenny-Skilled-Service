@@ -39,7 +39,9 @@ fun TextEntry(
     numeric: Boolean = false,
     isRequired: Boolean = false,
     has_leading_icon: Boolean = false,
-    icon: DrawableResource? = null
+    icon: DrawableResource? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 
@@ -62,7 +64,10 @@ fun TextEntry(
             }
         }
         OutlinedTextField(
-            value = value, onValueChange = onChange,
+            value = value,
+            onValueChange = onChange,
+            enabled = enabled,
+            readOnly = readOnly,
             singleLine = singleLine, modifier = Modifier.fillMaxWidth().height(50.dp),
             keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
             shape = RoundedCornerShape(8.dp),

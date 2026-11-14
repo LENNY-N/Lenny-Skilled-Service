@@ -64,7 +64,7 @@ import org.lenny.project.proposals.ProposalAcceptedScreen
 import org.lenny.project.proposals.ProposalDetailsScreen
 import org.lenny.project.proposals.ReceivedProposalsScreen
 import org.lenny.project.providers.matchesFilters
-import org.lenny.project.setup.ProfileSetupFlow
+import org.lenny.project.setup.presentation.ProfileSetupFlow
 import org.lenny.project.setup.presentation.availability.DayAvailability
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityScreen
 import org.lenny.project.setup.presentation.availability.TimeRange

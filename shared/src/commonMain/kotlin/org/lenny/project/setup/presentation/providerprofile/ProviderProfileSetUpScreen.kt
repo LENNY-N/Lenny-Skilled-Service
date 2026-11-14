@@ -20,15 +20,13 @@ import lenny.shared.generated.resources.price_icon
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.setup.components.CategoryPicker
 import org.lenny.project.setup.components.Hint
-import org.lenny.project.setup.components.IdentitySection
-import org.lenny.project.setup.components.PhotoSection
 import org.lenny.project.setup.components.ProfilePage
 import org.lenny.project.setup.components.Section
 import org.lenny.project.setup.components.SelectChips
 import org.lenny.project.setup.components.SpecializationsInput
 import org.lenny.project.setup.components.TextArea
 import org.lenny.project.setup.components.TextEntry
-import org.lenny.project.setup.rememberSetupViewModelStoreOwner
+import org.lenny.project.setup.presentation.rememberSetupViewModelStoreOwner
 import org.lenny.project.theme.border
 import org.lenny.project.theme.primary
 

@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import org.koin.compose.viewmodel.koinViewModel
@@ -28,7 +29,7 @@ fun CustomerProfileSetupScreen(
     onBack: () -> Unit,
     onNavigateToScreen: (CatalogScreen) -> Unit,
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val galleryPicker = rememberFilePickerLauncher(
         type = FileKitType.Image,
         onError = { error ->
@@ -60,7 +61,6 @@ fun CustomerProfileSetupScreen(
     )
     LaunchedEffect(state.isCompleted) {
         if (state.isCompleted) {
-            viewModel.onNavigationHandled()
             onNavigateToScreen(CatalogScreen.CUSTOMER_HOME)
         }
     }
@@ -86,10 +86,16 @@ private fun CustomerProfileSetupContent(
         title = "Customer Profile Setup",
         subtitle = "Set up your profile",
         onBack = onBack,
-        buttonText = "Continue",
-        continueEnabled = state.canContinue && !state.isCompleted,
+        buttonText = if (state.isSubmitting) {
+            "Saving profile..."
+        } else {
+            "Continue"
+        },
+        continueEnabled = state.canContinue,
         onContinue = {
-            onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
+            onEvent(
+                CustomerProfileSetupUiEvent.ContinueClicked
+            )
         }
     ) {
         Hint("Tell us a little about yourself to get started.")

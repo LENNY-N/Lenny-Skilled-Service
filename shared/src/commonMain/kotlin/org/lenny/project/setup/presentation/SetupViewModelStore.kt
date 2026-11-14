@@ -1,4 +1,4 @@
-package org.lenny.project.setup
+package org.lenny.project.setup.presentation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect

@@ -28,7 +28,7 @@ import org.lenny.project.home.ProviderHomeScreen
 import org.lenny.project.home.components.JobPostingFlow
 import org.lenny.project.jobs.ProviderConfirmedJobScreen
 import org.lenny.project.jobs.ProviderInProgressJobScreen
-import org.lenny.project.setup.ProfileSetupFlow
+import org.lenny.project.setup.presentation.ProfileSetupFlow
 
 private enum class AuthStep {
     ROLES,

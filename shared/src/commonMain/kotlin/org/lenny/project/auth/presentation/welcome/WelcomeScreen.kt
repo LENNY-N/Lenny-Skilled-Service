@@ -23,8 +23,8 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.arrow
 import lenny.shared.generated.resources.main_logo
 import org.jetbrains.compose.resources.painterResource
-import org.lenny.project.auth.AuthButton
-import org.lenny.project.auth.LennyLogo
+import org.lenny.project.auth.components.AuthButton
+import org.lenny.project.auth.components.LennyLogo
 import org.lenny.project.theme.border
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.text

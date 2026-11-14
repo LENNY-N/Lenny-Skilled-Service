@@ -1,0 +1,23 @@
+package org.lenny.project.auth.core.preferences
+
+data class ServiceArea(
+    val id: String,
+    val name: String
+)
+
+data class CustomerSetupDefaults(
+    val preferredLanguage: String? = null,
+    val serviceArea: ServiceArea? = null
+)
+
+interface CustomerSetupPreferences {
+
+    suspend fun getDefaults(
+        accountId: String
+    ): CustomerSetupDefaults
+
+    suspend fun saveDefaults(
+        accountId: String,
+        defaults: CustomerSetupDefaults
+    )
+}

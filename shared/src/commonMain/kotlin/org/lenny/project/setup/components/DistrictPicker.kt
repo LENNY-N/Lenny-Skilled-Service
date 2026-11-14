@@ -35,18 +35,38 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.dropdown_icon
 import lenny.shared.generated.resources.location_icon
 import org.jetbrains.compose.resources.painterResource
+import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.theme.text
 import org.lenny.project.theme.text_gray
 
-@OptIn(ExperimentalMaterial3Api::class)
+
+// Customer district picker
+@Composable
+fun DistrictPicker(
+    serviceArea: ServiceArea?,
+    options: List<ServiceArea>,
+    onChange: (ServiceArea) -> Unit,
+    enabled: Boolean = true
+) {
+    DistrictPickerContent(
+        district = serviceArea?.name.orEmpty(),
+        options = options,
+        optionLabel = { it.name },
+        onChange = onChange,
+        provider = false,
+        enabled = enabled
+    )
+}
+
+
+// Existing provider district picker
 @Composable
 fun DistrictPicker(
     district: String,
     onChange: (String) -> Unit,
-    provider: Boolean = false
+    provider: Boolean = false,
+    enabled: Boolean = true
 ) {
-    var expanded by remember { mutableStateOf(false) }
-
     val options = remember {
         listOf(
             "Bole / Megenagna",
@@ -61,6 +81,34 @@ fun DistrictPicker(
         )
     }
 
+    DistrictPickerContent(
+        district = district,
+        options = options,
+        optionLabel = { it },
+        onChange = onChange,
+        provider = provider,
+        enabled = enabled
+    )
+}
+
+
+// Shared district picker UI
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> DistrictPickerContent(
+    district: String,
+    options: List<T>,
+    optionLabel: (T) -> String,
+    onChange: (T) -> Unit,
+    provider: Boolean = false,
+    enabled: Boolean = true
+) {
+    var expanded by remember {
+        mutableStateOf(false)
+    }
+
+    val canExpand = enabled && options.isNotEmpty()
+
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -74,13 +122,21 @@ fun DistrictPicker(
         )
 
         ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it }
+            expanded = expanded && canExpand,
+            onExpandedChange = {
+                expanded = it && canExpand
+            }
         ) {
             OutlinedButton(
-                onClick = { expanded = true },
+                onClick = {
+                    expanded = true
+                },
+                enabled = canExpand,
                 modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .menuAnchor(
+                        MenuAnchorType.PrimaryNotEditable,
+                        enabled = canExpand
+                    )
                     .fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -123,7 +179,7 @@ fun DistrictPicker(
             }
 
             ExposedDropdownMenu(
-                expanded = expanded,
+                expanded = expanded && canExpand,
                 onDismissRequest = {
                     expanded = false
                 },
@@ -136,13 +192,16 @@ fun DistrictPicker(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = option,
+                                text = optionLabel(option),
                                 color = text
                             )
                         },
                         onClick = {
-                            onChange(option)
                             expanded = false
+
+                            if (canExpand) {
+                                onChange(option)
+                            }
                         },
                         colors = MenuDefaults.itemColors(
                             textColor = text,
@@ -154,4 +213,3 @@ fun DistrictPicker(
         }
     }
 }
-

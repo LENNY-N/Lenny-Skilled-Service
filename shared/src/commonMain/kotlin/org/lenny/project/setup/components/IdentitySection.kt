@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,10 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.call_icon
+import lenny.shared.generated.resources.email_icon
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.verified_inline_status
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.auth.CardShape
+import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.text
@@ -37,6 +40,14 @@ fun IdentitySection(
     state: CustomerProfileSetupUiState,
     onEvent: (CustomerProfileSetupUiEvent) -> Unit
 ) {
+    val serviceAreas = remember {
+        listOf(
+            ServiceArea(
+                id = "bole-medhanialem",
+                name = "Bole / Medhanialem"
+            )
+        )
+    }
     Column(
         Modifier.background(surface, cardShape).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -49,32 +60,72 @@ fun IdentitySection(
                 onEvent(CustomerProfileSetupUiEvent.NameChanged(it))
             },
             has_leading_icon = true,
-            icon = Res.drawable.person_icon
+            icon = Res.drawable.person_icon,
+            enabled = !state.isInteractionLocked
         )
         Hint("Name should be the same as on your official identification.")
-        state.phone?.let { phone ->
-            VerifiedPhoneField(phone)
+        if (state.phoneEditable) {
+            TextEntry(
+                label = "Phone Number",
+                isRequired = false,
+                value = state.phone.orEmpty(),
+                onChange = {
+                    onEvent(
+                        CustomerProfileSetupUiEvent.PhoneChanged(it)
+                    )
+                },
+                has_leading_icon = true,
+                icon = Res.drawable.call_icon,
+                enabled = !state.isInteractionLocked,
+                readOnly = !state.phoneEditable
+            )
+        } else {
+            VerifiedPhoneField(
+                phone = state.phone.orEmpty(),
+                isVerified = state.phoneVerified
+            )
         }
-
-        DistrictPicker(
-            district = state.district,
+        TextEntry(
+            label = "Email",
+            isRequired = true,
+            value = state.email,
             onChange = {
-                onEvent(CustomerProfileSetupUiEvent.DistrictChanged(it))
+                onEvent(CustomerProfileSetupUiEvent.EmailChanged(it))
             },
-            provider = false
+            has_leading_icon = true,
+            icon = Res.drawable.email_icon,
+            enabled = !state.isInteractionLocked,
+            readOnly = !state.emailEditable
+        )
+        DistrictPicker(
+            serviceArea = state.serviceArea,
+            options = serviceAreas,
+            onChange = {
+                onEvent(
+                    CustomerProfileSetupUiEvent.DistrictChanged(it)
+                )
+            },
+            enabled = !state.isInteractionLocked
         )
 
         LanguagePicker(
-            value = state.language,
+            value = state.preferredLanguage.orEmpty(),
             onChange = {
-                onEvent(CustomerProfileSetupUiEvent.LanguageChanged(it))
-            }
+                onEvent(
+                    CustomerProfileSetupUiEvent.LanguageChanged(it)
+                )
+            },
+            enabled = !state.isInteractionLocked,
+            useLanguageCodes = true
         )
 
     }
 }
 @Composable
-private fun VerifiedPhoneField(phone: String) {
+private fun VerifiedPhoneField(
+    phone: String,
+    isVerified: Boolean
+)  {
     Text(
         text = "Phone Number",
         fontSize = 12.sp,
@@ -90,12 +141,16 @@ private fun VerifiedPhoneField(phone: String) {
             .padding(13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painter = painterResource(Res.drawable.call_icon),
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = Color.Unspecified
-        )
+        if (isVerified) {
+            Icon(
+                painter = painterResource(
+                    Res.drawable.verified_inline_status
+                ),
+                contentDescription = "Verified",
+                modifier = Modifier.size(24.dp),
+                tint = Color.Unspecified
+            )
+        }
 
         Spacer(Modifier.width(12.dp))
 

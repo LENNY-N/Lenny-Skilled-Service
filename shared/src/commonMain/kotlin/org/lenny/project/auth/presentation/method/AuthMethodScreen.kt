@@ -14,10 +14,10 @@ import lenny.shared.generated.resources.google_icon
 import lenny.shared.generated.resources.mail_icon
 import lenny.shared.generated.resources.phone_icon
 import org.jetbrains.compose.resources.painterResource
-import org.lenny.project.auth.AuthDivider
-import org.lenny.project.auth.AuthFooter
-import org.lenny.project.auth.AuthHeader
-import org.lenny.project.auth.AuthMethodItem
+import org.lenny.project.auth.components.AuthDivider
+import org.lenny.project.auth.components.AuthFooter
+import org.lenny.project.auth.components.AuthHeader
+import org.lenny.project.auth.components.AuthMethodItem
 import org.lenny.project.theme.background
 import org.lenny.project.utils.TopBar
 

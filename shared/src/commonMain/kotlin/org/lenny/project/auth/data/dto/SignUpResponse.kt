@@ -16,10 +16,12 @@ data class SignUpResponse(
 @Serializable
 data class UserDto(
     val id: String,
-    val email: String,
+    val email: String? = null,
     val status: String,
     val roles: List<String>,
     val phone: String? = null,
+    val fullName: String? = null,
+    val profilePhotoUrl: String? = null,
     val contactVerification: ContactVerificationDto? = null
 )
 @Serializable
