@@ -9,6 +9,7 @@ import org.jetbrains.compose.resources.DrawableResource
 
 
 data class CustomerJob(
+    val id: String?=null,
     val title: String,
     val provider: String,
     val trade: String,

@@ -12,6 +12,7 @@ import org.koin.dsl.koinConfiguration
 import org.lenny.project.auth.AuthFlowExample
 import org.lenny.project.catalog.ScreenCatalogScreen
 import org.lenny.project.catalog.ScreenCategory
+import org.lenny.project.navigation.appNavigation.AppNavigation
 
 @Composable
 @Preview
@@ -24,9 +25,18 @@ fun App() {
 //
     var showCatalog by remember { mutableStateOf(true) }
     MaterialTheme {
-        ScreenCatalogScreen(
-            onExitCatalog = { showCatalog = false }
-        )
+//        ScreenCatalogScreen(
+//            onExitCatalog = { showCatalog = false }
+//        )
+        if (showCatalog) {
+            ScreenCatalogScreen(
+                onExitCatalog = {
+                    showCatalog = false
+                }
+            )
+        } else {
+            AppNavigation()
+        }
 
 //        if (baseUrl == null) {
 //            AuthFlowExample()

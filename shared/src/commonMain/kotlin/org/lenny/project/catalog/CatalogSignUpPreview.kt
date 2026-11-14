@@ -37,7 +37,7 @@ internal fun CatalogSignUpPreview(content: @Composable () -> Unit) {
 private object CatalogAuthRepository : AuthRepository {
     override suspend fun signUpCustomer(email: String, password: String): SignUpResult =
         previewRegistration(email, AccountRole.CUSTOMER)
-
+    override suspend fun restoreSession(): User? = null
     override suspend fun signUpServiceProvider(email: String, password: String): SignUpResult =
         previewRegistration(email, AccountRole.SERVICE_PROVIDER)
 

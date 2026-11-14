@@ -5,12 +5,23 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.dsl.onClose
+import org.lenny.project.auth.core.preferences.AppPreferences
+import org.lenny.project.auth.core.preferences.AppPreferencesImpl
+import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
+import org.lenny.project.auth.core.preferences.CustomerSetupPreferencesImpl
+import org.lenny.project.auth.core.session.SecureTokenStorage
+import org.lenny.project.auth.core.session.SecureTokenStorageImpl
+import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.auth.core.session.SessionManagerImpl
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.data.remote.createAuthHttpClient
 import org.lenny.project.auth.data.repository.AuthRepositoryImpl
 import org.lenny.project.auth.domain.repository.AuthRepository
 import org.lenny.project.auth.presentation.login.LoginViewModel
 import org.lenny.project.auth.presentation.signup.SignUpViewModel
+import org.lenny.project.core.datastore.createAppDataStore
+import org.lenny.project.core.datastore.createSessionDataStore
+import org.lenny.project.navigation.appNavigation.AppNavigationViewModel
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 import org.lenny.project.setup.domain.repository.CustomerSetupRepositoryImpl
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupViewModel
@@ -23,8 +34,8 @@ actual fun platformModule(baseUrl: String): Module = module {
         client?.close()
     }
 
-    single { Service(get(), get()) }
-
+//    single { Service(get(), get()) }
+    single { Service(get(signUpClient), get()) }
     single<AuthRepository> {
         AuthRepositoryImpl(get(), sessionManager = get())
 
@@ -38,6 +49,35 @@ actual fun platformModule(baseUrl: String): Module = module {
     single<CustomerSetupRepository> {
         CustomerSetupRepositoryImpl(get())
     }
+    single(named("session_datastore")) {
+        createSessionDataStore(get())
+    }
 
+    single(named("app_datastore")) {
+        createAppDataStore(get())
+    }
     viewModelOf(::CustomerProfileSetupViewModel)
+
+    single<SecureTokenStorage> {
+        SecureTokenStorageImpl(
+            get(named("session_datastore"))
+        )
+    }
+
+    single<SessionManager> {
+        SessionManagerImpl(get())
+    }
+
+    single<CustomerSetupPreferences> {
+        CustomerSetupPreferencesImpl(
+            get(named("app_datastore"))
+        )
+    }
+
+    single<AppPreferences> {
+        AppPreferencesImpl(
+            get(named("app_datastore"))
+        )
+    }
+    viewModelOf(::AppNavigationViewModel)
 }

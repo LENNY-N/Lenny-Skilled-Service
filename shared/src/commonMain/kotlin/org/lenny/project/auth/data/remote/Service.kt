@@ -11,6 +11,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.dto.LoginRequest
+import org.lenny.project.auth.data.dto.RefreshRequest
 import org.lenny.project.auth.data.dto.SignUpRequest
 import org.lenny.project.setup.data.dto.UpdateCustomerProfileRequest
 
@@ -66,5 +67,25 @@ class Service(
             bearerAuth(sessionManager.getAccessToken())
             contentType(ContentType.Application.Json)
             setBody(request)
+        }
+    // Account
+
+    suspend fun getMe(): HttpResponse =
+        httpClient.get(Routes.ME) {
+            bearerAuth(sessionManager.getAccessToken())
+        }
+
+// Session refresh
+
+    suspend fun refresh(
+        request: RefreshRequest
+    ): HttpResponse =
+        httpClient.post(Routes.REFRESH) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    suspend fun getProviderOnboarding(): HttpResponse =
+        httpClient.get(Routes.PROVIDER_ONBOARDING) {
+            bearerAuth(sessionManager.getAccessToken())
         }
 }

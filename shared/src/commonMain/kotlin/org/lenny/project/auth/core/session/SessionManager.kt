@@ -7,7 +7,7 @@ import org.lenny.project.auth.domain.model.User
 interface SessionManager {
 
     val currentUser: StateFlow<User?>
-
+    suspend fun restoreSession(): AuthSession?
     suspend fun saveSession(
         user: User,
         session: AuthSession

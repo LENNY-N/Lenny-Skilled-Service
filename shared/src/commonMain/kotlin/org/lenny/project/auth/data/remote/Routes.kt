@@ -16,4 +16,10 @@ object Routes {
 
     const val CUSTOMER_PROFILE =
         "api/v1/customers/me/profile"
+
+    const val ME = "api/v1/me"
+
+    const val REFRESH = "api/v1/auth/refresh"
+    const val PROVIDER_ONBOARDING =
+        "api/v1/providers/me/onboarding"
 }

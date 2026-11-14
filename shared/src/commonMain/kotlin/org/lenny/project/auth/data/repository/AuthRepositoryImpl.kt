@@ -1,6 +1,7 @@
 package org.lenny.project.auth.data.repository
 
 import io.ktor.client.call.body
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
@@ -12,14 +13,17 @@ import kotlinx.serialization.json.Json
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.dto.LoginRequest
 import org.lenny.project.auth.data.dto.LoginResponse
+import org.lenny.project.auth.data.dto.RefreshRequest
 import org.lenny.project.auth.data.dto.RegistrationProblem
 import org.lenny.project.auth.data.dto.SignUpRequest
 import org.lenny.project.auth.data.dto.SignUpResponse
+import org.lenny.project.auth.data.dto.UserDto
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.data.remote.toDomain
 import org.lenny.project.auth.domain.model.AuthSession
 import org.lenny.project.auth.domain.model.LoginResult
 import org.lenny.project.auth.domain.model.SignUpResult
+import org.lenny.project.auth.domain.model.User
 import org.lenny.project.auth.domain.repository.AuthRepository
 
 
@@ -82,6 +86,7 @@ internal class AuthRepositoryImpl(
         LoginResult.Failure.UNEXPECTED_ERROR
     }
 
+
     private suspend fun register(
         request: suspend () -> HttpResponse
     ): SignUpResult = try {
@@ -137,7 +142,99 @@ internal class AuthRepositoryImpl(
                 SignUpResult.Failure.UNEXPECTED_ERROR
         }
     }
+    override suspend fun restoreSession(): User? {
 
+        val session = sessionManager.restoreSession()
+            ?: return null
+
+        val response = sessionRequest {
+            service.getMe()
+        }
+
+        return when (response.status) {
+
+            HttpStatusCode.OK -> {
+                val user = response.body<UserDto>().toDomain()
+
+                sessionManager.saveSession(user, session)
+
+                user
+            }
+
+            HttpStatusCode.Unauthorized -> {
+                refreshSession(session)
+            }
+
+            else -> {
+                error(
+                    "Session restoration failed: ${response.status}"
+                )
+            }
+        }
+    }
+
+    private suspend fun refreshSession(
+        session: AuthSession
+    ): User? {
+
+        val response = sessionRequest {
+            service.refresh(
+                RefreshRequest(
+                    refreshToken = session.refreshToken
+                )
+            )
+        }
+
+        return when (response.status) {
+
+            HttpStatusCode.OK -> {
+
+                val result = response.body<LoginResponse>()
+
+                val user = result.user.toDomain()
+
+                val updatedSession = AuthSession(
+                    tokenType = result.tokenType,
+                    accessToken = result.accessToken,
+                    accessTokenExpiresAt = result.accessTokenExpiresAt,
+                    refreshToken = result.refreshToken,
+                    refreshTokenExpiresAt = result.refreshTokenExpiresAt
+                )
+
+                sessionManager.saveSession(
+                    user = user,
+                    session = updatedSession
+                )
+
+                user
+            }
+
+            HttpStatusCode.Unauthorized -> {
+                sessionManager.clearSession()
+                null
+            }
+
+            else -> {
+                error(
+                    "Session refresh failed: ${response.status}"
+                )
+            }
+        }
+    }
+
+    private suspend fun sessionRequest(
+        request: suspend () -> HttpResponse
+    ): HttpResponse {
+        return try {
+            request()
+        } catch (exception: ClientRequestException) {
+            if (exception.response.status == HttpStatusCode.Unauthorized) {
+                exception.response
+            } else {
+                throw exception
+            }
+        }
+    }
     private fun SignUpResponse.toSuccess(): SignUpResult.Success =
         SignUpResult.Success(
             user = user.toDomain(),

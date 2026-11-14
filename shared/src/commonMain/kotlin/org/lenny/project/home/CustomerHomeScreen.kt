@@ -44,6 +44,7 @@ import org.lenny.project.theme.*
 
 private val exampleJobs = listOf(
     CustomerJob(
+        id="",
         "Kitchen Sink Repair",
         "Abebe Alemayehu",
         "Plumber",
@@ -51,6 +52,7 @@ private val exampleJobs = listOf(
         "Oct 8 • 10:00 AM"
     ),
     CustomerJob(
+        id="",
         "Electrical Circuit Breaker Check",
         "Dawit Tadesse",
         "Electrician",
