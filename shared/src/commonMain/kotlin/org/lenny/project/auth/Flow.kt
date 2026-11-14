@@ -2,6 +2,25 @@
 package org.lenny.project.auth
 
 import androidx.compose.runtime.*
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.signup_heading
+import lenny.shared.generated.resources.signup_title
+import lenny.shared.generated.resources.signup_unavailable
+import org.jetbrains.compose.resources.stringResource
+import org.lenny.project.auth.domain.model.AccountRole
+import org.lenny.project.auth.domain.model.SignUpResult
+import org.lenny.project.auth.presentation.login.LoginScreen
+import org.lenny.project.auth.presentation.method.AuthMethodScreen
+import org.lenny.project.auth.presentation.method.AuthMode
+import org.lenny.project.auth.presentation.phone.PhoneNumberScreen
+import org.lenny.project.auth.presentation.role.RoleSelectionScreen
+import org.lenny.project.auth.presentation.signup.LocalSignUpNavigator
+import org.lenny.project.auth.presentation.signup.SignUpNavigation
+import org.lenny.project.auth.presentation.signup.SignUpScreen
+import org.lenny.project.auth.presentation.verification.VerifyCodeScreen
+import org.lenny.project.auth.presentation.welcome.WelcomeScreen
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.JobFlowPage
 import org.lenny.project.home.JobStatus
@@ -30,6 +49,7 @@ enum class UserRole {
 }
 @Composable
 fun AuthFlowExample(
+    signUpAvailable: Boolean = false,
     onAuthenticated: () -> Unit = {}
 ) {
     var currentStep by remember {
@@ -49,9 +69,7 @@ fun AuthFlowExample(
         mutableStateOf(UserRole.CUSTOMER)
     }
 
-    var verifiedPhone by remember {
-        mutableStateOf("")
-    }
+    var emailRegistration by remember { mutableStateOf<SignUpResult.Success?>(null) }
     when (currentStep) {
 
         AuthStep.ROLES -> {
@@ -132,21 +150,30 @@ fun AuthFlowExample(
 
         // EMAIL SIGN UP SCREEN
         AuthStep.EMAIL_SIGN_UP -> {
-            SignUpScreen(
-                onBack = {
-                    currentStep = AuthStep.SIGN_UP
-                },
-                onLoginClick = {
-                    currentStep = AuthStep.EMAIL_LOGIN
-                },
-                onSignUpSuccess = { email, password ->
-                    // TODO: Register with your backend.
-                    // Only proceed after successful registration.
-
-                    phoneOrigin = AuthStep.EMAIL_SIGN_UP
-                    currentStep = AuthStep.PHONE_NUMBER
+            val onBack = { currentStep = AuthStep.SIGN_UP }
+            if (signUpAvailable) {
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
+                    LocalSignUpNavigator provides { destination ->
+                        when (destination) {
+                            SignUpNavigation.Login -> currentStep = AuthStep.EMAIL_LOGIN
+                            is SignUpNavigation.Registered -> {
+                                emailRegistration = destination.result
+                                currentStep = AuthStep.PROFILE_SETUP
+                            }
+                        }
+                    }
+                ) {
+                    SignUpScreen(userRole = selectedRole, onBackClicked = onBack)
                 }
-            )
+            } else {
+                AuthLayout(
+                    title = stringResource(Res.string.signup_title),
+                    heading = stringResource(Res.string.signup_heading),
+                    description = stringResource(Res.string.signup_unavailable),
+                    onBack = onBack
+                ) {}
+            }
         }
 
         // EMAIL LOGIN SCREEN
@@ -161,8 +188,9 @@ fun AuthFlowExample(
                 onForgotPassword = {
                     // TODO: Forgot password screen
                 },
-                onLoginSuccess = {
-                    currentStep = if (selectedRole == UserRole.PROVIDER) {
+                onLoginSuccess = { success ->
+                    val isProvider = AccountRole.SERVICE_PROVIDER in success.user.roles
+                    currentStep = if (isProvider) {
                         AuthStep.PROVIDER_HOME
                     } else {
                         AuthStep.CUSTOMER_HOME
@@ -201,34 +229,27 @@ fun AuthFlowExample(
                 onResendCode = {
                     // TODO: Request a new OTP
                 },
-                onVerifyCode = { code ->
-                    // Replace with verified backend result.
-                    true
-                },
+                // The phone registration backend is pending.
+                onVerifyCode = { false },
                 onPhoneCall = {
                     // TODO: Request phone call verification
                 },
-                onVerified = {
-                    currentStep = AuthStep.PROFILE_SETUP
-                }
+                onVerified = {}
             )
         }
 
         AuthStep.PROFILE_SETUP -> {
+            val registration = checkNotNull(emailRegistration)
+            val isProvider = AccountRole.SERVICE_PROVIDER in registration.user.roles
+            val completeSetup: () -> Unit = {
+                currentStep = if (isProvider) AuthStep.PROVIDER_HOME else AuthStep.CUSTOMER_HOME
+                onAuthenticated()
+            }
             ProfileSetupFlow(
-                isProvider = selectedRole == UserRole.PROVIDER,
-                verifiedPhone = verifiedPhone,
-                onBackToAuth = {
-                    currentStep = AuthStep.VERIFY_CODE
-                },
-                onComplete = {
-                    currentStep = if (selectedRole == UserRole.PROVIDER) {
-                        AuthStep.PROVIDER_HOME
-                    } else {
-                        AuthStep.CUSTOMER_HOME
-                    }
-                    onAuthenticated()
-                },
+                isProvider = isProvider,
+                verifiedPhone = null,
+                onBackToAuth = completeSetup,
+                onComplete = completeSetup,
                 onPickProfilePhoto = {
                     // TODO: Open photo picker
                 },

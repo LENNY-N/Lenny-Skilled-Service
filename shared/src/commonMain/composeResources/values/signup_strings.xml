@@ -1,0 +1,23 @@
+<resources>
+    <string name="signup_title">Sign Up</string>
+    <string name="signup_heading">Create your account</string>
+    <string name="signup_description">Enter your email and create a secure password.</string>
+    <string name="signup_email_label">Email Address</string>
+    <string name="signup_email_placeholder">you@example.com</string>
+    <string name="signup_email_error">Please enter a valid email address.</string>
+    <string name="signup_password_label">Password</string>
+    <string name="signup_password_placeholder">Create password</string>
+    <string name="signup_password_requirement">Use 12–128 characters.</string>
+    <string name="signup_confirm_label">Confirm Password</string>
+    <string name="signup_confirm_placeholder">Confirm your password</string>
+    <string name="signup_password_mismatch">Passwords must match.</string>
+    <string name="signup_create_account">Create Account</string>
+    <string name="signup_creating_account">Creating account…</string>
+    <string name="signup_have_account">Already have an account?</string>
+    <string name="signup_login">Log In</string>
+    <string name="signup_invalid_input">Check your email and password and try again.</string>
+    <string name="signup_contact_registered">This email is already registered. Log in to continue.</string>
+    <string name="signup_network_error">Could not connect. Check your connection and try again.</string>
+    <string name="signup_unexpected_error">Something went wrong. Please try again.</string>
+    <string name="signup_unavailable">Email signup is currently unavailable.</string>
+</resources>

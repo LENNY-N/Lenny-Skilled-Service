@@ -32,6 +32,7 @@ fun ProfilePage(
     onBack: () -> Unit,
     buttonText: String,
     onContinue: () -> Unit,
+    continueEnabled:Boolean=true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(background).statusBarsPadding()) {
@@ -50,13 +51,19 @@ fun ProfilePage(
             )
             content()
         }
-//        HorizontalDivider(color = border)
         Button(
             onClick = onContinue,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+            enabled = continueEnabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .height(48.dp),
             shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = primary)
-        ) { Text(buttonText) }
+            colors = ButtonDefaults.buttonColors(
+                containerColor = primary
+            )
+        ) {
+            Text(buttonText)
+        }
     }
 }

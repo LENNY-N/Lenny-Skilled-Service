@@ -7,23 +7,35 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import org.koin.compose.KoinApplication
+import org.koin.dsl.koinConfiguration
 import org.lenny.project.auth.AuthFlowExample
 import org.lenny.project.catalog.ScreenCatalogScreen
+import org.lenny.project.catalog.ScreenCategory
 
 @Composable
 @Preview
-fun App() {
-    // Set to true to view all screens in the developer Screen Catalog
-    var showCatalog by remember { mutableStateOf(true) }
+private fun AppPreview() {
+    App()
+}
 
+@Composable
+fun App() {
+//
+    var showCatalog by remember { mutableStateOf(true) }
     MaterialTheme {
-        if (showCatalog) {
-            ScreenCatalogScreen(
-                onExitCatalog = { showCatalog = false }
-            )
-        } else {
-            AuthFlowExample()
-        }
+        ScreenCatalogScreen(
+            onExitCatalog = { showCatalog = false }
+        )
+
+//        if (baseUrl == null) {
+//            AuthFlowExample()
+//        } else {
+//            val module = remember(baseUrl) { signUpModule(baseUrl) }
+//            KoinApplication(configuration = koinConfiguration { modules(module) }) {
+//                AuthFlowExample(signUpAvailable = true)
+//            }
+//        }
     }
 }
 

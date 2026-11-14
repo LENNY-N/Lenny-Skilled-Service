@@ -43,18 +43,34 @@ import org.lenny.project.theme.text_gray
 fun DistrictPicker(
     district: String,
     onChange: (String) -> Unit,
-    provider: Boolean
+    provider: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val options = listOf(
-        "Bole / Megenagna", "Bole", "Kirkos", "Yeka",
-        "Nifas Silk", "Arada", "Lideta", "Kolfe Keranio", "Akaki Kality"
-    )
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val options = remember {
+        listOf(
+            "Bole / Megenagna",
+            "Bole",
+            "Kirkos",
+            "Yeka",
+            "Nifas Silk",
+            "Arada",
+            "Lideta",
+            "Kolfe Keranio",
+            "Akaki Kality"
+        )
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Section(
-            if (provider) "Primary Operating District" else "General Location / Area",
-            "Choose the Addis Ababa area closest to you."
+            title = if (provider) {
+                "Primary Operating District"
+            } else {
+                "General Location / Area"
+            },
+            description = "Choose the Addis Ababa area closest to you."
         )
 
         ExposedDropdownMenuBox(
@@ -77,34 +93,43 @@ fun DistrictPicker(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        painter = painterResource(Res.drawable.location_icon),
-                        contentDescription = "location icon",
+                        painter = painterResource(
+                            Res.drawable.location_icon
+                        ),
+                        contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = text // Explicit color tint
+                        tint = text
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+
+                    Spacer(Modifier.width(5.dp))
+
                     Text(
-                        text = district.ifEmpty { "Select District" },
+                        text = district.ifEmpty {
+                            "Select District"
+                        },
                         color = text,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Start
                     )
+
                     Icon(
-                        painter = painterResource(Res.drawable.dropdown_icon),
-                        contentDescription = "drop down icon",
+                        painter = painterResource(
+                            Res.drawable.dropdown_icon
+                        ),
+                        contentDescription = null,
                         tint = text_gray
                     )
                 }
             }
 
-            // 3. The actual dropdown menu anchored cleanly to the button layout
             ExposedDropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false },
+                onDismissRequest = {
+                    expanded = false
+                },
                 modifier = Modifier
-                    // Forces the list to scroll inside a max height of 240dp instead of expanding
                     .heightIn(max = 240.dp)
-                    .background(Color.White), // Custom menu background color
+                    .background(Color.White),
                 scrollState = rememberScrollState()
             ) {
                 options.forEach { option ->
@@ -112,7 +137,7 @@ fun DistrictPicker(
                         text = {
                             Text(
                                 text = option,
-                                color = text // Custom selection text color
+                                color = text
                             )
                         },
                         onClick = {
@@ -120,7 +145,6 @@ fun DistrictPicker(
                             expanded = false
                         },
                         colors = MenuDefaults.itemColors(
-                            // Customize item click ripple and state colors here
                             textColor = text,
                             leadingIconColor = text_gray
                         )
@@ -130,3 +154,4 @@ fun DistrictPicker(
         }
     }
 }
+

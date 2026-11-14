@@ -26,7 +26,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.not_visible_icon
 import lenny.shared.generated.resources.visible_icon
@@ -46,54 +45,6 @@ import org.lenny.project.utils.TopBar
 val FieldShape = RoundedCornerShape(9.dp)
 val CardShape = RoundedCornerShape(12.dp)
 
-
-private enum class AuthPage {
-    SIGN_UP,
-    LOGIN,
-    PHONE,
-    VERIFY
-}
-
-@Composable
-fun AuthFlow(
-    onAuthenticated: () -> Unit,
-    onForgotPassword: () -> Unit = {}
-) {
-    var currentPage by remember { mutableStateOf(AuthPage.SIGN_UP) }
-    var phoneNumber by remember { mutableStateOf("") }
-
-    when (currentPage) {
-        AuthPage.SIGN_UP -> SignUpScreen(
-            onBack = { currentPage = AuthPage.LOGIN },
-            onLoginClick = { currentPage = AuthPage.LOGIN },
-            onSignUpSuccess = {
-                currentPage = AuthPage.PHONE
-            } as (String, String) -> Unit
-        )
-
-        AuthPage.LOGIN -> LoginScreen(
-            onBack = { currentPage = AuthPage.SIGN_UP },
-            onCreateAccount = { currentPage = AuthPage.SIGN_UP },
-            onForgotPassword = onForgotPassword,
-            onLoginSuccess = onAuthenticated
-        )
-
-        AuthPage.PHONE -> PhoneNumberScreen(
-            onBack = { currentPage = AuthPage.SIGN_UP },
-            onSendCode = { phone ->
-                phoneNumber = phone
-                currentPage = AuthPage.VERIFY
-            }
-        )
-
-        AuthPage.VERIFY -> VerifyCodeScreen(
-            phoneNumber = phoneNumber,
-            onBack = { currentPage = AuthPage.PHONE },
-            onChangeNumber = { currentPage = AuthPage.PHONE },
-            onVerified = onAuthenticated
-        )
-    }
-}
 
 @Composable
 fun AuthLayout(
@@ -182,7 +133,8 @@ fun AuthTextField(
     icon: DrawableResource,
     isPassword: Boolean = false,
     isError: Boolean = false,
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    enabled: Boolean = true
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -208,6 +160,7 @@ fun AuthTextField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
+            enabled = enabled,
             singleLine = true,
             textStyle = TextStyle(
                 fontSize = 13.sp,
@@ -490,12 +443,6 @@ fun FeatureCard(
             )
         }
     }
-}
-fun isValidEmail(email: String): Boolean {
-    val emailRegex = Regex(
-        "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
-    )
-    return emailRegex.matches(email)
 }
 fun maskPhoneNumber(phone: String): String {
     if (phone.length < 7) return phone

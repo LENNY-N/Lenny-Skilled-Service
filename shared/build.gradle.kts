@@ -7,7 +7,6 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.serialization)
 //    alias(libs.plugins.google.services)
-    alias(libs.plugins.kotlinCocoapods)
 }
 
 kotlin {
@@ -20,31 +19,7 @@ kotlin {
             isStatic = true
         }
     }
-    cocoapods {
-        summary = "My compose multiplatform app"
-        version = "1.0"
-        homepage = "https://medium.com"
-        ios.deploymentTarget = "16.0"
-        // Add the framework block here
-        framework {
-            baseName = "Shared"
-            isStatic = true
-        }
-        pod("FirebaseCore") {
-            version = "~> 11.13"
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
 
-        pod("FirebaseAuth") {
-            version = "~> 11.13"
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
-        pod("GoogleSignIn") {
-            version = "~> 7.1"
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
-    }
-    
     android {
        namespace = "org.lenny.project.shared"
        compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -87,7 +62,10 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
 //            implementation(libs.compose.icons.extended)
-
+            implementation("io.github.vinceglb:filekit-dialogs-compose:0.17.0") {
+                exclude(group = "org.jetbrains.compose.runtime")
+                exclude(group = "org.jetbrains.compose.ui")
+            }
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
@@ -95,6 +73,9 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
 
             implementation(libs.kotlinx.serialization)
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.client.serialization)
             implementation(libs.compose.navigation)
 
             implementation(libs.koin.core)
@@ -118,6 +99,8 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.ktor.client.mock)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }
