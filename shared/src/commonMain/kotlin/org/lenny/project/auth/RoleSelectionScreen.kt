@@ -20,13 +20,10 @@ import lenny.shared.generated.resources.provider_icon
 import lenny.shared.generated.resources.search_icon
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import org.lenny.project.theme.border
+import org.lenny.project.auth.components.AuthFooter
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.text
 import org.lenny.project.theme.secondaryText
-import org.lenny.project.theme.surface
-import org.lenny.project.theme.primary
-import org.lenny.project.theme.text_gray
 
 @Composable
 fun RoleSelectionScreen(

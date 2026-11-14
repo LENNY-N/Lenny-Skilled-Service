@@ -20,8 +20,6 @@ import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.email_icon
 import lenny.shared.generated.resources.password_icon
-import org.lenny.project.auth.AuthFooter
-import org.lenny.project.onboarding.PrimaryButton
 import org.lenny.project.theme.errorRed
 import org.lenny.project.theme.primary
 import org.lenny.project.theme.text_gray

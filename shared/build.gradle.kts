@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.serialization)
 //    alias(libs.plugins.google.services)
-    alias(libs.plugins.kotlinCocoapods)
+//    alias(libs.plugins.kotlinCocoapods)
 }
 
 kotlin {
@@ -20,30 +20,30 @@ kotlin {
             isStatic = true
         }
     }
-    cocoapods {
-        summary = "My compose multiplatform app"
-        version = "1.0"
-        homepage = "https://medium.com"
-        ios.deploymentTarget = "16.0"
-        // Add the framework block here
-        framework {
-            baseName = "Shared"
-            isStatic = true
-        }
-        pod("FirebaseCore") {
-            version = "~> 11.13"
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
-
-        pod("FirebaseAuth") {
-            version = "~> 11.13"
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
-        pod("GoogleSignIn") {
-            version = "~> 7.1"
-            extraOpts += listOf("-compiler-option", "-fmodules")
-        }
-    }
+//    cocoapods {
+//        summary = "My compose multiplatform app"
+//        version = "1.0"
+//        homepage = "https://medium.com"
+//        ios.deploymentTarget = "16.0"
+//        // Add the framework block here
+//        framework {
+//            baseName = "Shared"
+//            isStatic = true
+//        }
+//        pod("FirebaseCore") {
+//            version = "~> 11.13"
+//            extraOpts += listOf("-compiler-option", "-fmodules")
+//        }
+//
+//        pod("FirebaseAuth") {
+//            version = "~> 11.13"
+//            extraOpts += listOf("-compiler-option", "-fmodules")
+//        }
+//        pod("GoogleSignIn") {
+//            version = "~> 7.1"
+//            extraOpts += listOf("-compiler-option", "-fmodules")
+//        }
+//    }
     
     android {
        namespace = "org.lenny.project.shared"

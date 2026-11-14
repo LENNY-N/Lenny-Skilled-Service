@@ -1,4 +1,4 @@
-package org.lenny.project.auth
+package org.lenny.project.auth.components
 
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.surface
@@ -26,7 +26,6 @@ import lenny.shared.generated.resources.main_logo
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.theme.border
-import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.text
 
 @Composable
@@ -48,7 +47,7 @@ fun AuthButton(
             shape = shape,
             border = BorderStroke(1.dp, Color(0xFF9CB7B4)),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = org.lenny.project.theme.text
+                contentColor = text
             )
         ) {
             Text(label, fontSize = 14.sp)

@@ -4,6 +4,7 @@ import lenny.shared.generated.resources.Res
 
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -12,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -19,12 +22,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import lenny.shared.generated.resources.arrow
 import lenny.shared.generated.resources.splash1
 import lenny.shared.generated.resources.splash2
 import lenny.shared.generated.resources.splash3
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.theme.primary
+import org.lenny.project.theme.splashSurface
+import org.lenny.project.theme.surface
 import org.lenny.project.theme.text_black
 import org.lenny.project.theme.text_gray
 
@@ -89,7 +95,6 @@ fun OnboardingScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -141,24 +146,25 @@ fun OnboardingScreen(
     }
 }
 
+
 @Composable
-private fun OnboardingPageContent(
+ fun OnboardingPageContent(
     page: OnboardingPage,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier=modifier){
+    Box(modifier=modifier.background(splashSurface)){
         Image(
             painter = painterResource(page.image),
             contentDescription = null,
             modifier = Modifier
                 .fillMaxWidth().fillMaxHeight(),
-            contentScale = ContentScale.Fit
+            contentScale = ContentScale.Fit,
         )
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 0.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {

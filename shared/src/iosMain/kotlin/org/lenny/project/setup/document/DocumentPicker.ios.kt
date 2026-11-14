@@ -50,6 +50,7 @@ private class DocumentPickerDelegate(
     }
 }
 
+
 @Composable
 actual fun rememberDocumentPicker(
     onSelected: (SelectedDocument) -> Unit
@@ -64,11 +65,13 @@ actual fun rememberDocumentPicker(
 
     return remember(delegate) {
         {
-            val types = listOf(
+            val docxType = UTType.typeWithIdentifier(
+                "org.openxmlformats.wordprocessingml.document"
+            )
+
+            val types = listOfNotNull(
                 UTTypePDF,
-                UTType(
-                    identifier = "org.openxmlformats.wordprocessingml.document"
-                )
+                docxType
             )
 
             val picker = UIDocumentPickerViewController(
@@ -90,3 +93,4 @@ actual fun rememberDocumentPicker(
         }
     }
 }
+

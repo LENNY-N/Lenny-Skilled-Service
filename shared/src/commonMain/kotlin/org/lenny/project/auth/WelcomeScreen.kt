@@ -1,34 +1,26 @@
 package org.lenny.project.auth
 
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.arrow
-import lenny.shared.generated.resources.main_logo
 import org.jetbrains.compose.resources.painterResource
-import org.lenny.project.theme.border
-import org.lenny.project.theme.softSurface
+import org.lenny.project.auth.components.AuthButton
+import org.lenny.project.auth.components.LennyLogo
 import org.lenny.project.theme.text
 import org.lenny.project.theme.secondaryText
-import org.lenny.project.theme.surface
-import org.lenny.project.theme.primary
 import org.lenny.project.theme.background
 import org.lenny.project.utils.TopBarInitial
 
@@ -41,10 +33,10 @@ fun WelcomeScreen(
 ) {
     Column(
         modifier = modifier
+            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.statusBars)
             .fillMaxSize()
             .background(background)
-
-            .navigationBarsPadding()
     ) {
         TopBarInitial(Modifier)
 
@@ -58,7 +50,7 @@ fun WelcomeScreen(
                 modifier = Modifier.size(12.dp).rotate(180f),
                 tint = secondaryText
             )
-            Spacer(modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = "Roles",
                 modifier = Modifier

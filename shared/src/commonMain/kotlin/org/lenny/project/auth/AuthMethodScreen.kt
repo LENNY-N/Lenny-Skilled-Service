@@ -4,7 +4,6 @@ package org.lenny.project.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,7 +12,10 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.google_icon
 import lenny.shared.generated.resources.mail_icon
 import lenny.shared.generated.resources.phone_icon
-import org.jetbrains.compose.resources.painterResource
+import org.lenny.project.auth.components.AuthDivider
+import org.lenny.project.auth.components.AuthFooter
+import org.lenny.project.auth.components.AuthHeader
+import org.lenny.project.auth.components.AuthMethodItem
 import org.lenny.project.theme.background
 import org.lenny.project.utils.TopBar
 
