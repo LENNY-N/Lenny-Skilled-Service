@@ -20,4 +20,10 @@ interface CustomerSetupPreferences {
         accountId: String,
         defaults: CustomerSetupDefaults
     )
+    suspend fun isCustomerIdUploadPending(accountId: String): Boolean
+
+    suspend fun setCustomerIdUploadPending(
+        accountId: String,
+        pending: Boolean
+    )
 }

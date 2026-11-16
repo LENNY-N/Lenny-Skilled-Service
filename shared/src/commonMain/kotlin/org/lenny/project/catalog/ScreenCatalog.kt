@@ -814,7 +814,9 @@ private fun ScreenPreviewHost(
 
             CustomerProfileSetupScreen(
                 onBack = { onBackToCatalog() },
-                onNavigateToScreen = {}
+                onContinue = {
+
+                }
             )
         }
 

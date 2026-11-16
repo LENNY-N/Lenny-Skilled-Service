@@ -6,7 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -14,7 +13,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import org.koin.compose.viewmodel.koinViewModel
-import org.lenny.project.catalog.CatalogScreen
 import org.lenny.project.setup.components.Hint
 import org.lenny.project.setup.components.IdentitySection
 import org.lenny.project.setup.components.PhotoSection
@@ -25,10 +23,10 @@ import org.lenny.project.utils.rememberProfileCameraLauncher
 
 @Composable
 fun CustomerProfileSetupScreen(
-    viewModel: CustomerProfileSetupViewModel=koinViewModel(),
+    viewModel: CustomerProfileSetupViewModel = koinViewModel(),
     onBack: () -> Unit,
-    onNavigateToScreen: (CatalogScreen) -> Unit,
-) {
+    onContinue: () -> Unit
+)  {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val galleryPicker = rememberFilePickerLauncher(
         type = FileKitType.Image,
@@ -61,7 +59,7 @@ fun CustomerProfileSetupScreen(
     )
     LaunchedEffect(state.isCompleted) {
         if (state.isCompleted) {
-            onNavigateToScreen(CatalogScreen.CUSTOMER_HOME)
+            onContinue()
         }
     }
 

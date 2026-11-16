@@ -13,6 +13,7 @@ import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.dto.LoginRequest
 import org.lenny.project.auth.data.dto.RefreshRequest
 import org.lenny.project.auth.data.dto.SignUpRequest
+import org.lenny.project.setup.data.dto.CreateCustomerProfileRequest
 import org.lenny.project.setup.data.dto.UpdateCustomerProfileRequest
 
 class Service(
@@ -87,5 +88,14 @@ class Service(
     suspend fun getProviderOnboarding(): HttpResponse =
         httpClient.get(Routes.PROVIDER_ONBOARDING) {
             bearerAuth(sessionManager.getAccessToken())
+        }
+    // Customer profile setup — initial creation
+    suspend fun createCustomerProfile(
+        request: CreateCustomerProfileRequest
+    ): HttpResponse =
+        httpClient.put(Routes.CUSTOMER_PROFILE) {
+            bearerAuth(sessionManager.getAccessToken())
+            contentType(ContentType.Application.Json)
+            setBody(request)
         }
 }

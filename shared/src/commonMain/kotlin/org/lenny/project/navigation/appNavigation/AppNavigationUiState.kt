@@ -23,6 +23,7 @@ sealed interface AppNavigationUiState {
 
 enum class HomeStartDestination {
     CUSTOMER_PROFILE_SETUP,
+    CUSTOMER_ID_UPLOAD,
     PROVIDER_PROFILE_SETUP,
     PROVIDER_VERIFICATION,
     PROVIDER_AVAILABILITY,

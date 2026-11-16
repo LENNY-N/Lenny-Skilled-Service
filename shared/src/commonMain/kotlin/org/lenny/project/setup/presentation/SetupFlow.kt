@@ -20,7 +20,6 @@ import org.lenny.project.setup.presentation.availability.ProviderAvailabilityScr
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityUiEvent
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityViewModel
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupScreen
-import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupViewModel
 import org.lenny.project.setup.presentation.experience.ProviderExperienceScreen
 import org.lenny.project.setup.presentation.experience.ProviderExperienceUiEvent
 import org.lenny.project.setup.presentation.experience.ProviderExperienceUiState
@@ -55,7 +54,7 @@ fun ProfileSetupFlow(
 //        val state by model.uiState.collectAsStateWithLifecycle()
         CustomerProfileSetupScreen(
             onBack = { navController.popBackStack() },
-            onNavigateToScreen = {}
+            onContinue = {}
         )
         return
     }

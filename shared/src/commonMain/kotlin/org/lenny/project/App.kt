@@ -28,15 +28,15 @@ fun App() {
 //        ScreenCatalogScreen(
 //            onExitCatalog = { showCatalog = false }
 //        )
-        if (showCatalog) {
-            ScreenCatalogScreen(
-                onExitCatalog = {
-                    showCatalog = false
-                }
-            )
-        } else {
+//        if (showCatalog) {
+//            ScreenCatalogScreen(
+//                onExitCatalog = {
+//                    showCatalog = false
+//                }
+//            )
+//        } else {
             AppNavigation()
-        }
+//        }
 
 //        if (baseUrl == null) {
 //            AuthFlowExample()

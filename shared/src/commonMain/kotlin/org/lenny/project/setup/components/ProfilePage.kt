@@ -17,6 +17,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,14 +33,21 @@ fun ProfilePage(
     onBack: () -> Unit,
     buttonText: String,
     onContinue: () -> Unit,
-    continueEnabled:Boolean=true,
+    continueEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(background).statusBarsPadding()) {
-        TopBar(title = title, onBack = onBack)
+    Column(
+        Modifier.fillMaxSize()
+            .background(background)
+
+    ) {
+        TopBar(
+            title = title, onBack = onBack,
+            modifier = Modifier
+        )
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 22.dp),
+                .padding(end = 16.dp, start = 16.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(

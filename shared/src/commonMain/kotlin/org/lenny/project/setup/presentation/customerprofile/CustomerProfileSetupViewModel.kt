@@ -3,6 +3,8 @@ package org.lenny.project.setup.presentation.customerprofile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
@@ -14,6 +16,7 @@ import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.domain.validation.isValidEmail
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
+import org.lenny.project.setup.domain.model.CustomerProfileCreate
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -37,7 +40,17 @@ data class CustomerProfileSetupUiState(
     val isCompleted: Boolean = false,
     val errorMessage: String? = null,
     val emailEditable: Boolean = false,
-    val phoneEditable: Boolean = true
+    val phoneEditable: Boolean = true,
+    val nameProvidedByAuth: Boolean = false,
+    val emailProvidedByAuth: Boolean = false,
+    val phoneProvidedByAuth: Boolean = false,
+
+    val selectedDocumentType: String = "",
+    val selectedDocument: PlatformFile? = null,
+    val isSubmittingVerification: Boolean = false,
+    val verificationError: String? = null,
+    val selectedDocumentSizeBytes: Long? = null,
+    val verificationSubmitted: Boolean = false,
 ) {
 
 
@@ -52,7 +65,10 @@ data class CustomerProfileSetupUiState(
                 fullName.isNotBlank() &&
                 serviceArea != null &&
                 !preferredLanguage.isNullOrBlank() &&
-                isValidEmail(email)
+                isValidEmail(email) &&
+                (emailProvidedByAuth ||
+                        phoneProvidedByAuth ||
+                        !phone.isNullOrBlank())
 }
 
 sealed interface CustomerProfileSetupUiEvent {
@@ -82,6 +98,11 @@ sealed interface CustomerProfileSetupUiEvent {
         CustomerProfileSetupUiEvent
 
     data object ContinueClicked :
+        CustomerProfileSetupUiEvent
+    data class DocumentTypeChanged(val value: String) :
+        CustomerProfileSetupUiEvent
+
+    data class DocumentChanged(val file: PlatformFile?) :
         CustomerProfileSetupUiEvent
 }
 
@@ -113,12 +134,9 @@ class CustomerProfileSetupViewModel(
             try {
                 val user = requireNotNull(
                     sessionManager.currentUser.value
-                )
-
-                val profile = setupRepository.getProfile()
-                val onboarding = setupRepository.getOnboarding()
-
-                check(profile.accountId == user.id)
+                ) {
+                    "No authenticated user"
+                }
 
                 val defaults = try {
                     preferences.getDefaults(user.id)
@@ -128,45 +146,37 @@ class CustomerProfileSetupViewModel(
                     CustomerSetupDefaults()
                 }
 
+                val hasEmail = !user.email.isNullOrBlank()
+                val hasPhone = !user.phone.isNullOrBlank()
+
                 _uiState.update {
                     it.copy(
-                        fullName = profile.fullName
-                            ?: user.fullName.orEmpty(),
+                        fullName = "",
+                        email = user.email.orEmpty(),
+                        phone = user.phone,
 
-                        email = profile.email?.takeIf { it.isNotBlank() }
-                            ?: user.email.orEmpty(),
+                        nameProvidedByAuth = false,
+                        emailProvidedByAuth = hasEmail,
+                        phoneProvidedByAuth = hasPhone,
 
-                        emailEditable = profile.email.isNullOrBlank() &&
-                                user.email.isNullOrBlank(),
+                        emailEditable = !hasEmail,
+                        phoneEditable = !hasPhone,
 
-                        phone = profile.phone
-                            ?: user.phone,
+                        serviceArea = defaults.serviceArea,
+                        preferredLanguage = defaults.preferredLanguage,
 
-                        emailVerified = profile.emailVerified,
-                        phoneVerified = profile.phoneVerified,
+                        profilePhotoUrl = user.profilePhotoUrl,
 
-                        requiredContactVerified =
-                            onboarding.requiredContactVerified,
-
-                        serviceArea = profile.serviceArea
-                            ?: defaults.serviceArea,
-
-                        preferredLanguage = profile.preferredLanguage
-                            ?: defaults.preferredLanguage,
-
-                        profilePhotoUrl = profile.profilePhotoUrl
-                            ?: user.profilePhotoUrl,
-
-                        isCompleted = onboarding.setupComplete,
-                        errorMessage = null,
-                        phoneEditable = !user.email.isNullOrBlank() ||
-                                user.phone.isNullOrBlank(),
+                        isCompleted = false,
+                        errorMessage = null
                     )
                 }
 
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                e.printStackTrace()
+
                 _uiState.update {
                     it.copy(
                         errorMessage = "Unable to load your profile."
@@ -179,7 +189,6 @@ class CustomerProfileSetupViewModel(
             }
         }
     }
-
     fun onEvent(event: CustomerProfileSetupUiEvent) {
 
         when (event) {
@@ -202,6 +211,30 @@ class CustomerProfileSetupViewModel(
         event: CustomerProfileSetupUiEvent
     ) {
         _uiState.update { state ->
+            when (event) {
+                is CustomerProfileSetupUiEvent.DocumentTypeChanged ->
+                    return@update if (state.isSubmittingVerification) {
+                        state
+                    } else {
+                        state.copy(
+                            selectedDocumentType = event.value,
+                            verificationError = null
+                        )
+                    }
+
+                is CustomerProfileSetupUiEvent.DocumentChanged ->
+                    return@update if (state.isSubmittingVerification) {
+                        state
+                    } else {
+                        state.copy(
+                            selectedDocument = event.file,
+                            selectedDocumentSizeBytes = null,
+                            verificationError = null
+                        )
+                    }
+
+                else -> Unit
+            }
 
             if (state.isInteractionLocked) {
                 return@update state
@@ -246,8 +279,7 @@ class CustomerProfileSetupViewModel(
                     return@update state.copy(
                         errorMessage = event.message
                     )
-
-                else -> state
+                  else -> state
             }
 
             updated.copy(errorMessage = null)
@@ -255,6 +287,7 @@ class CustomerProfileSetupViewModel(
     }
 
     private fun submitProfile() {
+
 
         val form = _uiState.getAndUpdate { state ->
             when {
@@ -288,29 +321,21 @@ class CustomerProfileSetupViewModel(
                     sessionManager.currentUser.value
                 )
 
-                setupRepository.saveProfile(
-                    CustomerProfileUpdate(
-                        fullName = form.fullName.trim(),
 
-                        email = form.email.trim(),
-
-                        phone = form.phone?.trim()
-                            ?.takeIf { it.isNotBlank() },
-
-                        preferredLanguage =
-                            requireNotNull(form.preferredLanguage),
-
-                        serviceAreaId =
-                            requireNotNull(form.serviceArea).id
-                    )
-                )
-
-                val profile = setupRepository.saveProfile(
-                    CustomerProfileUpdate(
+                val profile = setupRepository.createProfile(
+                    CustomerProfileCreate(
                         fullName = form.fullName.trim(),
                         email = form.email.trim(),
                         phone = form.phone?.trim()
-                            ?.takeIf { it.isNotBlank() },
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { number ->
+                                val digits = number
+                                    .removePrefix("+251")
+                                    .removePrefix("251")
+                                    .removePrefix("0")
+
+                                "+251$digits"
+                            },
                         preferredLanguage =
                             requireNotNull(form.preferredLanguage),
                         serviceAreaId =
@@ -321,7 +346,10 @@ class CustomerProfileSetupViewModel(
                 val onboarding = setupRepository.getOnboarding()
 
                 check(profile.accountId == user.id)
-
+                preferences.setCustomerIdUploadPending(
+                    accountId = user.id,
+                    pending = true
+                )
                 try {
                     preferences.saveDefaults(
                         accountId = user.id,
@@ -382,6 +410,150 @@ class CustomerProfileSetupViewModel(
                     it.copy(isSubmitting = false)
                 }
             }
+        }
+
+    }
+    fun skipIdUpload(onFinished: () -> Unit) {
+        if (_uiState.value.isSubmittingVerification) return
+
+        viewModelScope.launch {
+            try {
+                val user = requireNotNull(
+                    sessionManager.currentUser.value
+                )
+
+                preferences.setCustomerIdUploadPending(
+                    accountId = user.id,
+                    pending = false
+                )
+
+                onFinished()
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        verificationError =
+                            "Unable to finish setup. Please try again."
+                    )
+                }
+            }
+        }
+    }
+    fun submitVerification() {
+        val state = _uiState.value
+
+        if (state.isSubmittingVerification || state.verificationSubmitted) return
+
+        val document = state.selectedDocument
+
+        if (state.selectedDocumentType.isBlank() ||
+            document == null ||
+            state.selectedDocumentSizeBytes == null
+        ) {
+            _uiState.update {
+                it.copy(
+                    verificationError = "Select a valid document and document type."
+                )
+            }
+            return
+        }
+
+        // TODO: When the backend is ready:
+        //
+        // viewModelScope.launch {
+        //     _uiState.update {
+        //         it.copy(
+        //             isSubmittingVerification = true,
+        //             verificationError = null
+        //         )
+        //     }
+        //
+        //     try {
+        //         setupRepository.submitVerification(
+        //             CustomerVerificationSubmission(
+        //                 documentType = state.selectedDocumentType,
+        //                 document = document
+        //             )
+        //         )
+        //
+        //         _uiState.update {
+        //             it.copy(verificationSubmitted = true)
+        //         }
+        //     } catch (e: CancellationException) {
+        //         throw e
+        //     } catch (e: Exception) {
+        //         _uiState.update {
+        //             it.copy(
+        //                 verificationError = "Unable to submit verification."
+        //             )
+        //         }
+        //     } finally {
+        //         _uiState.update {
+        //             it.copy(isSubmittingVerification = false)
+        //         }
+        //     }
+        // }
+
+        _uiState.update {
+            it.copy(
+                verificationError = "Document submission is not available yet."
+            )
+        }
+    }
+    fun selectVerificationDocument(file: PlatformFile) {
+        if (_uiState.value.isSubmittingVerification) return
+
+        val allowedExtensions = setOf(
+            "pdf", "jpg", "jpeg", "png"
+        )
+
+        val extension = file.name
+            .substringAfterLast('.', "")
+            .lowercase()
+
+        if (extension !in allowedExtensions) {
+            _uiState.update {
+                it.copy(
+                    selectedDocument = null,
+                    selectedDocumentSizeBytes = null,
+                    verificationError = "Only PDF, JPG and PNG files are allowed."
+                )
+            }
+            return
+        }
+
+        val size = try {
+            file.size()
+        } catch (e: Exception) {
+            _uiState.update {
+                it.copy(
+                    verificationError = "Unable to read document size."
+                )
+            }
+            return
+        }
+
+        val maxSize = 5L * 1024 * 1024
+
+        if (size <= 0 || size > maxSize) {
+            _uiState.update {
+                it.copy(
+                    selectedDocument = null,
+                    selectedDocumentSizeBytes = null,
+                    verificationError = "Document must be smaller than 5 MB."
+                )
+            }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                selectedDocument = file,
+                selectedDocumentSizeBytes = size,
+                verificationError = null
+            )
         }
     }
 }

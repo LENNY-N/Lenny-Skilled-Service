@@ -1,7 +1,9 @@
 package org.lenny.project.setup.data.repository
 
 import org.lenny.project.setup.domain.model.CustomerProfile
+import org.lenny.project.setup.domain.model.CustomerProfileCreate
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
+import org.lenny.project.setup.domain.model.CustomerVerificationSubmission
 import org.lenny.project.setup.domain.model.OnboardingStatus
 
 interface CustomerSetupRepository {
@@ -13,4 +15,11 @@ interface CustomerSetupRepository {
     suspend fun saveProfile(
         profile: CustomerProfileUpdate
     ): CustomerProfile
+
+    suspend fun createProfile(
+        profile: CustomerProfileCreate
+    ): CustomerProfile
+    suspend fun submitVerification(
+        submission: CustomerVerificationSubmission
+    )
 }

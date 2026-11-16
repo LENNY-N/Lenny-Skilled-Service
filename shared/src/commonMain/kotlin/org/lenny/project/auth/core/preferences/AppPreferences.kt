@@ -36,6 +36,7 @@ interface AppPreferences {
     suspend fun clearProviderSetupStep(
         accountId: String
     )
+
 }
 
 enum class ProviderSetupStep {

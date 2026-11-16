@@ -11,7 +11,7 @@ class MyApplication: Application() {
             config = {
                 androidContext(this@MyApplication)
             },
-            backendBaseUrl ="http://localhost:8080"
+            backendBaseUrl ="http://localhost:8082"
         )
 //
 //

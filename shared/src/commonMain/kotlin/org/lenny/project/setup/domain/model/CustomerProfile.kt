@@ -27,3 +27,10 @@ data class OnboardingStatus(
     val marketplaceEligible: Boolean,
     val requiredContactVerified: Boolean
 )
+data class CustomerProfileCreate(
+    val fullName: String,
+    val email: String,
+    val phone: String? = null,
+    val preferredLanguage: String,
+    val serviceAreaId: String
+)

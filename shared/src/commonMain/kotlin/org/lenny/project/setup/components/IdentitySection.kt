@@ -1,7 +1,5 @@
 package org.lenny.project.setup.components
 
-import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiEvent
-import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +29,8 @@ import lenny.shared.generated.resources.verified_inline_status
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.auth.CardShape
 import org.lenny.project.auth.core.preferences.ServiceArea
+import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiEvent
+import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiState
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.text
@@ -52,6 +52,7 @@ fun IdentitySection(
         Modifier.background(surface, cardShape).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+
         TextEntry(
             label = "Full Name",
             isRequired = true,
@@ -63,40 +64,41 @@ fun IdentitySection(
             icon = Res.drawable.person_icon,
             enabled = !state.isInteractionLocked
         )
+
         Hint("Name should be the same as on your official identification.")
-        if (state.phoneEditable) {
+
+        if (!state.phoneProvidedByAuth) {
             TextEntry(
                 label = "Phone Number",
                 isRequired = false,
                 value = state.phone.orEmpty(),
                 onChange = {
-                    onEvent(
-                        CustomerProfileSetupUiEvent.PhoneChanged(it)
-                    )
+                    onEvent(CustomerProfileSetupUiEvent.PhoneChanged(it))
                 },
                 has_leading_icon = true,
                 icon = Res.drawable.call_icon,
                 enabled = !state.isInteractionLocked,
-                readOnly = !state.phoneEditable
-            )
-        } else {
-            VerifiedPhoneField(
-                phone = state.phone.orEmpty(),
-                isVerified = state.phoneVerified
+                hasPrefix = true
             )
         }
-        TextEntry(
-            label = "Email",
-            isRequired = true,
-            value = state.email,
-            onChange = {
-                onEvent(CustomerProfileSetupUiEvent.EmailChanged(it))
-            },
-            has_leading_icon = true,
-            icon = Res.drawable.email_icon,
-            enabled = !state.isInteractionLocked,
-            readOnly = !state.emailEditable
-        )
+        if (!state.emailProvidedByAuth) {
+            TextEntry(
+                label = "Email",
+                isRequired = false,
+                value = state.email,
+                onChange = {
+                    onEvent(CustomerProfileSetupUiEvent.EmailChanged(it))
+                },
+                has_leading_icon = true,
+                icon = Res.drawable.email_icon,
+                enabled = !state.isInteractionLocked
+            )
+        }
+//        println(
+//            "DEBUG UI email = '${state.email}', " +
+//                    "loading = ${state.isLoading}, " +
+//                    "error = ${state.errorMessage}"
+//        )
         DistrictPicker(
             serviceArea = state.serviceArea,
             options = serviceAreas,
@@ -121,11 +123,12 @@ fun IdentitySection(
 
     }
 }
+
 @Composable
 private fun VerifiedPhoneField(
     phone: String,
     isVerified: Boolean
-)  {
+) {
     Text(
         text = "Phone Number",
         fontSize = 12.sp,

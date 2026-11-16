@@ -1,3 +1,4 @@
+
 package org.lenny.project.navigation.appNavigation
 
 import androidx.lifecycle.ViewModel
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.preferences.AppPreferences
+import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
@@ -24,7 +26,8 @@ class AppNavigationViewModel(
     private val sessionManager: SessionManager,
     private val appPreferences: AppPreferences,
     private val customerSetupRepository: CustomerSetupRepository,
-    private val service: Service
+    private val service: Service,
+    private val customerSetupPreferences: CustomerSetupPreferences
 ) : ViewModel() {
 
     private val _uiState =
@@ -45,7 +48,6 @@ class AppNavigationViewModel(
         if (navigationJob?.isActive == true) return
 
         navigationJob = viewModelScope.launch {
-
             _uiState.value = AppNavigationUiState.Loading
 
             try {
@@ -66,7 +68,7 @@ class AppNavigationViewModel(
                 val destination = when (role) {
 
                     AccountRole.CUSTOMER ->
-                        resolveCustomerDestination()
+                        resolveCustomerDestination(user.id)
 
                     AccountRole.SERVICE_PROVIDER ->
                         resolveProviderDestination(user.id)
@@ -121,15 +123,22 @@ class AppNavigationViewModel(
         return role
     }
 
-    private suspend fun resolveCustomerDestination():
-            HomeStartDestination {
+    private suspend fun resolveCustomerDestination(
+        accountId: String
+    ): HomeStartDestination {
 
         val onboarding = customerSetupRepository.getOnboarding()
 
-        return if (onboarding.setupComplete) {
-            HomeStartDestination.CUSTOMER_HOME
-        } else {
-            HomeStartDestination.CUSTOMER_PROFILE_SETUP
+        return when {
+
+            !onboarding.setupComplete ->
+                HomeStartDestination.CUSTOMER_PROFILE_SETUP
+
+            customerSetupPreferences.isCustomerIdUploadPending(accountId) ->
+                HomeStartDestination.CUSTOMER_ID_UPLOAD
+
+            else ->
+                HomeStartDestination.CUSTOMER_HOME
         }
     }
 
@@ -173,7 +182,6 @@ class AppNavigationViewModel(
 
     fun onOnboardingFinished() {
         viewModelScope.launch {
-
             appPreferences.setOnboardingSeen(true)
 
             _uiState.value =
@@ -192,7 +200,6 @@ class AppNavigationViewModel(
         navigationJob?.cancel()
 
         navigationJob = viewModelScope.launch {
-
             _uiState.value = AppNavigationUiState.Loading
 
             try {

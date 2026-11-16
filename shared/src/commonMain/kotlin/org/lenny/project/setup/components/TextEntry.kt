@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,7 +42,8 @@ fun TextEntry(
     has_leading_icon: Boolean = false,
     icon: DrawableResource? = null,
     enabled: Boolean = true,
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    hasPrefix: Boolean=false
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 
@@ -68,7 +70,8 @@ fun TextEntry(
             onValueChange = onChange,
             enabled = enabled,
             readOnly = readOnly,
-            singleLine = singleLine, modifier = Modifier.fillMaxWidth().height(50.dp),
+            singleLine = singleLine,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
             keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
             shape = RoundedCornerShape(8.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -86,7 +89,16 @@ fun TextEntry(
                     )
                 }
             },
-            textStyle = TextStyle(fontSize = 12.sp)
-        )
+            textStyle = TextStyle(fontSize = 12.sp),
+            prefix = {
+                if(hasPrefix){
+                    Text(
+                        "+251",
+                        fontSize = 12.sp,
+                        color = text_black
+                    )
+                }
+
+            })
     }
 }
