@@ -1,9 +1,11 @@
 package org.lenny.project.auth.domain.model
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.ExperimentalTime
 
+@OptIn(ExperimentalTime::class)
 class AuthSession(
     val tokenType: String,
     val accessToken: String,
