@@ -8,6 +8,10 @@ interface SessionManager {
 
     val currentUser: StateFlow<User?>
     suspend fun restoreSession(): AuthSession?
+
+    /** Returns the last [User] written to persistent storage, or null if no session exists. */
+    suspend fun restoreUser(): User?
+
     suspend fun saveSession(
         user: User,
         session: AuthSession

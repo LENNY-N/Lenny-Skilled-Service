@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.not_visible_icon
+import lenny.shared.generated.resources.right_main_icon
 import lenny.shared.generated.resources.visible_icon
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -57,7 +58,6 @@ fun AuthLayout(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .background(background)
     ) {
         TopBar(title = title, onBack = onBack)
@@ -205,11 +205,12 @@ fun AuthTextField(
                 tint = secondaryText
             )
         } else if (value.isNotEmpty() && !isError) {
-            Text(
-                text = "✓",
-                color = primary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+
+            Icon(
+                painterResource(Res.drawable.right_main_icon),
+                "right icon",
+                tint = primary,
+                modifier = Modifier.size(10.dp)
             )
         }
     }

@@ -1,6 +1,15 @@
 package org.lenny.project.setup.domain.repository
 
 import io.ktor.client.call.body
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
+import io.github.vinceglb.filekit.size
+import org.lenny.project.setup.data.dto.DistrictResponse
+import org.lenny.project.setup.data.dto.EvidenceDescriptorRequest
+import org.lenny.project.setup.data.dto.VerificationSubmissionRequest
+import org.lenny.project.setup.data.dto.VerificationResponse
+import org.lenny.project.setup.domain.model.CustomerVerificationException
+import org.lenny.project.setup.domain.model.CustomerVerificationException.Reason
 import io.ktor.client.statement.HttpResponse
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.data.remote.Service
@@ -18,6 +27,11 @@ import org.lenny.project.setup.domain.model.OnboardingStatus
 internal class CustomerSetupRepositoryImpl(
     private val service: Service
 ) : CustomerSetupRepository {
+    override suspend fun getDistricts(): List<ServiceArea> {
+        val response = service.getDistricts()
+        response.requireSuccess()
+        return response.body<List<DistrictResponse>>().map { ServiceArea(it.id, it.name) }
+    }
 
     override suspend fun getProfile(): CustomerProfile {
         val response = service.getCustomerProfile()
@@ -82,7 +96,42 @@ internal class CustomerSetupRepositoryImpl(
     }
 
     override suspend fun submitVerification(submission: CustomerVerificationSubmission) {
-        TODO("Not yet implemented")
+        val extension = submission.document.name.substringAfterLast('.', "").lowercase()
+        val mimeType = when (extension) {
+            "pdf" -> "application/pdf"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            else -> throw CustomerVerificationException(Reason.INVALID_DOCUMENT)
+        }
+        if (submission.documentType.trim().length !in 2..100 ||
+            submission.document.size() !in 1..5L * 1024 * 1024
+        ) throw CustomerVerificationException(Reason.INVALID_DOCUMENT)
+
+        val bytes = submission.document.readBytes()
+        if (bytes.size !in 1..5 * 1024 * 1024) {
+            throw CustomerVerificationException(Reason.INVALID_DOCUMENT)
+        }
+        // This is a descriptor label, not a previously uploaded evidence ID.
+        val identifier = "identity-front"
+        val response = service.submitCustomerVerification(
+            metadata = VerificationSubmissionRequest(listOf(
+                EvidenceDescriptorRequest(submission.documentType.trim(), identifier)
+            )),
+            bytes = bytes,
+            fileName = "identity-document.$extension",
+            mimeType = mimeType
+        )
+        when (response.status.value) {
+            in 200..299 -> Unit
+            400, 409, 413, 422 -> throw CustomerVerificationException(Reason.VALIDATION)
+            404, 405, 415, 501, 503 -> throw CustomerVerificationException(Reason.UNAVAILABLE)
+            else -> throw CustomerVerificationException(Reason.SERVER_FAILURE)
+        }
+        val confirmation = response.body<VerificationResponse>()
+        if (confirmation.id.isBlank() || confirmation.submissions.none { item ->
+            item.id.isNotBlank() && item.submittedAt.isNotBlank() &&
+                item.evidence.any { it.id.isNotBlank() && it.identifier == identifier }
+        }) throw CustomerVerificationException(Reason.INVALID_RESPONSE)
     }
 
     private fun HttpResponse.requireSuccess() {

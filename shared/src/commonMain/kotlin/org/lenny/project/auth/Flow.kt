@@ -1,6 +1,10 @@
 
 package org.lenny.project.auth
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.lenny.project.home.presentation.providerhome.*
+
 import androidx.compose.runtime.*
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
@@ -267,12 +271,24 @@ fun AuthFlowExample(
 
         AuthStep.CUSTOMER_HOME -> {
             JobPostingFlow(
-                initialPage = JobFlowPage.HOME
+                initialPage = JobFlowPage.HOME,
+                onLogout = { currentStep = AuthStep.ROLES }
             )
         }
 
         AuthStep.PROVIDER_HOME -> {
+            val homeModel: ProviderHomeViewModel = viewModel(key = "auth-example-provider-home") { ProviderHomeViewModel() }
+
             var selectedJob by remember { mutableStateOf<ActiveJob?>(null) }
+            val homeState by homeModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(homeModel, homeState.navigation) {
+                when (val navigation = homeModel.takeNavigation()) {
+                    ProviderHomeNavigation.Logout -> { currentStep = AuthStep.ROLES }
+                    is ProviderHomeNavigation.OpenJob -> selectedJob = navigation.job
+                    ProviderHomeNavigation.ChangeDistrict, null -> Unit
+                }
+            }
+
             if (selectedJob != null) {
                 if (selectedJob!!.status == JobStatus.IN_PROGRESS) {
                     ProviderInProgressJobScreen(
@@ -290,9 +306,7 @@ fun AuthFlowExample(
                     )
                 }
             } else {
-                ProviderHomeScreen(
-                    onJobClick = { job -> selectedJob = job }
-                )
+                ProviderHomeScreen(viewModel = homeModel)
             }
         }
     }

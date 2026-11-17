@@ -7,6 +7,10 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.lenny.project.auth.core.preferences.ProviderSetupStep
+import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.setup.domain.repository.ProviderSetupRepository
+import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.AccountStatus
 import org.lenny.project.auth.domain.model.AuthSession
@@ -23,6 +27,9 @@ internal fun CatalogSignUpPreview(content: @Composable () -> Unit) {
         koinApplication {
             modules(module {
                 single<AuthRepository> { CatalogAuthRepository }
+                single<SessionManager> { CatalogProviderSessionManager() }
+                single<ProviderSetupRepository> { CatalogProviderSetupRepository(ProviderSetupStep.PROFILE) }
+                viewModelOf(::ProviderSetupViewModel)
                 viewModelOf(::SignUpViewModel)
                 viewModelOf(::LoginViewModel)
             })

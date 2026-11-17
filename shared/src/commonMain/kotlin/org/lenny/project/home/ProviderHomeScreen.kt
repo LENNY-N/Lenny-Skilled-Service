@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.search_icon
 import org.jetbrains.compose.resources.painterResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.home.presentation.providerhome.*
+import org.lenny.project.home.components.LogoutButton
 import org.lenny.project.home.components.HomeBottomBar
 import org.lenny.project.home.components.ProviderHomeHeader
 import org.lenny.project.home.components.ProviderJobCard
@@ -79,19 +83,24 @@ private val mockProviderJobs = listOf(
 
 @Composable
 fun ProviderHomeScreen(
-    providerName: String = "Abebe",
-    district: String = "Bole, Addis Ababa",
-    onJobClick: (ActiveJob) -> Unit = {},
-    onChangeDistrict: () -> Unit = {},
-    modifier: Modifier = Modifier
+    viewModel: ProviderHomeViewModel = koinViewModel()
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var searchQuery by remember { mutableStateOf("") }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val onEvent = viewModel::onEvent
 
     Scaffold(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
         containerColor = background,
-        bottomBar = { HomeBottomBar() }
+        bottomBar = {
+            Column {
+                LogoutButton(
+                    onClick = { onEvent(ProviderHomeUiEvent.LogoutClicked) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    enabled = state.navigation != ProviderHomeNavigation.Logout
+                )
+                HomeBottomBar()
+            }
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -100,9 +109,9 @@ fun ProviderHomeScreen(
         ) {
             // Header bar
             ProviderHomeHeader(
-                providerName = providerName,
-                district = district,
-                onChangeDistrict = onChangeDistrict
+                providerName = state.providerName,
+                district = state.district,
+                onChangeDistrict = { onEvent(ProviderHomeUiEvent.ChangeDistrictClicked) }
             )
 
             // Search Bar
@@ -133,9 +142,9 @@ fun ProviderHomeScreen(
                         )
 
                         Text(
-                            text = if (searchQuery.isEmpty()) "Search available jobs..." else searchQuery,
+                            text = if (state.searchQuery.isEmpty()) "Search available jobs..." else state.searchQuery,
                             fontSize = 14.sp,
-                            color = if (searchQuery.isEmpty()) secondaryText else text
+                            color = if (state.searchQuery.isEmpty()) secondaryText else text
                         )
                     }
                 }
@@ -157,13 +166,13 @@ fun ProviderHomeScreen(
                 ) {
                     val tabs = listOf("Current Jobs", "Recommended", "Invites")
                     tabs.forEachIndexed { index, tabTitle ->
-                        val isSelected = selectedTab == index
+                        val isSelected = state.selectedTab == index
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (isSelected) surface else Color.Transparent)
-                                .clickable { selectedTab = index }
+                                .clickable { onEvent(ProviderHomeUiEvent.TabSelected(index)) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -205,12 +214,12 @@ fun ProviderHomeScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                when (selectedTab) {
+                when (state.selectedTab) {
                     0 -> {
                         items(mockProviderJobs, key = { it.title }) { job ->
                             ProviderJobCard(
                                 job = job,
-                                onViewDetails = { onJobClick(job) }
+                                onViewDetails = { onEvent(ProviderHomeUiEvent.JobClicked(job)) }
                             )
                         }
                     }

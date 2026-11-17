@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,13 +22,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.customer_districts_loading
+import lenny.shared.generated.resources.customer_districts_failed
+import lenny.shared.generated.resources.customer_districts_empty
+import lenny.shared.generated.resources.customer_districts_retry
+import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.call_icon
 import lenny.shared.generated.resources.email_icon
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.verified_inline_status
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.auth.CardShape
-import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiEvent
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiState
 import org.lenny.project.theme.softSurface
@@ -40,14 +44,6 @@ fun IdentitySection(
     state: CustomerProfileSetupUiState,
     onEvent: (CustomerProfileSetupUiEvent) -> Unit
 ) {
-    val serviceAreas = remember {
-        listOf(
-            ServiceArea(
-                id = "bole-medhanialem",
-                name = "Bole / Medhanialem"
-            )
-        )
-    }
     Column(
         Modifier.background(surface, cardShape).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -101,14 +97,28 @@ fun IdentitySection(
 //        )
         DistrictPicker(
             serviceArea = state.serviceArea,
-            options = serviceAreas,
+            options = state.districtOptions,
             onChange = {
                 onEvent(
                     CustomerProfileSetupUiEvent.DistrictChanged(it)
                 )
             },
-            enabled = !state.isInteractionLocked
+            enabled = !state.isInteractionLocked && !state.isLoadingDistricts &&
+                !state.districtLoadFailed && state.districtOptions.isNotEmpty()
         )
+
+        when {
+            state.isLoadingDistricts -> Text(stringResource(Res.string.customer_districts_loading))
+            state.districtLoadFailed || state.districtOptions.isEmpty() -> {
+                Text(stringResource(if (state.districtLoadFailed) {
+                    Res.string.customer_districts_failed
+                } else Res.string.customer_districts_empty))
+                TextButton(
+                    onClick = { onEvent(CustomerProfileSetupUiEvent.RetryDistrictsClicked) },
+                    enabled = !state.isInteractionLocked
+                ) { Text(stringResource(Res.string.customer_districts_retry)) }
+            }
+        }
 
         LanguagePicker(
             value = state.preferredLanguage.orEmpty(),

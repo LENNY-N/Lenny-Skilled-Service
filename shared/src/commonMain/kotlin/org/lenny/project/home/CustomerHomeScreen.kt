@@ -1,40 +1,27 @@
 package org.lenny.project.home
 
-import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.carpenting_icon
-import lenny.shared.generated.resources.cleaning_icon
-import lenny.shared.generated.resources.electrician_icon
-import lenny.shared.generated.resources.painting_icon
-import lenny.shared.generated.resources.person_icon
-import lenny.shared.generated.resources.plumbing_icon
-import org.lenny.project.home.components.JobCard
-import org.lenny.project.home.components.JobIcon
-import org.lenny.project.home.components.JobPill
+import org.lenny.project.utils.components.LoadingOverlay
+import org.lenny.project.home.components.LogoutButton
+import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
 import org.lenny.project.home.components.JobSection
 
-
-
-import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.*
+import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
+import org.lenny.project.home.presentation.customerhome.CustomerHomeUiEvent
+import org.lenny.project.home.components.CustomerHomeCategories
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lenny.shared.generated.resources.dropdown_icon
-import lenny.shared.generated.resources.find_provider_icon
-import lenny.shared.generated.resources.home_icon
-import lenny.shared.generated.resources.job_icon
-import lenny.shared.generated.resources.main_location_icon
-import lenny.shared.generated.resources.message_icon
-import lenny.shared.generated.resources.notification_icon
-import lenny.shared.generated.resources.post_job_icon
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.components.ActiveJobCard
 import org.lenny.project.home.components.HomeActionCard
@@ -64,29 +51,22 @@ private val exampleJobs = listOf(
 
 @Composable
 fun CustomerHomeScreen(
-    onPostJob: () -> Unit,
-    onFindProvider: () -> Unit,
-    onJobClick: (CustomerJob) -> Unit = {},
-    onCategoryClick: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    viewModel: CustomerHomeViewModel = koinViewModel()
 ) {
-
-    var location="Bole, Addis Ababa "
-    Scaffold(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        containerColor = background,
-        bottomBar = { HomeBottomBar() }
-    ) { padding ->
-        Column(   modifier = Modifier) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val onEvent = viewModel::onEvent
+    LoadingOverlay(
+        isLoading = state.isInitialLoading,
+        modifier = Modifier.fillMaxSize(),
+        message = stringResource(Res.string.loading_customer_home)
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = background,
+            topBar = {
                 HomeTopAppBar(
-                    title = "Home",
-                    language = "EN",
+                    title = stringResource(Res.string.customer_home_title),
+                    language = state.header.language.uppercase(),
                     hasNotifications = true,
                     onLanguageClick = {
                         // Open language selector
@@ -95,159 +75,132 @@ fun CustomerHomeScreen(
                         // Navigate to notifications
                     }
                 )
+            },
+            bottomBar = {
+                Column {
+                    LogoutButton(
+                        onClick = { onEvent(CustomerHomeUiEvent.LogoutClicked) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        enabled = state.navigation != CustomerHomeNavigation.Logout
+                    )
+                    HomeBottomBar()
+                }
             }
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Hello, Dawit",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = text
-                        )
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Row(modifier=Modifier,
-                            verticalAlignment = Alignment.CenterVertically
-                            ){
-
-
-                            Icon(
-                                painter= painterResource(Res.drawable.main_location_icon), "locationion icon"
-                            )
-                            Spacer(modifier=Modifier.width(5.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                location,
-                                fontSize = 12.sp,
-                                color = secondaryText
+                                state.header.fullName?.trim()?.split(Regex("\\s+"))?.firstOrNull()
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { stringResource(Res.string.customer_home_greeting_name, it) }
+                                    ?: stringResource(Res.string.customer_home_greeting),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = text
                             )
-                            Spacer(modifier=Modifier.width(5.dp))
-                            Icon(
-                                painterResource(Res.drawable.dropdown_icon),
-                                "drop down icon"
-                            )
 
-                        }
+                            Spacer(Modifier.height(4.dp))
 
-                    }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
 
-                }
-            }
+                                Icon(
+                                    painter = painterResource(Res.drawable.main_location_icon),
+                                    contentDescription = stringResource(Res.string.customer_home_location_description)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    state.header.location?.takeIf { it.isNotBlank() }
+                                        ?: stringResource(Res.string.customer_home_location_missing),
+                                    fontSize = 12.sp,
+                                    color = secondaryText
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Icon(
+                                    painterResource(Res.drawable.dropdown_icon),
+                                    null
+                                )
 
-            item {
-                Spacer(Modifier.height(5.dp))
-                JobSection(
-                    "Current Jobs",
-                    right = "See All"
-                )
-            }
-
-            items(exampleJobs.size) { index ->
-                ActiveJobCard(exampleJobs[index]) {
-                    onJobClick(exampleJobs[index])
-                }
-            }
-
-            item {
-                Spacer(Modifier.height(5.dp))
-                JobSection(
-                    "What do you need help with?"
-                )
-            }
-
-            item {
-                HomeActionCard(
-                    icon = Res.drawable.find_provider_icon,
-                    title = "Find a Provider",
-                    description = "Browse verified trade specialists directly in your area.",
-                    action = "Explore →",
-                    onClick = onFindProvider
-                )
-            }
-
-            item {
-                HomeActionCard(
-                    icon = Res.drawable.post_job_icon,
-                    title = "Post a Job",
-                    description = "Describe requirements and get structured bids quickly.",
-                    action = "Start post →",
-                    onClick = onPostJob
-                )
-            }
-
-            item {
-                val categories = listOf(
-                    "Plumbing" to Res.drawable.plumbing_icon,
-                    "Electrical" to Res.drawable.electrician_icon,
-                    "Cleaning" to Res.drawable.cleaning_icon,
-                    "Painting" to Res.drawable.painting_icon,
-                    "Carpentry" to Res.drawable.carpenting_icon
-                )
-
-                Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(8.dp)
-                ) {
-                    categories.chunked(3).forEach { row ->
-                        Row(
-                            horizontalArrangement =
-                                Arrangement.spacedBy(8.dp)
-                        ) {
-                            row.forEach { (label, icon) ->
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .background(surface)
-                                        .clickable {
-                                            onCategoryClick(label)
-                                        }
-                                        .padding(vertical = 12.dp),
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally,
-                                    verticalArrangement =
-                                        Arrangement.spacedBy(7.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(
-                                                RoundedCornerShape(9.dp)
-                                            )
-                                            .background(softSurface),
-                                        contentAlignment =
-                                            Alignment.Center
-                                    ) {
-                                        JobIcon(icon, size = 19)
-                                    }
-
-                                    Text(
-                                        label,
-                                        fontSize = 10.sp,
-                                        color = text
-                                    )
-                                }
                             }
+
+                        }
+
+                    }
+                }
+
+                item {
+                    if (state.isLoadingProfile) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    if (state.profileLoadFailed) {
+                        Text(stringResource(Res.string.customer_home_profile_failed), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { onEvent(CustomerHomeUiEvent.RetryProfile) }, enabled = !state.isLoadingProfile) {
+                            Text(stringResource(Res.string.customer_home_retry))
                         }
                     }
+                }
+                item {
+                    Spacer(Modifier.height(5.dp))
+                    JobSection(
+                        stringResource(Res.string.customer_home_current_jobs),
+                        right = stringResource(Res.string.customer_home_see_all)
+                    )
+                }
+
+                items(exampleJobs.size) { index ->
+                    ActiveJobCard(exampleJobs[index]) {
+                        onEvent(CustomerHomeUiEvent.JobClicked(exampleJobs[index]))
+                    }
+                }
+
+                item {
+                    Spacer(Modifier.height(5.dp))
+                    JobSection(
+                        stringResource(Res.string.customer_home_help_title)
+                    )
+                }
+
+                item {
+                    HomeActionCard(
+                        icon = Res.drawable.find_provider_icon,
+                        title = stringResource(Res.string.customer_home_find_provider),
+                        description = stringResource(Res.string.customer_home_find_description),
+                        action = stringResource(Res.string.customer_home_explore),
+                        onClick = { onEvent(CustomerHomeUiEvent.FindProviderClicked) }
+                    )
+                }
+
+                item {
+                    HomeActionCard(
+                        icon = Res.drawable.post_job_icon,
+                        title = stringResource(Res.string.customer_home_post_job),
+                        description = stringResource(Res.string.customer_home_post_description),
+                        action = stringResource(Res.string.customer_home_start_post),
+                        onClick = { onEvent(CustomerHomeUiEvent.PostJobClicked) }
+                    )
+                }
+
+                item {
+                    CustomerHomeCategories(
+                        categories = state.categories,
+                        isLoading = state.isLoadingCategories,
+                        loadFailed = state.categoriesLoadFailed,
+                        onCategoryClick = { onEvent(CustomerHomeUiEvent.CategoryClicked(it)) },
+                        onRetry = { onEvent(CustomerHomeUiEvent.RetryCategories) }
+                    )
                 }
             }
         }
     }
 
-    }
 }

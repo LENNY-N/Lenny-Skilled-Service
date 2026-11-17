@@ -43,7 +43,8 @@ fun TextEntry(
     icon: DrawableResource? = null,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    hasPrefix: Boolean=false
+    hasPrefix: Boolean=false,
+    keyboardType: KeyboardType = if (numeric) KeyboardType.Decimal else if (hasPrefix) KeyboardType.Phone else KeyboardType.Text
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 
@@ -72,7 +73,7 @@ fun TextEntry(
             readOnly = readOnly,
             singleLine = singleLine,
             modifier = Modifier.fillMaxWidth().height(50.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             shape = RoundedCornerShape(8.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = primary,

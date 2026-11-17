@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -32,8 +34,12 @@ fun AuthNavigation(
 ) {
     val navController = rememberNavController()
 
-    NavHost(
+    Scaffold(
         modifier = modifier,
+
+    ) { innerPadding ->
+    NavHost(
+        modifier = Modifier.padding(innerPadding),
         navController = navController,
         startDestination = RoleSelectionScreenNav,
         enterTransition = {
@@ -288,6 +294,7 @@ fun AuthNavigation(
                 }
             )
         }
+    }
     }
 }
 

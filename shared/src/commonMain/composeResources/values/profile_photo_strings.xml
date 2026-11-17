@@ -1,0 +1,11 @@
+<resources>
+    <string name="profile_photo_title">Add a profile photo</string>
+    <string name="profile_photo_customer_hint">Help service providers recognize who they are working with.</string>
+    <string name="profile_photo_description">Profile photo</string>
+    <string name="profile_photo_choose">Upload Picture</string>
+    <string name="profile_photo_change">Change Picture</string>
+    <string name="profile_photo_camera">Take Photo</string>
+    <string name="profile_photo_remove">Remove Photo</string>
+    <string name="profile_photo_skip">Skip for Now</string>
+    <string name="profile_photo_format">PNG, JPG up to 5 MB. Good lighting and a clear, friendly face are recommended.</string>
+</resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="customer_home_title">Home</string>
+    <string name="customer_home_greeting">Hello</string>
+    <string name="customer_home_greeting_name">Hello, %1$s</string>
+    <string name="customer_home_location_missing">Location not set</string>
+    <string name="customer_home_location_description">Location</string>
+    <string name="customer_home_profile_failed">Unable to update your profile details.</string>
+    <string name="customer_home_categories_failed">Unable to load categories.</string>
+    <string name="customer_home_categories_empty">No categories are available right now.</string>
+    <string name="customer_home_categories_loading">Loading categories&#8230;</string>
+    <string name="customer_home_retry">Retry</string>
+    <string name="customer_home_current_jobs">Current Jobs</string>
+    <string name="customer_home_see_all">See All</string>
+    <string name="customer_home_help_title">What do you need help with?</string>
+    <string name="customer_home_find_provider">Find a Provider</string>
+    <string name="customer_home_find_description">Browse verified trade specialists directly in your area.</string>
+    <string name="customer_home_explore">Explore &#8594;</string>
+    <string name="customer_home_post_job">Post a Job</string>
+    <string name="customer_home_post_description">Describe requirements and get structured bids quickly.</string>
+    <string name="customer_home_start_post">Start post &#8594;</string>
+</resources>

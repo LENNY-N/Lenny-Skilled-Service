@@ -37,8 +37,6 @@ fun RoleSelectionScreen(
         modifier = modifier
             .fillMaxSize()
             .background(background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {

@@ -47,7 +47,7 @@ fun ProfilePage(
         )
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(end = 16.dp, start = 16.dp, bottom = 22.dp),
+                .padding(end = 16.dp, start = 16.dp, bottom = 22.dp, top = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(

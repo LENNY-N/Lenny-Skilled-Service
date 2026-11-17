@@ -2,6 +2,10 @@ package org.lenny.project.home.components
 
 
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
+import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
 import org.lenny.project.home.CustomerHomeScreen
 import org.lenny.project.home.DescribeIssueScreen
 import org.lenny.project.home.JobDraft
@@ -15,7 +19,8 @@ import org.lenny.project.proposals.ReceivedProposalsScreen
 @Composable
 fun JobPostingFlow(
     initialPage: JobFlowPage = JobFlowPage.HOME,
-    onFindProviders: (JobDraft) -> Unit = {}
+    onFindProviders: (JobDraft) -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
     var page by remember(initialPage) {
         mutableStateOf(initialPage)
@@ -98,28 +103,29 @@ fun JobPostingFlow(
 
     when (page) {
         JobFlowPage.HOME -> {
-            CustomerHomeScreen(
-                onPostJob = {
-                    isPostJobFlow = true
-                    showStartSheet = true
-                },
-                onFindProvider = {
-                    isPostJobFlow = false
-                    showFindProviderFlow = true
-                },
-                onJobClick = {
-                    showProposalsFlow = true
-                },
-                onCategoryClick = { category ->
-                    isPostJobFlow = false
-                    draft = draft.copy(
-                        category = category,
-                        title = "",
-                        tags = emptyList()
-                    )
-                    page = JobFlowPage.DETAILS
+            val homeViewModel: CustomerHomeViewModel = koinViewModel()
+            val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(homeViewModel, homeState.navigation) {
+                when (val navigation = homeViewModel.takeNavigation()) {
+                    CustomerHomeNavigation.Logout -> onLogout()
+                    CustomerHomeNavigation.PostJob -> {
+                        isPostJobFlow = true
+                        showStartSheet = true
+                    }
+                    CustomerHomeNavigation.FindProvider -> {
+                        isPostJobFlow = false
+                        showFindProviderFlow = true
+                    }
+                    is CustomerHomeNavigation.OpenJob -> showProposalsFlow = true
+                    is CustomerHomeNavigation.OpenCategory -> {
+                        isPostJobFlow = false
+                        draft = draft.copy(category = navigation.name, title = "", tags = emptyList())
+                        page = JobFlowPage.DETAILS
+                    }
+                    null -> Unit
                 }
-            )
+            }
+            CustomerHomeScreen(viewModel = homeViewModel)
         }
 
         JobFlowPage.DESCRIBE -> {

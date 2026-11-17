@@ -6,3 +6,7 @@ data class CustomerVerificationSubmission(
     val documentType: String,
     val document: PlatformFile
 )
+
+class CustomerVerificationException(val reason: Reason) : Exception(reason.name) {
+    enum class Reason { INVALID_DOCUMENT, VALIDATION, UNAVAILABLE, SERVER_FAILURE, INVALID_RESPONSE }
+}

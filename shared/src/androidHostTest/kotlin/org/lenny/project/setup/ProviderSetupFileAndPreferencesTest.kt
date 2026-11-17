@@ -1,0 +1,137 @@
+package org.lenny.project.setup
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import androidx.lifecycle.viewModelScope
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.PlatformFile
+import java.io.File
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.lenny.project.auth.core.preferences.*
+import org.lenny.project.setup.domain.model.*
+import org.lenny.project.setup.presentation.providerprofile.components.*
+import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
+import kotlin.test.*
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProviderSetupFileAndPreferencesTest {
+    @Test
+    fun selectedDocumentsAreValidatedReplacedAndMockSubmittedWithoutUpload() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val file = File.createTempFile("provider-document-", ".pdf").apply { writeText("%PDF-test-document") }
+        val invalid = File.createTempFile("provider-invalid-", ".exe").apply { writeText("invalid") }
+        val repo = ProviderSetupFakeRepository().apply {
+            profile = ProviderProfessionalProfile("Sara Tadesse", "provider@example.com", "+251911234567", 4,
+                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.")
+            progress = ProviderSetupProgress(ProviderSetupStep.VERIFICATION)
+        }
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+        try {
+            advanceUntilIdle()
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.IDENTITY, PlatformFile(file)))
+            assertEquals(file.name, model.uiState.value.verification.identity?.name)
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.IDENTITY, PlatformFile(invalid)))
+            assertEquals(ProviderSetupError.INVALID_DOCUMENT, model.uiState.value.verification.error)
+            assertEquals(file.name, model.uiState.value.verification.identity?.name)
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.WORK_PHOTO, PlatformFile(file)))
+            assertEquals(ProviderSetupError.INVALID_DOCUMENT, model.uiState.value.verification.error)
+            repeat(9) { model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.CV, PlatformFile(file))) }
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.CV, PlatformFile(file)))
+            assertEquals(9, model.uiState.value.verification.supportingDocuments.size)
+            assertEquals(ProviderSetupError.TOO_MANY_DOCUMENTS, model.uiState.value.verification.error)
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.QUALIFICATION, PlatformFile(file), replaceIndex = 0))
+            assertEquals(9, model.uiState.value.verification.supportingDocuments.size)
+            assertEquals(ProviderDocumentKind.QUALIFICATION, model.uiState.value.verification.supportingDocuments.first().kind)
+            model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
+            model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
+            advanceUntilIdle()
+            assertEquals(1, repo.mockFinishes)
+            assertEquals(0, repo.uploads)
+            assertEquals(ProviderSetupNavigation.Finished, model.takeNavigation())
+        } finally {
+            model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain()
+            file.delete(); invalid.delete()
+        }
+    }
+
+    @Test
+    fun optionalProfilePhotoIsValidatedRetainedAcrossStepsAndNeverUploaded() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val photo = File.createTempFile("provider-photo-", ".png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val invalid = File.createTempFile("provider-not-photo-", ".pdf").apply { writeText("%PDF") }
+        val repo = ProviderSetupFakeRepository().apply {
+            profile = ProviderProfessionalProfile("Sara Tadesse", "provider@example.com", "+251911234567", 4,
+                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.")
+            selectedCategories = setOf("plumbing")
+            defaults = ProviderSetupDefaults("en", "bole", "Bole")
+        }
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+        try {
+            advanceUntilIdle()
+            model.onEvent(ProviderSetupUiEvent.PhotoChanged(PlatformFile(photo)))
+            assertEquals(photo.name, model.uiState.value.profile.photo?.name)
+            model.onEvent(ProviderSetupUiEvent.PhotoChanged(PlatformFile(invalid)))
+            assertEquals(ProviderSetupError.INVALID_PHOTO, model.uiState.value.profile.photoError)
+            assertEquals(photo.name, model.uiState.value.profile.photo?.name)
+            model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
+            advanceUntilIdle()
+            assertEquals(ProviderSetupNavigation.Step(ProviderSetupStep.AVAILABILITY), model.takeNavigation())
+            assertEquals(photo.name, model.uiState.value.profile.photo?.name)
+            assertEquals(0, repo.uploads)
+            model.onEvent(ProviderSetupUiEvent.PhotoChanged(null))
+            assertNull(model.uiState.value.profile.photo)
+            assertNull(model.uiState.value.profile.photoError)
+        } finally {
+            model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain()
+            photo.delete(); invalid.delete()
+        }
+    }
+
+    @Test
+    fun providerDefaultsExperienceAndCompletionPersistPerAccountAndDoNotOverwriteCustomerKeys() = runTest {
+        // The Android DataStore disk implementation relies on POSIX replacement renames,
+        // which cannot be exercised by this Windows JVM host. Test the real preference
+        // implementations against a snapshot-capable DataStore contract instead.
+        val store = ProviderTestPreferencesStore()
+        run {
+            val provider = ProviderSetupPreferencesImpl(store)
+            val customer = CustomerSetupPreferencesImpl(store)
+            val app = AppPreferencesImpl(store)
+            customer.saveDefaults("one", CustomerSetupDefaults("en", ServiceArea("yeka", "Yeka")))
+            val providerDefaults = ProviderSetupDefaults("am", "bole", "Bole", setOf("bole", "yeka"),
+                ProviderExperienceRange.FIVE_TO_NINE, "plumbing", coversAllAreas = true)
+            provider.saveDefaults("one", providerDefaults)
+            val draft = ProviderExperienceDraft("Portfolio", listOf(ProviderQualification("Certificate", "TVET")),
+                listOf(ProviderPreviousWork("Renovation", "Pipe installation")))
+            provider.saveExperienceDraft("one", draft)
+            provider.setMockCompleted("one", true)
+            app.saveProviderSetupStep("one", ProviderSetupStep.EXPERIENCE)
+            val restoredStore = ProviderTestPreferencesStore(store.data.value)
+            val reopened = ProviderSetupPreferencesImpl(restoredStore)
+            assertEquals(providerDefaults, reopened.getDefaults("one"))
+            assertEquals(draft, reopened.getExperienceDraft("one"))
+            assertTrue(reopened.isMockCompleted("one"))
+            assertEquals(ProviderSetupStep.EXPERIENCE, AppPreferencesImpl(restoredStore).getProviderSetupStep("one"))
+            assertEquals(CustomerSetupDefaults("en", ServiceArea("yeka", "Yeka")), customer.getDefaults("one"))
+            assertEquals(ProviderSetupDefaults(), reopened.getDefaults("two"))
+            assertEquals(ProviderExperienceDraft(), reopened.getExperienceDraft("two"))
+            assertFalse(reopened.isMockCompleted("two"))
+            assertNull(app.getProviderSetupStep("two"))
+        }
+    }
+}
+
+private class ProviderTestPreferencesStore(initial: Preferences = emptyPreferences()) : DataStore<Preferences> {
+    override val data: StateFlow<Preferences> get() = state
+    private val state = MutableStateFlow(initial)
+    private val mutex = Mutex()
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = mutex.withLock {
+        transform(state.value).also { state.value = it }
+    }
+}

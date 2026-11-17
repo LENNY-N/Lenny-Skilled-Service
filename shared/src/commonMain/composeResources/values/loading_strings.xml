@@ -1,0 +1,5 @@
+<resources>
+    <string name="loading_generic">Loading&#8230;</string>
+    <string name="loading_restoring_session">Restoring your session&#8230;</string>
+    <string name="loading_customer_home">Loading your home&#8230;</string>
+</resources>

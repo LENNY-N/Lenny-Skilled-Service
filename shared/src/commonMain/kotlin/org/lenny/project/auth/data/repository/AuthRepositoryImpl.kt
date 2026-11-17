@@ -62,10 +62,12 @@ internal class AuthRepositoryImpl(
             LoginRequest(email, password)
         )
 
+        println("LOGIN HTTP STATUS: ${response.status.value}")
         if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created) {
             response.body<LoginResponse>()
                 .toLoginSuccess()
                 .also { result ->
+                    println("LOGIN: response decoded; saving session")
                     sessionManager.saveSession(
                         user = result.user,
                         session = result.session
@@ -76,13 +78,16 @@ internal class AuthRepositoryImpl(
         }
     } catch (exception: CancellationException) {
         throw exception
-    } catch (_: ContentConvertException) {
+    } catch (exception: ContentConvertException) {
+        // Do not log exception messages: conversion errors can contain response tokens.
+        println("LOGIN FAILURE: response conversion (${exception::class.simpleName})")
         LoginResult.Failure.UNEXPECTED_ERROR
     } catch (exception: IOException) {
         println("LOGIN NETWORK ERROR: ${exception.message}")
         exception.printStackTrace()
         LoginResult.Failure.NETWORK_FAILURE
-    } catch (_: Exception) {
+    } catch (exception: Exception) {
+        println("LOGIN FAILURE: ${exception::class.simpleName}")
         LoginResult.Failure.UNEXPECTED_ERROR
     }
 
@@ -147,6 +152,28 @@ internal class AuthRepositoryImpl(
         val session = sessionManager.restoreSession()
             ?: return null
 
+        // ── Fast path: access token is still valid ──────────────────────────
+        // Skip the network call entirely; return the user from local storage.
+        if (session.isAccessTokenValid()) {
+            val cachedUser = sessionManager.restoreUser()
+            if (cachedUser != null) {
+                // Warm up the in-memory user so the rest of the app can read it.
+                sessionManager.saveSession(cachedUser, session)
+                return cachedUser
+            }
+            // No cached user (e.g. first install after adding this feature):
+            // fall through to the network path below.
+        }
+
+        // ── Refresh path: access token expired but refresh token is still valid ─
+        // Go straight to /refresh — skip the doomed /me → 401 round-trip.
+        if (!session.isAccessTokenValid() && session.isRefreshTokenValid()) {
+            return refreshSession(session)
+        }
+
+        // ── Full network path: refresh token also expired or unknown format ──
+        // This is the original /me → (optional /refresh) path, kept as a
+        // safe fallback for edge cases (e.g. unparseable expiry strings).
         val response = sessionRequest {
             service.getMe()
         }
@@ -155,9 +182,7 @@ internal class AuthRepositoryImpl(
 
             HttpStatusCode.OK -> {
                 val user = response.body<UserDto>().toDomain()
-
                 sessionManager.saveSession(user, session)
-
                 user
             }
 

@@ -57,8 +57,8 @@ fun CustomerProfileSetupScreen(
             )
         }
     )
-    LaunchedEffect(state.isCompleted) {
-        if (state.isCompleted) {
+    LaunchedEffect(state.isProfileSaved) {
+        if (state.isProfileSaved) {
             onContinue()
         }
     }
@@ -127,7 +127,7 @@ private fun CustomerProfileSetupContent(
             )
         }
 
-        if (state.isCompleted) {
+        if (state.isProfileSaved) {
             Text(
                 text = "Profile details are ready.",
                 color = primary

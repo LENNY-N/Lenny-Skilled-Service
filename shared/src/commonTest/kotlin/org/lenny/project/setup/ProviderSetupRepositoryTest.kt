@@ -1,0 +1,153 @@
+package org.lenny.project.setup
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.*
+import org.lenny.project.auth.core.preferences.*
+import org.lenny.project.auth.domain.model.AccountRole
+import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.setup.data.repository.ProviderSetupRepositoryImpl
+import org.lenny.project.setup.domain.model.*
+import kotlin.test.*
+
+class ProviderSetupRepositoryTest {
+    @Test
+    fun profileCategoryAndScheduleWritesUseBackendContractsAndExistingSession() = runTest {
+        val methods = mutableListOf<String>()
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("Bearer access-token", request.headers[HttpHeaders.Authorization])
+            assertEquals(HttpMethod.Put, request.method)
+            methods += request.url.encodedPath
+            val json = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+            when {
+                request.url.encodedPath.endsWith("/profile") -> {
+                    assertEquals("Sara Tadesse", json["fullName"]?.jsonPrimitive?.content)
+                    assertEquals("provider@example.com", json["email"]?.jsonPrimitive?.content)
+                    assertEquals("+251911234567", json["phone"]?.jsonPrimitive?.content)
+                    assertEquals(4, json["experienceYears"]?.jsonPrimitive?.int)
+                    assertEquals("Bole", json["serviceArea"]?.jsonPrimitive?.content)
+                    respond(profileResponse, headers = jsonHeaders)
+                }
+                request.url.encodedPath.endsWith("/categories") -> {
+                    assertEquals(listOf("plumbing"), json["categoryIds"]?.jsonArray?.map { it.jsonPrimitive.content })
+                    respond("[]", headers = jsonHeaders)
+                }
+                else -> {
+                    assertEquals("/api/v1/providers/me/availability", request.url.encodedPath)
+                    assertTrue(json["available"]!!.jsonPrimitive.boolean)
+                    val range = json["ranges"]!!.jsonArray.single().jsonObject
+                    assertEquals("MONDAY", range["dayOfWeek"]?.jsonPrimitive?.content)
+                    assertEquals("08:30:00", range["startTime"]?.jsonPrimitive?.content)
+                    respond("""{"available":true,"ranges":[{"id":"range","dayOfWeek":"MONDAY","startTime":"08:30:00","endTime":"17:00:00"}],"updatedAt":"now"}""", headers = jsonHeaders)
+                }
+            }
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val repository = repository(client)
+            assertEquals(profile(), repository.saveProfile(profile()))
+            repository.saveCategories(setOf("plumbing"))
+            val availability = ProviderWeeklyAvailability(true, listOf(ProviderTimeRange(ProviderWeekday.MONDAY, "08:30:00", "17:00:00")))
+            assertEquals(availability, repository.saveAvailability(availability))
+            assertEquals(listOf("/api/v1/providers/me/profile", "/api/v1/providers/me/categories", "/api/v1/providers/me/availability"), methods)
+        } finally { client.close() }
+    }
+
+    @Test
+    fun missingProfileIsNewSetupButServerErrorsAndMissingIdentityAreNotSuccess() = runTest {
+        var mode = 0
+        val client = HttpClient(MockEngine {
+            when (mode) {
+                0 -> respond("{}", HttpStatusCode.NotFound, headers = jsonHeaders)
+                1 -> respond("{}", HttpStatusCode.InternalServerError, headers = jsonHeaders)
+                else -> respond(profileResponse.replace("\"fullName\":\"Sara Tadesse\",", ""), headers = jsonHeaders)
+            }
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val repository = repository(client)
+            assertNull(repository.getProfile())
+            mode = 1
+            val failure = assertFailsWith<ProviderSetupException> { repository.getProfile() }
+            assertEquals(ProviderSetupException.Reason.SERVER_FAILURE, failure.reason)
+            mode = 2
+            val identityFailure = assertFailsWith<ProviderSetupException> { repository.saveProfile(profile()) }
+            assertEquals(ProviderSetupException.Reason.INVALID_RESPONSE, identityFailure.reason)
+        } finally { client.close() }
+    }
+
+    @Test
+    fun localizedCategoryHierarchyAndDistrictsArePublicAndUseBackendIds() = runTest {
+        val client = HttpClient(MockEngine { request ->
+            assertNull(request.headers[HttpHeaders.Authorization])
+            if (request.url.encodedPath.endsWith("/districts")) {
+                respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+            } else {
+                assertEquals("/api/v1/categories", request.url.encodedPath)
+                respond("""[{"id":"root","name":{"en":"Plumbing","am":"Local plumbing"},"active":true,"subcategories":[
+                    {"id":"child","name":{"en":"Repairs","am":"Local repairs"},"active":true,"subcategories":[]},
+                    {"id":"hidden","name":{"en":"Hidden","am":"Hidden"},"active":false,"subcategories":[]}
+                ]}]""", headers = jsonHeaders)
+            }
+        }) { install(ContentNegotiation) { json() } }
+        try {
+            val repository = repository(client)
+            assertEquals(listOf(ServiceArea("bole", "Bole")), repository.getDistricts())
+            assertEquals(listOf(ProviderSetupCategory("root", "Local plumbing"),
+                ProviderSetupCategory("child", "Local plumbing / Local repairs")), repository.getCategories("am"))
+        } finally { client.close() }
+    }
+
+    @Test
+    fun mockFinishPersistsLocalCompletionAndNeverCallsVerificationOrOnboarding() = runTest {
+        val client = HttpClient(MockEngine { error("Mock completion must not call backend") })
+        try {
+            val preferences = ProviderSetupMemoryPreferences()
+            val appPreferences = ProviderSetupMemoryAppPreferences()
+            val repository = repository(client, preferences, appPreferences)
+            repository.saveProgress(ProviderSetupStep.VERIFICATION)
+            assertEquals(ProviderSetupStep.VERIFICATION, repository.getProgress().step)
+            repository.finishMockSetup()
+            assertEquals(ProviderSetupProgress(mockCompleted = true), repository.getProgress())
+        } finally { client.close() }
+    }
+
+    private fun repository(
+        client: HttpClient,
+        preferences: ProviderSetupMemoryPreferences = ProviderSetupMemoryPreferences(),
+        appPreferences: ProviderSetupMemoryAppPreferences = ProviderSetupMemoryAppPreferences()
+    ) = ProviderSetupRepositoryImpl(Service(client, ProviderSetupFakeSession()), ProviderSetupFakeSession(), preferences, appPreferences)
+
+    private fun profile() = ProviderProfessionalProfile("Sara Tadesse", "provider@example.com", "+251911234567", 4,
+        listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.")
+
+    private val profileResponse = """{"accountId":"provider","fullName":"Sara Tadesse","email":"provider@example.com","phone":"+251911234567","experienceYears":4,"skills":["Repairs"],"serviceArea":"Bole","pricingSummary":"ETB 450","professionalDescription":"Experienced professional providing repairs.","setupComplete":false,"createdAt":"now","updatedAt":"now"}"""
+    private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+}
+
+internal class ProviderSetupMemoryPreferences : ProviderSetupPreferences {
+    private val defaults = mutableMapOf<String, ProviderSetupDefaults>()
+    private val drafts = mutableMapOf<String, ProviderExperienceDraft>()
+    private val completed = mutableMapOf<String, Boolean>()
+    override suspend fun getDefaults(accountId: String) = defaults[accountId] ?: ProviderSetupDefaults()
+    override suspend fun saveDefaults(accountId: String, defaults: ProviderSetupDefaults) { this.defaults[accountId] = defaults }
+    override suspend fun getExperienceDraft(accountId: String) = drafts[accountId] ?: ProviderExperienceDraft()
+    override suspend fun saveExperienceDraft(accountId: String, draft: ProviderExperienceDraft) { drafts[accountId] = draft }
+    override suspend fun isMockCompleted(accountId: String) = completed[accountId] == true
+    override suspend fun setMockCompleted(accountId: String, completed: Boolean) { this.completed[accountId] = completed }
+}
+
+internal class ProviderSetupMemoryAppPreferences : AppPreferences {
+    private val steps = mutableMapOf<String, ProviderSetupStep>()
+    override suspend fun hasSeenOnboarding() = true
+    override suspend fun setOnboardingSeen(seen: Boolean) = Unit
+    override suspend fun getSelectedRole(accountId: String): AccountRole? = AccountRole.SERVICE_PROVIDER
+    override suspend fun saveSelectedRole(accountId: String, role: AccountRole) = Unit
+    override suspend fun getProviderSetupStep(accountId: String) = steps[accountId]
+    override suspend fun saveProviderSetupStep(accountId: String, step: ProviderSetupStep) { steps[accountId] = step }
+    override suspend fun clearProviderSetupStep(accountId: String) { steps.remove(accountId) }
+}

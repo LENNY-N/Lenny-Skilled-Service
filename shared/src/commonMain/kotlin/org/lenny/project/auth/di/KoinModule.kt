@@ -1,5 +1,7 @@
 package org.lenny.project.auth.di
 
+import org.lenny.project.home.di.homeModule
+import org.lenny.project.setup.di.providerSetupModule
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.viewModelOf
@@ -21,6 +23,8 @@ fun initializeKoin(
         config?.invoke(this)
         modules(
             platformModule(baseUrl ?: ""),
+            providerSetupModule,
+            homeModule,
         )
     }
 

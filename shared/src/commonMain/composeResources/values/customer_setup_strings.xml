@@ -1,0 +1,12 @@
+<resources>
+    <string name="customer_districts_loading">Loading districts…</string>
+    <string name="customer_districts_failed">Unable to load districts.</string>
+    <string name="customer_districts_empty">No districts are available right now.</string>
+    <string name="customer_districts_retry">Retry districts</string>
+    <string name="customer_verification_invalid">Select a PDF, JPG or PNG document up to 5 MB and a document type.</string>
+    <string name="customer_verification_validation">The document could not be accepted. Check your selection and try again.</string>
+    <string name="customer_verification_unavailable">Document submission is unavailable. Please try later or choose Do This Later.</string>
+    <string name="customer_verification_failed">Unable to confirm verification submission. Please try again.</string>
+    <string name="customer_verification_finish_failed">Your document was submitted, but setup could not finish. Tap Submit for Review to retry finishing setup.</string>
+    <string name="customer_setup_finish_failed">Unable to finish setup. Please try again.</string>
+</resources>

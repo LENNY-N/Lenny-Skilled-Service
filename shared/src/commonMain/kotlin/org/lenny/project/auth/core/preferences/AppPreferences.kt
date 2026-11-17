@@ -41,7 +41,7 @@ interface AppPreferences {
 
 enum class ProviderSetupStep {
     PROFILE,
-    VERIFICATION,
     AVAILABILITY,
-    EXPERIENCE
+    EXPERIENCE,
+    VERIFICATION
 }

@@ -20,6 +20,13 @@ import org.lenny.project.home.HomeNavigation
 import org.lenny.project.navigation.authNavigation.AuthNavigation
 import org.lenny.project.onboarding.OnboardingScreen
 import org.lenny.project.onboarding.SplashScreen
+import org.lenny.project.utils.components.LoadingOverlay
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.loading_restoring_session
+import lenny.shared.generated.resources.logout_loading
+import lenny.shared.generated.resources.logout_failed
+import lenny.shared.generated.resources.navigation_retry
 
 @Composable
 fun AppNavigation(
@@ -30,7 +37,23 @@ fun AppNavigation(
     when (val state = uiState) {
 
         AppNavigationUiState.Loading -> {
-            SplashScreen()
+            LoadingOverlay(
+                isLoading = true,
+                modifier = Modifier.fillMaxSize(),
+                message = stringResource(Res.string.loading_restoring_session)
+            ) {
+//                SplashScreen()
+            }
+        }
+
+        AppNavigationUiState.LoggingOut -> {
+            LoadingOverlay(
+                isLoading = true,
+                modifier = Modifier.fillMaxSize(),
+                message = stringResource(Res.string.logout_loading)
+            ) {
+                SplashScreen()
+            }
         }
 
         is AppNavigationUiState.Unauthenticated -> {
@@ -56,7 +79,7 @@ fun AppNavigation(
 
         is AppNavigationUiState.Error -> {
             NavigationErrorScreen(
-                message = state.message,
+                message = if (state.retryLogout) stringResource(Res.string.logout_failed) else state.message,
                 onRetry = viewModel::retry
             )
         }
@@ -81,7 +104,7 @@ private fun NavigationErrorScreen(
         Text(text = message)
 
         Button(onClick = onRetry) {
-            Text("Retry")
+            Text(stringResource(Res.string.navigation_retry))
         }
     }
 }

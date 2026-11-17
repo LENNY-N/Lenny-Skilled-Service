@@ -25,12 +25,18 @@ class SessionManagerImpl(
             tokenStorage.getSession()
         }
 
+    /** Returns the last user written to persistent storage, if any. */
+    override suspend fun restoreUser(): User? =
+        mutex.withLock {
+            tokenStorage.getUser()
+        }
+
     override suspend fun saveSession(
         user: User,
         session: AuthSession
     ) {
         mutex.withLock {
-            tokenStorage.saveSession(session)
+            tokenStorage.saveSession(session, user)
             _currentUser.value = user
         }
     }

@@ -4,6 +4,10 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Lenny uses the camera to take your profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Lenny lets you choose a photo for your profile.</string>
 	<key>LennyAPIBaseURL</key>
 	<string></string>
 </dict>

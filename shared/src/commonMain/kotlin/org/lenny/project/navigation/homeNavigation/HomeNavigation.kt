@@ -8,8 +8,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import org.lenny.project.home.presentation.providerhome.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
+import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -43,16 +46,16 @@ import org.lenny.project.proposals.ReceivedProposalsScreen
 import org.lenny.project.providers.MatchingProvidersScreen
 import org.lenny.project.providers.ProviderProfileScreen
 import org.lenny.project.providers.mockProviders
-import org.lenny.project.setup.presentation.availability.DayAvailability
+import org.lenny.project.auth.core.preferences.ProviderSetupStep
+import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
+import org.lenny.project.setup.presentation.providerprofile.components.ProviderSetupNavigation
+import org.lenny.project.setup.presentation.rememberSetupViewModelStoreOwner
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityScreen
-import org.lenny.project.setup.presentation.availability.TimeRange
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetUpIdUploadScreen
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupScreen
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupUiEvent
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupViewModel
-import org.lenny.project.setup.presentation.experience.PreviousWork
 import org.lenny.project.setup.presentation.experience.ProviderExperienceScreen
-import org.lenny.project.setup.presentation.experience.Qualification
 import org.lenny.project.setup.presentation.providerprofile.ProviderProfileSetUpScreen
 import org.lenny.project.setup.presentation.verification.ProviderVerificationScreen
 
@@ -81,38 +84,6 @@ fun HomeNavigation(
     }
 
     val customerSetupViewModel: CustomerProfileSetupViewModel = koinViewModel()
-    // Provider Profile State
-
-    var fullName by remember { mutableStateOf("") }
-    var district by remember { mutableStateOf("") }
-    var language by remember { mutableStateOf("English") }
-    var skills by remember { mutableStateOf(emptyList<String>()) }
-    var price by remember { mutableStateOf("") }
-    var bio by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("") }
-
-    // Provider Verification State
-
-    var documentType by remember {
-        mutableStateOf("Government ID")
-    }
-
-    // Provider Availability State
-
-    var availableForJobs by remember {
-        mutableStateOf(true)
-    }
-
-    var days by remember {
-        mutableStateOf(
-            List(7) {
-                DayAvailability(
-                    false,
-                    listOf(TimeRange())
-                )
-            }
-        )
-    }
     var selectedProposal by remember {
         mutableStateOf<Proposal?>(null)
     }
@@ -125,16 +96,6 @@ fun HomeNavigation(
         mutableStateMapOf<String, ActiveJob>()
     }
 
-    // Provider Experience State
-
-    var qualifications by remember {
-        mutableStateOf(emptyList<Qualification>())
-    }
-
-    var work by remember {
-        mutableStateOf(emptyList<PreviousWork>())
-    }
-
     // Back Navigation
 
     val onBack: () -> Unit = {
@@ -142,6 +103,34 @@ fun HomeNavigation(
             navController.popBackStack()
         } else {
             onLogout()
+        }
+    }
+    val providerSetupViewModel: ProviderSetupViewModel? = if (startDestination in setOf(
+        HomeStartDestination.PROVIDER_PROFILE_SETUP, HomeStartDestination.PROVIDER_AVAILABILITY,
+        HomeStartDestination.PROVIDER_EXPERIENCE, HomeStartDestination.PROVIDER_VERIFICATION
+    )) {
+        koinViewModel(viewModelStoreOwner = rememberSetupViewModelStoreOwner(), key = "provider-setup-${user?.id}")
+    } else null
+
+    providerSetupViewModel?.let { model ->
+        val setupState by model.uiState.collectAsStateWithLifecycle()
+        LaunchedEffect(model, setupState.navigation) {
+            when (val navigation = model.takeNavigation()) {
+                is ProviderSetupNavigation.Step -> {
+                    val route = when (navigation.step) {
+                        ProviderSetupStep.PROFILE -> ProviderProfileSetup
+                        ProviderSetupStep.AVAILABILITY -> ProviderAvailability
+                        ProviderSetupStep.EXPERIENCE -> ProviderExperience
+                        ProviderSetupStep.VERIFICATION -> ProviderVerification
+                    }
+                    if (!navController.popBackStack(route, inclusive = false)) {
+                        navController.navigate(route) { launchSingleTop = true }
+                    }
+                }
+                ProviderSetupNavigation.Exit -> onBack()
+                ProviderSetupNavigation.Finished -> onSetupComplete()
+                null -> Unit
+            }
         }
     }
     var jobDraft by remember {
@@ -290,129 +279,18 @@ fun HomeNavigation(
                 )
             }
 
-            // Provider Profile Setup
-
+            // One ViewModel is scoped to the entire provider setup flow.
             composable<ProviderProfileSetup> {
-                ProviderProfileSetUpScreen(
-                    fullName = fullName,
-                    onNameChange = {
-                        fullName = it
-                    },
-                    phone = user?.phone.orEmpty(),
-                    district = district,
-                    onDistrictChange = {
-                        district = it
-                    },
-                    language = language,
-                    onLanguageChange = {
-                        language = it
-                    },
-                    skills = skills,
-                    onSkillsChange = {
-                        skills = it
-                    },
-                    price = price,
-                    onPriceChange = {
-                        price = it
-                    },
-                    bio = bio,
-                    onBioChange = {
-                        bio = it
-                    },
-                    category = category,
-                    onCategoryChanged = {
-                        category = it
-                    },
-                    onPickPhoto = {
-                        // TODO: Profile photo picker
-                    },
-                    onTakePhoto = {
-                        // TODO: Camera
-                    },
-                    onBack = onBack,
-                    onContinue = {
-                        navController.navigate(ProviderVerification) {
-                            launchSingleTop = true
-                        }
-                    }
-                )
+                ProviderProfileSetUpScreen(viewModel = requireNotNull(providerSetupViewModel))
             }
-
-            // Provider Verification
-
-            composable<ProviderVerification> {
-                ProviderVerificationScreen(
-                    selectedDocumentType = documentType,
-                    onDocumentTypeChange = {
-                        documentType = it
-                    },
-                    onPickDocument = {
-                        // TODO: Verification document picker
-                    },
-                    onBack = onBack,
-                    onContinue = {
-                        navController.navigate(ProviderAvailability) {
-                            launchSingleTop = true
-                        }
-                    }
-                )
-            }
-
-            // Provider Availability
-
             composable<ProviderAvailability> {
-                ProviderAvailabilityScreen(
-                    availableForJobs = availableForJobs,
-                    onAvailableForJobsChange = {
-                        availableForJobs = it
-                    },
-                    days = days,
-                    onDaysChange = {
-                        days = it
-                    },
-                    onBack = onBack,
-                    onContinue = {
-                        navController.navigate(ProviderExperience) {
-                            launchSingleTop = true
-                        }
-                    }
-                )
+                ProviderAvailabilityScreen(viewModel = requireNotNull(providerSetupViewModel))
             }
-
-            // Provider Experience
-
             composable<ProviderExperience> {
-                ProviderExperienceScreen(
-                    qualifications = qualifications,
-                    onRemoveQualification = { index ->
-                        qualifications = qualifications.filterIndexed { i, _ ->
-                            i != index
-                        }
-                    },
-                    work = work,
-                    onRemoveWork = { index ->
-                        work = work.filterIndexed { i, _ ->
-                            i != index
-                        }
-                    },
-                    onPickCv = {
-                        // TODO: CV picker
-                    },
-                    onPickQualificationDocument = {
-                        // TODO: Qualification document picker
-                    },
-                    onPickWorkPhoto = {
-                        // TODO: Previous work photo picker
-                    },
-                    onAddQualification = {
-                        // TODO: Add qualification
-                    },
-                    onAddWork = {
-                        // TODO: Add previous work
-                    },
-                    onBack = onBack,
-                    onContinue = onSetupComplete
-                )
+                ProviderExperienceScreen(viewModel = requireNotNull(providerSetupViewModel))
+            }
+            composable<ProviderVerification> {
+                ProviderVerificationScreen(viewModel = requireNotNull(providerSetupViewModel))
             }
 
             // Customer Home
@@ -425,32 +303,32 @@ fun HomeNavigation(
                     mutableStateOf(false)
                 }
 
-                CustomerHomeScreen(
-                    onPostJob = {
-                        jobDraft = JobDraft()
-                        showStartJobSheet = true
-                    },
-                    onFindProvider = {
-                        jobDraft = JobDraft()
-
-                        navController.navigate(ServiceDetails)
-                    },
-                    onJobClick = { job ->
-                        job.id?.let { jobId ->
-                            navController.navigate(
-                                ReceivedProposals(jobId)
-                            )
+                val homeViewModel: CustomerHomeViewModel = koinViewModel()
+                val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(homeViewModel, homeState.navigation) {
+                    when (val navigation = homeViewModel.takeNavigation()) {
+                        CustomerHomeNavigation.Logout -> onLogout()
+                        CustomerHomeNavigation.PostJob -> {
+                            jobDraft = JobDraft()
+                            showStartJobSheet = true
                         }
-                    },
-                    onCategoryClick = { category ->
-
-                        jobDraft = JobDraft(
-                            category = category
-                        )
-
-                        navController.navigate(ServiceDetails)
+                        CustomerHomeNavigation.FindProvider -> {
+                            jobDraft = JobDraft()
+                            navController.navigate(ServiceDetails)
+                        }
+                        is CustomerHomeNavigation.OpenJob -> {
+                            navigation.job.id?.let { jobId ->
+                                navController.navigate(ReceivedProposals(jobId))
+                            }
+                        }
+                        is CustomerHomeNavigation.OpenCategory -> {
+                            jobDraft = JobDraft(category = navigation.name)
+                            navController.navigate(ServiceDetails)
+                        }
+                        null -> Unit
                     }
-                )
+                }
+                CustomerHomeScreen(viewModel = homeViewModel)
 
                 if (showStartJobSheet) {
                     StartJobSheet(
@@ -497,22 +375,25 @@ fun HomeNavigation(
                 )
             }
             composable<ProviderHome> {
-                ProviderHomeScreen(
-                    onJobClick = { job ->
-
-                        activeJobs[job.id] = job
-
-                        if (job.status == JobStatus.IN_PROGRESS) {
-                            navController.navigate(
-                                ProviderInProgressJob(job.id)
-                            )
-                        } else {
-                            navController.navigate(
-                                ProviderConfirmedJob(job.id)
-                            )
+                val model: ProviderHomeViewModel = koinViewModel()
+                val state by model.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(model, state.navigation) {
+                    when (val navigation = model.takeNavigation()) {
+                        ProviderHomeNavigation.Logout -> onLogout()
+                        is ProviderHomeNavigation.OpenJob -> {
+                            val job = navigation.job
+                            activeJobs[job.id] = job
+                            if (job.status == JobStatus.IN_PROGRESS) {
+                                navController.navigate(ProviderInProgressJob(job.id))
+                            } else {
+                                navController.navigate(ProviderConfirmedJob(job.id))
+                            }
                         }
+                        ProviderHomeNavigation.ChangeDistrict -> Unit // Existing district selector is not connected yet.
+                        null -> Unit
                     }
-                )
+                }
+                ProviderHomeScreen(viewModel = model)
             }
             composable<ServiceDetails> {
                 ServiceDetailsScreen(
@@ -564,7 +445,7 @@ fun HomeNavigation(
                     category = jobDraft.category,
                     service = jobDraft.tags.firstOrNull().orEmpty(),
                     location = jobDraft.area,
-                    budget = "ETB ${jobDraft.budgetMin}–${jobDraft.budgetMax}",
+                    budget = "ETB ${jobDraft.budgetMin}Ã¢â‚¬â€œ${jobDraft.budgetMax}",
                     jobPhoto = Res.drawable.kitchen_work_image,
                     onBack = {
                         navController.popBackStack<CustomerHome>(

@@ -1,5 +1,11 @@
 package org.lenny.project.catalog
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.lenny.project.home.presentation.providerhome.*
+
+import org.lenny.project.auth.core.preferences.ProviderSetupStep
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -820,118 +826,26 @@ private fun ScreenPreviewHost(
             )
         }
 
-        CatalogScreen.PROVIDER_PROFESSIONAL -> {
-            var fullName by remember { mutableStateOf("Abebe Bekele") }
-            var district by remember { mutableStateOf("Bole / Megenagna") }
-            var language by remember { mutableStateOf("English") }
-            var skills by remember {
-                mutableStateOf(
-                    listOf(
-                        "Pipe Installation",
-                        "Leak Detection",
-                        "Bathroom Fitting"
-                    )
-                )
-            }
-            var price by remember { mutableStateOf("450") }
-            var bio by remember { mutableStateOf("Experienced certified specialist serving the greater Addis Ababa area.") }
-            var category by remember { mutableStateOf("Plumbing") }
-
-            ProviderProfileSetUpScreen(
-                fullName = fullName,
-                onNameChange = { fullName = it },
-                phone = "+251 91 123 4567",
-                district = district,
-                onDistrictChange = { district = it },
-                language = language,
-                onLanguageChange = { language = it },
-                skills = skills,
-                onSkillsChange = { skills = it },
-                price = price,
-                onPriceChange = { price = it },
-                bio = bio,
-                onBioChange = { bio = it },
-                onPickPhoto = { },
-                onTakePhoto = { },
-                onBack = { onBackToCatalog() },
-                onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_VERIFICATION) },
-                category = category,
-                onCategoryChanged = { category = it }
-            )
-        }
-
-        CatalogScreen.PROVIDER_VERIFICATION -> {
-            var docType by remember { mutableStateOf("Government ID") }
-
-            ProviderVerificationScreen(
-                selectedDocumentType = docType,
-                onDocumentTypeChange = { docType = it },
-                onPickDocument = { },
-                onBack = { onBackToCatalog() },
-                onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_AVAILABILITY) }
-            )
-        }
-
-        CatalogScreen.PROVIDER_AVAILABILITY -> {
-            var available by remember { mutableStateOf(true) }
-            var days by remember {
-                mutableStateOf((0..6).map { index ->
-                    DayAvailability(index != 6, listOf(TimeRange()))
-                })
-            }
-
-            ProviderAvailabilityScreen(
-                availableForJobs = available,
-                onAvailableForJobsChange = { available = it },
-                days = days,
-                onDaysChange = { days = it },
-                onBack = { onBackToCatalog() },
-                onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_EXPERIENCE) }
-            )
-        }
-
-        CatalogScreen.PROVIDER_EXPERIENCE -> {
-            var qualifications by remember {
-                mutableStateOf(
-                    listOf(
-                        Qualification("Master Plumbing Certificate", "Addis Ababa TVET"),
-                        Qualification("Electrical Safety Standard", "Ethiopian Standards Agency")
-                    )
-                )
-            }
-            var workList by remember {
-                mutableStateOf(
-                    listOf(
-                        PreviousWork(
-                            "Bole Villa Piping",
-                            "Full plumbing renovation and sanitary fixtures"
-                        ),
-                        PreviousWork(
-                            "Commercial Plaza",
-                            "Emergency pipe leak repairs & maintenance"
-                        )
-                    )
-                )
-            }
-
-            ProviderExperienceScreen(
-                qualifications = qualifications,
-                onRemoveQualification = { index ->
-                    qualifications = qualifications.filterIndexed { i, _ -> i != index }
-                },
-                work = workList,
-                onRemoveWork = { index ->
-                    workList = workList.filterIndexed { i, _ -> i != index }
-                },
-                onPickCv = { },
-                onPickQualificationDocument = { },
-                onPickWorkPhoto = { },
-                onAddQualification = { },
-                onAddWork = { },
-                onBack = { onBackToCatalog() },
-                onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_HOME) }
-            )
-        }
+        CatalogScreen.PROVIDER_PROFESSIONAL -> ProviderSetupCatalogPreview(
+            step = ProviderSetupStep.PROFILE,
+            onBack = onBackToCatalog,
+            onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_AVAILABILITY) }
+        )
+        CatalogScreen.PROVIDER_AVAILABILITY -> ProviderSetupCatalogPreview(
+            step = ProviderSetupStep.AVAILABILITY,
+            onBack = onBackToCatalog,
+            onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_EXPERIENCE) }
+        )
+        CatalogScreen.PROVIDER_EXPERIENCE -> ProviderSetupCatalogPreview(
+            step = ProviderSetupStep.EXPERIENCE,
+            onBack = onBackToCatalog,
+            onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_VERIFICATION) }
+        )
+        CatalogScreen.PROVIDER_VERIFICATION -> ProviderSetupCatalogPreview(
+            step = ProviderSetupStep.VERIFICATION,
+            onBack = onBackToCatalog,
+            onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_HOME) }
+        )
 
         // 🔄 Interactive Flows
         CatalogScreen.FLOW_AUTH -> {
@@ -952,23 +866,33 @@ private fun ScreenPreviewHost(
             )
         }
 
-        CatalogScreen.FLOW_PROVIDER_SETUP -> {
-            ProfileSetupFlow(
-                isProvider = true,
-                verifiedPhone = "+251 91 123 4567",
-                onBackToAuth = { onBackToCatalog() },
-                onComplete = { onNavigateToScreen(CatalogScreen.PROVIDER_HOME) }
-            )
-        }
+        CatalogScreen.FLOW_PROVIDER_SETUP -> ProviderSetupCatalogPreview(
+            step = ProviderSetupStep.PROFILE,
+            onBack = onBackToCatalog,
+            onContinue = { onNavigateToScreen(CatalogScreen.PROVIDER_HOME) },
+            flow = true
+        )
 
         CatalogScreen.CUSTOMER_HOME -> {
             JobPostingFlow(
-                initialPage = JobFlowPage.HOME
+                initialPage = JobFlowPage.HOME,
+                onLogout = onBackToCatalog
             )
         }
 
         CatalogScreen.PROVIDER_HOME -> {
+            val homeModel: ProviderHomeViewModel = viewModel(key = "catalog-provider-home") { ProviderHomeViewModel() }
+
             var selectedJob by remember { mutableStateOf<ActiveJob?>(null) }
+            val homeState by homeModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(homeModel, homeState.navigation) {
+                when (val navigation = homeModel.takeNavigation()) {
+                    ProviderHomeNavigation.Logout -> { onBackToCatalog() }
+                    is ProviderHomeNavigation.OpenJob -> selectedJob = navigation.job
+                    ProviderHomeNavigation.ChangeDistrict, null -> Unit
+                }
+            }
+
             if (selectedJob != null) {
                 if (selectedJob!!.status == JobStatus.IN_PROGRESS) {
                     ProviderInProgressJobScreen(
@@ -986,9 +910,7 @@ private fun ScreenPreviewHost(
                     )
                 }
             } else {
-                ProviderHomeScreen(
-                    onJobClick = { job -> selectedJob = job }
-                )
+                ProviderHomeScreen(viewModel = homeModel)
             }
         }
 
@@ -1021,7 +943,8 @@ private fun ScreenPreviewHost(
 
         CatalogScreen.DESCRIBE_ISSUE -> {
             JobPostingFlow(
-                initialPage = JobFlowPage.DESCRIBE
+                initialPage = JobFlowPage.DESCRIBE,
+                onLogout = onBackToCatalog
             )
         }
 
@@ -1029,7 +952,8 @@ private fun ScreenPreviewHost(
 
         CatalogScreen.SERVICE_DETAILS -> {
             JobPostingFlow(
-                initialPage = JobFlowPage.DETAILS
+                initialPage = JobFlowPage.DETAILS,
+                onLogout = onBackToCatalog
             )
         }
 
@@ -1057,7 +981,7 @@ private fun ScreenPreviewHost(
         }
 
         CatalogScreen.FLOW_POST_JOB -> {
-            JobPostingFlow()
+            JobPostingFlow(onLogout = onBackToCatalog)
         }
 
         // 🔍 Provider Discovery Screens

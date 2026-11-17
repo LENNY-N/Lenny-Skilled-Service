@@ -1,119 +1,59 @@
 package org.lenny.project.setup.presentation.verification
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.password_icon
-import lenny.shared.generated.resources.upload_document_icon
-import org.jetbrains.compose.resources.painterResource
-import org.lenny.project.setup.components.Hint
-import org.lenny.project.setup.components.ProfilePage
-import org.lenny.project.setup.components.Section
-import org.lenny.project.setup.components.SelectChips
-import org.lenny.project.setup.components.UploadedFileCard
-import org.lenny.project.theme.primary
-import org.lenny.project.theme.surface
-import org.lenny.project.theme.tealTint
-import org.lenny.project.theme.text
-
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import org.koin.compose.viewmodel.koinViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import lenny.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+import org.lenny.project.auth.core.preferences.ProviderSetupStep
+import org.lenny.project.setup.components.*
+import org.lenny.project.setup.presentation.providerprofile.components.*
+import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
 
 @Composable
-fun ProviderVerificationScreen(
-    selectedDocumentType: String, onDocumentTypeChange: (String) -> Unit,
-    onPickDocument: () -> Unit,
-    onBack: () -> Unit, onContinue: () -> Unit
-) {
+fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val onEvent = viewModel::onEvent
+    ProviderSetupFilePicker(viewModel)
+
+    val verification = state.verification
+    val editable = !state.isBusy && !state.initializationFailed
     ProfilePage(
-        "Provider Profile Setup",
-        "Verify your profile",
-        onBack,
-        "Submit for Review",
-        onContinue
+        title = stringResource(Res.string.provider_setup_title), subtitle = stringResource(Res.string.provider_setup_verification),
+        onBack = { onEvent(ProviderSetupUiEvent.BackClicked(ProviderSetupStep.VERIFICATION)) },
+        buttonText = stringResource(if (verification.isSubmitting) Res.string.provider_setup_saving else Res.string.provider_setup_submit_mock),
+        onContinue = { onEvent(ProviderSetupUiEvent.VerificationSubmitClicked) },
+        continueEnabled = editable && verification.identity != null
     ) {
-        Hint("Submit your verification information for review. Approved providers are trusted by customers.")
-        Section(
-            "Verification Documents",
-            "Upload the identity or other documentation applicable to your business."
-        )
-        SelectChips(
-            listOf("Government ID", "Kebele ID Card", "Valid Passport", "Renewed Driver's License"),
-            setOf(selectedDocumentType)
-        ) { onDocumentTypeChange(it.lastOrNull() ?: selectedDocumentType) }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = surface,
-            shadowElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(28.dp).clickable(onClick = onPickDocument),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-
-                Icon(
-                    painter = painterResource(Res.drawable.upload_document_icon),
-                    "upload_document_icon",
-                    tint = Color.Unspecified
-                )
-                Text("Upload Document", fontWeight = FontWeight.SemiBold, color = primary)
-                Hint("Supported: PDF, JPG and PNG. Maximum file size depends on server limits.")
-            }
-
+        ProviderSetupStatus(state, verification.error, onEvent)
+        Hint(stringResource(Res.string.provider_setup_mock_notice))
+        Section(stringResource(Res.string.provider_setup_document_type))
+        listOf(
+            "Government ID" to Res.string.provider_setup_government_id,
+            "Kebele ID Card" to Res.string.provider_setup_kebele_id,
+            "Valid Passport" to Res.string.provider_setup_passport,
+            "Renewed Driver's License" to Res.string.provider_setup_driver_license
+        ).forEach { (type, label) ->
+            FilterChip(selected = verification.documentType == type,
+                onClick = { onEvent(ProviderSetupUiEvent.DocumentTypeChanged(type)) }, label = { Text(stringResource(label)) }, enabled = editable)
         }
-        UploadedFileCard(
-            fileName = "National_ID_Front_Dawit_A.pdf",
-            fileSize = "2.4 MB",
-            onReplace = {
-                // Open document picker
-            },
-            onRemove = {
-                // Remove uploaded document
-            }
-        )
-        // Your picker should update the attached document state after successful selection.
-        Column(
-            Modifier.fillMaxWidth().background(tealTint, RoundedCornerShape(12.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Row(modifier = Modifier, verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(Res.drawable.password_icon),
-                    "safe_icon",
-                    tint = primary
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    "Data Protection & Governance",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    color = primary
-                )
-            }
-            Hint("Your verification documents are protected and are not displayed publicly.")
+        OutlinedButton(onClick = { onEvent(ProviderSetupUiEvent.PickDocument(ProviderDocumentKind.IDENTITY)) }, enabled = editable) {
+            Text(stringResource(Res.string.provider_setup_pick_id))
         }
-        TextButton(
-            onClick = onContinue,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) { Text("Do This Later", color = text) }
+        Hint(stringResource(Res.string.provider_setup_files_local))
+        verification.identity?.let { document ->
+            UploadedFileCard(
+                fileName = document.name, fileSize = stringResource(Res.string.provider_setup_file_selected, document.sizeBytes / 1024),
+                uploadedAt = stringResource(Res.string.provider_setup_files_local),
+                onReplace = { onEvent(ProviderSetupUiEvent.PickDocument(ProviderDocumentKind.IDENTITY)) },
+                onRemove = { onEvent(ProviderSetupUiEvent.RemoveDocument()) }
+            )
+        }
+        Section(stringResource(Res.string.provider_setup_supporting))
+        ProviderSupportingDocuments(state, onEvent)
+        TextButton(onClick = { onEvent(ProviderSetupUiEvent.VerificationSkipClicked) }, enabled = editable) {
+            Text(stringResource(Res.string.provider_setup_skip))
+        }
     }
 }

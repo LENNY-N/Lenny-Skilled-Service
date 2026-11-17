@@ -55,9 +55,7 @@ fun HomeTopAppBar(
             // Language selector
             Box(
                 modifier = Modifier
-                    .size(width = 66.dp, height = 30.dp)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(softSurface)
+                    .size(width = 66.dp, height = 50.dp)
                     .clickable(onClick = onLanguageClick)
                     .padding(5.dp),
                 contentAlignment = Alignment.Center
@@ -81,9 +79,7 @@ fun HomeTopAppBar(
             // Notification button
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(softSurface)
+                    .size(50.dp)
                     .clickable(onClick = onNotificationClick),
                 contentAlignment = Alignment.Center
             ) {
@@ -93,7 +89,7 @@ fun HomeTopAppBar(
                     ),
                     contentDescription = "Notifications",
                     tint = text,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(30.dp)
                 )
 
                 if (hasNotifications) {
@@ -101,7 +97,7 @@ fun HomeTopAppBar(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = 9.dp, end = 9.dp)
-                            .size(8.dp)
+                            .size(12.dp)
                             .background(
                                 primary,
                                 CircleShape

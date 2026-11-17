@@ -55,8 +55,6 @@ fun AuthMethodScreen(
         modifier = modifier
             .fillMaxSize()
             .background(background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
     ) {
         TopBar(
             title = title,

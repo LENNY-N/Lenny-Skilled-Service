@@ -5,6 +5,7 @@ import org.lenny.project.auth.domain.model.AccountRole
 sealed interface AppNavigationUiState {
 
     data object Loading : AppNavigationUiState
+    data object LoggingOut : AppNavigationUiState
 
     data class Unauthenticated(
         val showOnboarding: Boolean = false
@@ -17,7 +18,8 @@ sealed interface AppNavigationUiState {
     ) : AppNavigationUiState
 
     data class Error(
-        val message: String
+        val message: String,
+        val retryLogout: Boolean = false
     ) : AppNavigationUiState
 }
 

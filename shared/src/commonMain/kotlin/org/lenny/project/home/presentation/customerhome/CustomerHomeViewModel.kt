@@ -1,0 +1,110 @@
+package org.lenny.project.home.presentation.customerhome
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.lenny.project.home.domain.repository.CustomerHomeRepository
+
+class CustomerHomeViewModel(
+    private val repository: CustomerHomeRepository
+) : ViewModel() {
+    private val _state = MutableStateFlow(CustomerHomeUiState())
+    val uiState: StateFlow<CustomerHomeUiState> = _state.asStateFlow()
+    private var profileJob: Job? = null
+    private var categoriesJob: Job? = null
+
+    init {
+        loadProfile()
+        loadCategories()
+    }
+
+    fun onEvent(event: CustomerHomeUiEvent) {
+        if (_state.value.navigation == CustomerHomeNavigation.Logout) return
+        when (event) {
+            CustomerHomeUiEvent.LogoutClicked -> navigate(CustomerHomeNavigation.Logout)
+            CustomerHomeUiEvent.Refresh -> { loadProfile(); loadCategories() }
+            CustomerHomeUiEvent.RetryProfile -> loadProfile()
+            CustomerHomeUiEvent.RetryCategories -> loadCategories()
+            CustomerHomeUiEvent.PostJobClicked -> navigate(CustomerHomeNavigation.PostJob)
+            CustomerHomeUiEvent.FindProviderClicked -> navigate(CustomerHomeNavigation.FindProvider)
+            is CustomerHomeUiEvent.JobClicked -> navigate(CustomerHomeNavigation.OpenJob(event.job))
+            is CustomerHomeUiEvent.CategoryClicked -> {
+                if (event.category in _state.value.categories) {
+                    navigate(CustomerHomeNavigation.OpenCategory(event.category.englishName))
+                }
+            }
+        }
+    }
+
+    fun takeNavigation(): CustomerHomeNavigation? =
+        _state.getAndUpdate { it.copy(navigation = null) }.navigation
+
+    private fun navigate(destination: CustomerHomeNavigation) {
+        _state.update { it.copy(navigation = destination) }
+    }
+
+    private fun loadProfile() {
+        if (profileJob?.isActive == true) return
+        profileJob = viewModelScope.launch {
+            _state.update { it.copy(isLoadingProfile = true, profileLoadFailed = false) }
+            try {
+                val saved = repository.getSavedHeader()
+                _state.update { state ->
+                    state.copy(header = saved.copy(
+                        fullName = state.header.fullName?.takeIf(String::isNotBlank) ?: saved.fullName,
+                        location = state.header.location?.takeIf(String::isNotBlank) ?: saved.location
+                    ))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(profileLoadFailed = true) }
+            }
+            try {
+                val profile = repository.getProfileHeader()
+                _state.update {
+                    it.copy(header = it.header.copy(
+                        fullName = profile.fullName?.takeIf(String::isNotBlank) ?: it.header.fullName,
+                        location = profile.location?.takeIf(String::isNotBlank) ?: it.header.location
+                    ))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(profileLoadFailed = true) }
+            } finally {
+                _state.update { it.copy(
+                    isLoadingProfile = false,
+                    hasCompletedInitialLoad = it.hasCompletedInitialLoad || !it.isLoadingCategories
+                ) }
+            }
+        }
+    }
+
+    private fun loadCategories() {
+        if (categoriesJob?.isActive == true) return
+        categoriesJob = viewModelScope.launch {
+            _state.update { it.copy(isLoadingCategories = true, categoriesLoadFailed = false) }
+            try {
+                val categories = repository.getCategories()
+                _state.update { it.copy(categories = categories) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(categoriesLoadFailed = true) }
+            } finally {
+                _state.update { it.copy(
+                    isLoadingCategories = false,
+                    hasCompletedInitialLoad = it.hasCompletedInitialLoad || !it.isLoadingProfile
+                ) }
+            }
+        }
+    }
+}

@@ -1,6 +1,9 @@
 package org.lenny.project.auth.di
 
 
+import org.lenny.project.home.domain.repository.CustomerHomeRepository
+import org.lenny.project.home.data.repository.CustomerHomeRepositoryImpl
+import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
@@ -98,6 +101,8 @@ actual fun platformModule(baseUrl: String): Module = module {
 
     viewModelOf(::SignUpViewModel)
     viewModelOf(::LoginViewModel)
+    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get()) }
+    viewModelOf(::CustomerHomeViewModel)
     viewModelOf(::CustomerProfileSetupViewModel)
     viewModelOf(::AppNavigationViewModel)
 }

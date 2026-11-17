@@ -19,6 +19,7 @@ import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.User
 import org.lenny.project.auth.domain.repository.AuthRepository
 import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
+import org.lenny.project.setup.domain.repository.ProviderSetupRepository
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 
 class AppNavigationViewModel(
@@ -27,7 +28,8 @@ class AppNavigationViewModel(
     private val appPreferences: AppPreferences,
     private val customerSetupRepository: CustomerSetupRepository,
     private val service: Service,
-    private val customerSetupPreferences: CustomerSetupPreferences
+    private val customerSetupPreferences: CustomerSetupPreferences,
+    private val providerSetupRepository: ProviderSetupRepository
 ) : ViewModel() {
 
     private val _uiState =
@@ -127,12 +129,14 @@ class AppNavigationViewModel(
         accountId: String
     ): HomeStartDestination {
 
-        val onboarding = customerSetupRepository.getOnboarding()
+        // TEMPORARY MOCK: bypass backend profile completion until it is ready.
+        // To reconnect, uncomment the request and the profile setup branch below.
+        // val onboarding = customerSetupRepository.getOnboarding()
 
         return when {
 
-            !onboarding.setupComplete ->
-                HomeStartDestination.CUSTOMER_PROFILE_SETUP
+            // !onboarding.setupComplete ->
+            //     HomeStartDestination.CUSTOMER_PROFILE_SETUP
 
             customerSetupPreferences.isCustomerIdUploadPending(accountId) ->
                 HomeStartDestination.CUSTOMER_ID_UPLOAD
@@ -146,38 +150,27 @@ class AppNavigationViewModel(
         accountId: String
     ): HomeStartDestination {
 
+        val progress = providerSetupRepository.getProgress()
+        // TEMPORARY MOCK: this flag completes the local walkthrough only.
+        // Remove this override when real provider verification and completion are connected.
+        if (progress.mockCompleted) return HomeStartDestination.PROVIDER_HOME
+
+        // A saved step takes precedence: profile completion must not skip availability,
+        // experience or the final verification screen after an app restart.
+        progress.step?.let { step ->
+            return when (step) {
+                ProviderSetupStep.PROFILE -> HomeStartDestination.PROVIDER_PROFILE_SETUP
+                ProviderSetupStep.AVAILABILITY -> HomeStartDestination.PROVIDER_AVAILABILITY
+                ProviderSetupStep.EXPERIENCE -> HomeStartDestination.PROVIDER_EXPERIENCE
+                ProviderSetupStep.VERIFICATION -> HomeStartDestination.PROVIDER_VERIFICATION
+            }
+        }
+
         val response = service.getProviderOnboarding()
-
-        check(response.status.isSuccess()) {
-            "Unable to retrieve provider onboarding status"
-        }
-
-        val onboarding =
-            response.body<ProviderOnboardingStatusResponse>()
-
-        if (onboarding.setupComplete) {
-
-            appPreferences.clearProviderSetupStep(accountId)
-
-            return HomeStartDestination.PROVIDER_HOME
-        }
-
-        return when (
-            appPreferences.getProviderSetupStep(accountId)
-        ) {
-            ProviderSetupStep.PROFILE,
-            null ->
-                HomeStartDestination.PROVIDER_PROFILE_SETUP
-
-            ProviderSetupStep.VERIFICATION ->
-                HomeStartDestination.PROVIDER_VERIFICATION
-
-            ProviderSetupStep.AVAILABILITY ->
-                HomeStartDestination.PROVIDER_AVAILABILITY
-
-            ProviderSetupStep.EXPERIENCE ->
-                HomeStartDestination.PROVIDER_EXPERIENCE
-        }
+        check(response.status.isSuccess()) { "Unable to retrieve provider onboarding status" }
+        val onboarding = response.body<ProviderOnboardingStatusResponse>()
+        return if (onboarding.setupComplete) HomeStartDestination.PROVIDER_HOME
+        else HomeStartDestination.PROVIDER_PROFILE_SETUP
     }
 
     fun onOnboardingFinished() {
@@ -196,11 +189,11 @@ class AppNavigationViewModel(
     }
 
     fun onLogout() {
-
+        if (_uiState.value == AppNavigationUiState.LoggingOut || _uiState.value is AppNavigationUiState.Unauthenticated) return
         navigationJob?.cancel()
+        _uiState.value = AppNavigationUiState.LoggingOut
 
         navigationJob = viewModelScope.launch {
-            _uiState.value = AppNavigationUiState.Loading
 
             try {
                 sessionManager.clearSession()
@@ -214,13 +207,15 @@ class AppNavigationViewModel(
                 throw exception
             } catch (exception: Exception) {
                 _uiState.value = AppNavigationUiState.Error(
-                    message = "Unable to clear your session."
+                    message = "Unable to clear your session.",
+                    retryLogout = true
                 )
             }
         }
     }
 
     fun retry() {
-        resolveDestination()
+        if ((_uiState.value as? AppNavigationUiState.Error)?.retryLogout == true) onLogout()
+        else resolveDestination()
     }
 }

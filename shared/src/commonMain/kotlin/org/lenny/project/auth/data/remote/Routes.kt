@@ -1,6 +1,14 @@
 package org.lenny.project.auth.data.remote
 
 object Routes {
+    const val PROVIDER_PROFILE = "api/v1/providers/me/profile"
+    const val PROVIDER_CATEGORIES = "api/v1/providers/me/categories"
+    const val PROVIDER_AVAILABILITY = "api/v1/providers/me/availability"
+    const val PROVIDER_VERIFICATION_SUBMISSIONS = "api/v1/providers/me/verification/submissions"
+    const val CATEGORIES = "api/v1/categories"
+    const val DISTRICTS = "api/v1/districts"
+    const val CUSTOMER_VERIFICATION_SUBMISSIONS =
+        "api/v1/customers/me/verification/submissions"
 
     const val REGISTER_CUSTOMER =
         "api/v1/auth/register/customers"
