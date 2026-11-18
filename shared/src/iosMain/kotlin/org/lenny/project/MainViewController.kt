@@ -4,7 +4,9 @@ import androidx.compose.ui.window.ComposeUIViewController
 import org.lenny.project.auth.di.initializeKoin
 import platform.Foundation.NSBundle
 
-fun MainViewController() = ComposeUIViewController(configure = {initializeKoin()}) {
+fun MainViewController() = ComposeUIViewController(configure = {
     val baseUrl = NSBundle.mainBundle.objectForInfoDictionaryKey("LennyAPIBaseURL") as? String
-    App(backendBaseUrl = baseUrl)
+    initializeKoin(backendBaseUrl = baseUrl)
+}) {
+    App()
 }

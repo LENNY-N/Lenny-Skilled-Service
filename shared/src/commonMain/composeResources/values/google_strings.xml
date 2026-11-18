@@ -1,0 +1,11 @@
+<resources>
+    <string name="google_continue">Continue with Google</string>
+    <string name="google_progress">Signing in...</string>
+    <string name="google_not_configured">Google Sign-In is not configured. Please contact support.</string>
+    <string name="google_no_account">No Google account is available. Add an account and try again.</string>
+    <string name="google_missing_token">Google did not return a sign-in token. Please try again.</string>
+    <string name="google_network_error">Unable to connect to Lenny. Check your connection and try again.</string>
+    <string name="google_backend_error">Lenny could not authenticate your Google account. Please try again or contact support.</string>
+    <string name="google_sdk_error">Google Sign-In could not be completed. Please try again.</string>
+    <string name="google_dismiss">Dismiss</string>
+</resources>

@@ -1,5 +1,10 @@
 package org.lenny.project.setup.components
 
+import lenny.shared.generated.resources.provider_setup_email
+import lenny.shared.generated.resources.provider_setup_name
+import lenny.shared.generated.resources.provider_setup_phone
+import lenny.shared.generated.resources.providers_verified
+import lenny.shared.generated.resources.setup_name_should_be_the_same_as_on_your_official_identification
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,7 +55,7 @@ fun IdentitySection(
     ) {
 
         TextEntry(
-            label = "Full Name",
+            label = stringResource(Res.string.provider_setup_name),
             isRequired = true,
             value = state.fullName,
             onChange = {
@@ -61,11 +66,11 @@ fun IdentitySection(
             enabled = !state.isInteractionLocked
         )
 
-        Hint("Name should be the same as on your official identification.")
+        Hint(stringResource(Res.string.setup_name_should_be_the_same_as_on_your_official_identification))
 
         if (!state.phoneProvidedByAuth) {
             TextEntry(
-                label = "Phone Number",
+                label = stringResource(Res.string.provider_setup_phone),
                 isRequired = false,
                 value = state.phone.orEmpty(),
                 onChange = {
@@ -79,7 +84,7 @@ fun IdentitySection(
         }
         if (!state.emailProvidedByAuth) {
             TextEntry(
-                label = "Email",
+                label = stringResource(Res.string.provider_setup_email),
                 isRequired = false,
                 value = state.email,
                 onChange = {
@@ -140,7 +145,7 @@ private fun VerifiedPhoneField(
     isVerified: Boolean
 ) {
     Text(
-        text = "Phone Number",
+        text = stringResource(Res.string.provider_setup_phone),
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold
     )
@@ -159,7 +164,7 @@ private fun VerifiedPhoneField(
                 painter = painterResource(
                     Res.drawable.verified_inline_status
                 ),
-                contentDescription = "Verified",
+                contentDescription = stringResource(Res.string.providers_verified),
                 modifier = Modifier.size(24.dp),
                 tint = Color.Unspecified
             )
@@ -179,7 +184,7 @@ private fun VerifiedPhoneField(
             painter = painterResource(
                 Res.drawable.verified_inline_status
             ),
-            contentDescription = "Verified",
+            contentDescription = stringResource(Res.string.providers_verified),
             modifier = Modifier.size(24.dp),
             tint = Color.Unspecified
         )

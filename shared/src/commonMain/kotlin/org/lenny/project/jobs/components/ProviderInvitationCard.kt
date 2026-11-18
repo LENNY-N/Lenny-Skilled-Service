@@ -1,5 +1,14 @@
 package org.lenny.project.jobs.components
 
+import lenny.shared.generated.resources.ui_invitation_experience
+import lenny.shared.generated.resources.ui_rating_with_reviews
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_rating
+import lenny.shared.generated.resources.jobs_verified
+import lenny.shared.generated.resources.jobs_verified_provider
+import lenny.shared.generated.resources.jobs_view_profile
+import lenny.shared.generated.resources.jobs_you_are_inviting_this_provider_to_review_your_job_request
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,7 +95,7 @@ fun ProviderInvitationCard(
                         ) {
                             Icon(
                                 painter = painterResource(Res.drawable.right_icon),
-                                contentDescription = "Verified provider",
+                                contentDescription = stringResource(Res.string.jobs_verified_provider),
                                 tint = primary,
                                 modifier = Modifier.size(23.dp)
                             )
@@ -116,19 +125,19 @@ fun ProviderInvitationCard(
                     ) {
                         Icon(
                             painter = painterResource(Res.drawable.star_icon),
-                            contentDescription = "rating",
+                            contentDescription = stringResource(Res.string.jobs_rating),
                             tint = brown,
                             modifier = Modifier.size(16.dp)
                         )
 
                         Text(
-                            text = "${provider.rating} (${provider.reviewCount} reviews)",
+                            text = pluralStringResource(Res.plurals.ui_rating_with_reviews, provider.reviewCount, provider.rating, provider.reviewCount),
                             fontSize = 10.sp,
                             color = secondaryText
                         )
 
                         Text(
-                            text = "• ${provider.experienceYears} yrs exp",
+                            text = pluralStringResource(Res.plurals.ui_invitation_experience, provider.experienceYears, provider.experienceYears),
                             fontSize = 10.sp,
                             color = secondaryText
                         )
@@ -153,7 +162,7 @@ fun ProviderInvitationCard(
                         )
 
                         Text(
-                            text = "VERIFIED",
+                            text = stringResource(Res.string.jobs_verified),
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
                             color = primary
@@ -172,7 +181,7 @@ fun ProviderInvitationCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "You are inviting this provider to review your job request.",
+                    text = stringResource(Res.string.jobs_you_are_inviting_this_provider_to_review_your_job_request),
                     modifier = Modifier.weight(1f),
                     fontSize = 10.sp,
                     lineHeight = 14.sp,
@@ -180,7 +189,7 @@ fun ProviderInvitationCard(
                 )
 
                 Text(
-                    text = "View Profile",
+                    text = stringResource(Res.string.jobs_view_profile),
                     modifier = Modifier.clickable(onClick = onViewProfile),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,

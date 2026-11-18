@@ -1,5 +1,14 @@
 package org.lenny.project.home.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_ai_assisted
+import lenny.shared.generated.resources.home_choose_how_you_want_to_describe_the_service_you_need
+import lenny.shared.generated.resources.home_choose_myself
+import lenny.shared.generated.resources.home_describe_your_problem_and_we_ll_help_suggest_the_right_service_category
+import lenny.shared.generated.resources.home_direct_selection
+import lenny.shared.generated.resources.home_help_me_choose
+import lenny.shared.generated.resources.home_how_would_you_like_to_get_started
+import lenny.shared.generated.resources.home_select_the_service_category_and_enter_the_details_yourself
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,14 +52,14 @@ fun StartJobSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "How would you like to get started?",
+                stringResource(Res.string.home_how_would_you_like_to_get_started),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = text
             )
 
             Text(
-                "Choose how you want to describe the service you need.",
+                stringResource(Res.string.home_choose_how_you_want_to_describe_the_service_you_need),
                 fontSize = 12.sp,
                 color = secondaryText
             )
@@ -59,17 +68,17 @@ fun StartJobSheet(
 
             StartChoice(
                 icon = Res.drawable.ai_icon,
-                title = "Help Me Choose",
-                label = "AI-assisted",
-                description = "Describe your problem and we'll help suggest the right service category.",
+                title = stringResource(Res.string.home_help_me_choose),
+                label = stringResource(Res.string.home_ai_assisted),
+                description = stringResource(Res.string.home_describe_your_problem_and_we_ll_help_suggest_the_right_service_category),
                 onClick = onHelpMeChoose
             )
 
             StartChoice(
                 icon = Res.drawable.chooe_self_icon,
-                title = "Choose Myself",
-                label = "Direct selection",
-                description = "Select the service category and enter the details yourself.",
+                title = stringResource(Res.string.home_choose_myself),
+                label = stringResource(Res.string.home_direct_selection),
+                description = stringResource(Res.string.home_select_the_service_category_and_enter_the_details_yourself),
                 onClick = onChooseMyself
             )
         }

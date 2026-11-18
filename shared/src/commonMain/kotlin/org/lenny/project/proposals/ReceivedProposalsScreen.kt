@@ -1,5 +1,20 @@
 package org.lenny.project.proposals
 
+import lenny.shared.generated.resources.ui_proposal_count
+import lenny.shared.generated.resources.ui_rating_with_reviews
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_view_details
+import lenny.shared.generated.resources.jobs_etb_value
+import lenny.shared.generated.resources.jobs_verified_provider
+import lenny.shared.generated.resources.jobs_view_profile
+import lenny.shared.generated.resources.proposals_accept_proposal
+import lenny.shared.generated.resources.proposals_additional_conditions
+import lenny.shared.generated.resources.proposals_hide_details_2
+import lenny.shared.generated.resources.proposals_provider_s_message
+import lenny.shared.generated.resources.proposals_received_proposals
+import lenny.shared.generated.resources.proposals_star_rating
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -169,7 +184,7 @@ fun ReceivedProposalsScreen(
         containerColor = background,
         topBar = {
             TopBar(
-                title = "Received Proposals",
+                title = stringResource(Res.string.proposals_received_proposals),
                 onBack = onBack
             )
         },
@@ -205,7 +220,7 @@ fun ReceivedProposalsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Proposals (${sortedList.size})",
+                        text = pluralStringResource(Res.plurals.ui_proposal_count, sortedList.size, sortedList.size),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
@@ -222,7 +237,7 @@ fun ReceivedProposalsScreen(
                                     .clickable { sortFilter = option }
                             ) {
                                 Text(
-                                    text = option,
+                                    text = localizedOptionLabel(option),
                                     modifier = Modifier.padding(
                                         horizontal = 10.dp,
                                         vertical = 7.dp
@@ -317,7 +332,7 @@ private fun ProposalAccordionCard(
                         ) {
                             Icon(
                                 painter = painterResource(Res.drawable.right_main_icon),
-                                contentDescription = "Verified provider",
+                                contentDescription = stringResource(Res.string.jobs_verified_provider),
                                 tint = surface,
                                 modifier = Modifier.size(10.dp)
                             )
@@ -353,13 +368,13 @@ private fun ProposalAccordionCard(
                         )
                         Icon(
                             painterResource(Res.drawable.star_icon),
-                            contentDescription = "Star Rating",
+                            contentDescription = stringResource(Res.string.proposals_star_rating),
                             tint = starYellow,
                             modifier = Modifier.size(10.dp)
                         )
 
                         Text(
-                            text = "${proposal.provider.rating} (${proposal.provider.reviewCount} reviews)",
+                            text = pluralStringResource(Res.plurals.ui_rating_with_reviews, proposal.provider.reviewCount, proposal.provider.rating, proposal.provider.reviewCount),
                             fontSize = 8.sp,
                             color = secondaryText,
                             maxLines = 1,
@@ -371,7 +386,7 @@ private fun ProposalAccordionCard(
                 // Price + Expected Timeline + Toggle Link
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "ETB ${proposal.proposedPrice}",
+                        text = stringResource(Res.string.jobs_etb_value, proposal.proposedPrice),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
@@ -389,7 +404,7 @@ private fun ProposalAccordionCard(
 
                     Spacer(Modifier.height(4.dp))
                     IconTextRev(
-                        text = if (proposal.isExpanded) "Hide Details" else "View Details",
+                        text = if (proposal.isExpanded) stringResource(Res.string.proposals_hide_details_2) else stringResource(Res.string.home_view_details),
                         icon = if (proposal.isExpanded) Res.drawable.dropdown_reversed_icon else Res.drawable.dropdown_icon,
                         tint = secondaryText,
                         textColor = secondaryText,
@@ -416,7 +431,7 @@ private fun ProposalAccordionCard(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "PROVIDER'S MESSAGE",
+                            text = stringResource(Res.string.proposals_provider_s_message),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = softTextGray,
@@ -444,7 +459,7 @@ private fun ProposalAccordionCard(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "ADDITIONAL CONDITIONS",
+                                text = stringResource(Res.string.proposals_additional_conditions),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = softTextGray,
@@ -475,7 +490,7 @@ private fun ProposalAccordionCard(
                         border = BorderStroke(1.dp, border),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
-                        Text("View Profile", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(Res.string.jobs_view_profile), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
 
                     Button(
@@ -498,7 +513,7 @@ private fun ProposalAccordionCard(
                                 Res.drawable.right_main_icon,
                                 tint = surface,
                                 textColor = surface,
-                                text = "Accept Proposal",
+                                text = stringResource(Res.string.proposals_accept_proposal),
                                 fontSize = 12,
                                 fontWeight = FontWeight.SemiBold
                             )

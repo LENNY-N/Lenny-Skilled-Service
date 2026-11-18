@@ -1,8 +1,8 @@
 package org.lenny.project.home
 
-import org.lenny.project.utils.components.LoadingOverlay
-import org.lenny.project.home.components.LogoutButton
-import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
+import org.lenny.project.language.presentation.LanguageSelectorViewModel
+import org.lenny.project.language.presentation.LanguageSelectorUiEvent
+import org.lenny.project.language.presentation.LanguageSelectorDialog
 import org.lenny.project.home.components.JobSection
 
 import androidx.compose.foundation.layout.*
@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.components.ActiveJobCard
 import org.lenny.project.home.components.HomeActionCard
-import org.lenny.project.home.components.HomeBottomBar
 import org.lenny.project.home.components.HomeTopAppBar
 import org.lenny.project.theme.*
 
@@ -51,40 +50,29 @@ private val exampleJobs = listOf(
 
 @Composable
 fun CustomerHomeScreen(
-    viewModel: CustomerHomeViewModel = koinViewModel()
+    viewModel: CustomerHomeViewModel = koinViewModel(),
+    languageViewModel: LanguageSelectorViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
-    LoadingOverlay(
-        isLoading = state.isInitialLoading,
-        modifier = Modifier.fillMaxSize(),
-        message = stringResource(Res.string.loading_customer_home)
-    ) {
+    val languageState by languageViewModel.uiState.collectAsStateWithLifecycle()
+    LanguageSelectorDialog(languageState, languageViewModel::onEvent)
+    Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = background,
             topBar = {
                 HomeTopAppBar(
                     title = stringResource(Res.string.customer_home_title),
-                    language = state.header.language.uppercase(),
+                    language = languageState.language.language.accountCode,
                     hasNotifications = true,
                     onLanguageClick = {
-                        // Open language selector
+                        languageViewModel.onEvent(LanguageSelectorUiEvent.Open)
                     },
                     onNotificationClick = {
                         // Navigate to notifications
                     }
                 )
-            },
-            bottomBar = {
-                Column {
-                    LogoutButton(
-                        onClick = { onEvent(CustomerHomeUiEvent.LogoutClicked) },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        enabled = state.navigation != CustomerHomeNavigation.Logout
-                    )
-                    HomeBottomBar()
-                }
             }
         ) { padding ->
             LazyColumn(
@@ -125,11 +113,7 @@ fun CustomerHomeScreen(
                                     fontSize = 12.sp,
                                     color = secondaryText
                                 )
-                                Spacer(Modifier.width(5.dp))
-                                Icon(
-                                    painterResource(Res.drawable.dropdown_icon),
-                                    null
-                                )
+
 
                             }
 

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="home_tab_home">መነሻ</string>
+    <string name="home_tab_jobs">ሥራዎች</string>
+    <string name="home_tab_profile">የግል ማህደር</string>
+    <string name="profile_navigation_notice">የግል ማህደር ማስተካከያ በቅርቡ ይገኛል። እዚህ የሚደረጉ ለውጦች አይቀመጡም።</string>
+    <string name="profile_action_unavailable">ይህ የግል ማህደር ተግባር ገና አይገኝም።</string>
+</resources>

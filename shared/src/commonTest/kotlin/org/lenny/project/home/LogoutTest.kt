@@ -3,6 +3,11 @@ package org.lenny.project.home
 import androidx.lifecycle.viewModelScope
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
@@ -26,7 +31,13 @@ class LogoutTest {
     @Test
     fun bothRolesClearTokensAndCurrentUserOnceWhilePreservingPreferences() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val client = HttpClient(MockEngine { error("Logout must not require a backend request") })
+        val client = HttpClient(MockEngine(MockEngineConfig().apply {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { request ->
+            assertEquals("/api/v1/customers/me/onboarding", request.url.encodedPath)
+            respond("""{"role":"CUSTOMER","accountStatus":"ACTIVE","setupStatus":"COMPLETE","setupComplete":true,"marketplaceEligible":true,"contactVerification":{},"requirements":{"fullNameProvided":true,"serviceAreaSelected":true,"preferredLanguageSelected":true,"requiredContactVerified":true},"verificationStatus":"NOT_SUBMITTED"}""",
+                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        } })) { install(ContentNegotiation) { json() } }
         try {
             for (role in listOf(AccountRole.CUSTOMER, AccountRole.SERVICE_PROVIDER)) {
                 val storage = LogoutTokenStorage().apply { gate = CompletableDeferred() }
@@ -38,7 +49,7 @@ class LogoutTest {
                 preferences.saveProviderSetupStep(user.id, ProviderSetupStep.EXPERIENCE)
                 val service = Service(client, session)
                 val auth = LogoutAuthRepository { session.currentUser.value }
-                val providerRepository = ProviderSetupFakeRepository().apply { progress = ProviderSetupProgress(mockCompleted = true) }
+                val providerRepository = ProviderSetupFakeRepository().apply { progress = ProviderSetupProgress(ProviderSetupStep.EXPERIENCE) }
                 val model = AppNavigationViewModel(auth, session, preferences, CustomerSetupRepositoryImpl(service),
                     service, TestPreferences().apply { pending = false }, providerRepository)
                 try {
@@ -146,6 +157,7 @@ private class LogoutTokenStorage : SecureTokenStorage {
 private class LogoutAuthRepository(private val user: () -> User?) : AuthRepository {
     var restores = 0
     override suspend fun restoreSession(): User? { restores++; return user() }
+    override suspend fun loginWithGoogle(idToken: String, requestedRole: org.lenny.project.auth.domain.model.AccountRole?): org.lenny.project.auth.domain.model.LoginResult = error("Not used by this test")
     override suspend fun login(email: String, password: String): LoginResult = error("Not used")
     override suspend fun signUpCustomer(email: String, password: String): SignUpResult = error("Not used")
     override suspend fun signUpServiceProvider(email: String, password: String): SignUpResult = error("Not used")

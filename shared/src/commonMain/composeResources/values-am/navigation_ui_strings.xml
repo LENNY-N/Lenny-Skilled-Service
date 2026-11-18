@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="navigation_provider_not_found">አገልግሎት ሰጪው አልተገኘም</string>
+    <string name="navigation_proposal_not_found">የዋጋ ሀሳቡ አልተገኘም</string>
+    <string name="navigation_accepted_proposal_not_found">የተቀበሉት የዋጋ ሀሳብ አልተገኘም</string>
+    <string name="navigation_job_not_found">ሥራው አልተገኘም</string>
+    <string name="navigation_unable_to_select_document">ሰነድ መምረጥ አልተቻለም።</string>
+    <string name="navigation_document_size_kb">%1$d KB</string>
+</resources>

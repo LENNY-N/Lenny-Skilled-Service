@@ -12,7 +12,8 @@ data class ProviderProfessionalProfile(
     val serviceArea: String,
     val pricingSummary: String,
     val professionalDescription: String,
-    val portfolioSummary: String? = null
+    val portfolioSummary: String? = null,
+    val profilePhotoUrl: String? = null
 )
 
 @Serializable
@@ -60,8 +61,7 @@ data class ProviderSetupDefaults(
 data class ProviderSetupCategory(val id: String, val name: String)
 
 data class ProviderSetupProgress(
-    val step: org.lenny.project.auth.core.preferences.ProviderSetupStep? = null,
-    val mockCompleted: Boolean = false
+    val step: org.lenny.project.auth.core.preferences.ProviderSetupStep? = null
 )
 
 data class ProviderEvidence(

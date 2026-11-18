@@ -1,5 +1,7 @@
 package org.lenny.project.setup.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.setup_person_icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,7 +87,7 @@ fun TextEntry(
                 if (has_leading_icon) {
                     Icon(
                         painter = painterResource(icon ?: Res.drawable.person_icon),
-                        "person icon",
+                        stringResource(Res.string.setup_person_icon),
                         tint = text_black
                     )
                 }

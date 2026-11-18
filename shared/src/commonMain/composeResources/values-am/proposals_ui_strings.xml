@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="proposals_open_for_proposals">የዋጋ ሀሳቦችን ይቀበላል</string>
+    <string name="proposals_budget">በጀት፦</string>
+    <string name="proposals_hide_details">ዝርዝር ይደብቁ ⌃</string>
+    <string name="proposals_view_details">ዝርዝር ይመልከቱ ⌄</string>
+    <string name="proposals_provider_s_message">የአገልግሎት ሰጪው መልእክት</string>
+    <string name="proposals_additional_conditions">ተጨማሪ ሁኔታዎች</string>
+    <string name="proposals_accept_proposal">የዋጋ ሀሳቡን ይቀበሉ</string>
+    <string name="proposals_contact_provider">አገልግሎት ሰጪውን ያነጋግሩ</string>
+    <string name="proposals_next_steps">ቀጣይ ደረጃዎች</string>
+    <string name="proposals_coordinate_arrival">የመድረሻ ጊዜን ያስተባብሩ</string>
+    <string name="proposals_coordinate_arrival_with_value_via_in_app_message">ከ%1$s ጋር በመተግበሪያው መልእክት የመድረሻ ጊዜን ያስተባብሩ።</string>
+    <string name="proposals_service_execution">አገልግሎት መስጠት</string>
+    <string name="proposals_service_is_carried_out_on_the_agreed_schedule">አገልግሎቱ በተስማሙት ቀጠሮ መሠረት ይሰጣል።</string>
+    <string name="proposals_complete_the_job">ሥራውን ያጠናቅቁ</string>
+    <string name="proposals_confirm_satisfactory_completion_and_settle_payment_according_to_the_agreed">ሥራው በአጥጋቢ ሁኔታ መጠናቀቁን ያረጋግጡና በስምምነቱ መሠረት ክፍያ ይፈጽሙ።</string>
+    <string name="proposals_proposal_accepted">የዋጋ ሀሳቡ ተቀባይነት አግኝቷል</string>
+    <string name="proposals_you_and_the_provider_can_now_continue_with_the_agreed_service_details">እርስዎና አገልግሎት ሰጪው አሁን በተስማሙበት ዝርዝር መሠረት መቀጠል ይችላሉ።</string>
+    <string name="proposals_selected_provider">የተመረጠው አገልግሎት ሰጪ</string>
+    <string name="proposals_agreed_rate">የተስማሙት ክፍያ</string>
+    <string name="proposals_schedule">ቀጠሮ</string>
+    <string name="proposals_conditions">ሁኔታዎች</string>
+    <string name="proposals_other_proposals_for_this_job_are_now_closed_only_one_provider_can_be_active">ለዚህ ሥራ የቀረቡ ሌሎች የዋጋ ሀሳቦች ተዘግተዋል። ለአንድ ክፍት ጥያቄ አንድ አገልግሎት ሰጪ ብቻ ሊኖር ይችላል።</string>
+    <string name="proposals_proposal_details">የዋጋ ሀሳቡ ዝርዝር</string>
+    <string name="proposals_decline">አይቀበሉ</string>
+    <string name="proposals_verified_provider">የተረጋገጠ አገልግሎት ሰጪ</string>
+    <string name="proposals_view_full_profile">ሙሉ ማህደር ይመልከቱ </string>
+    <string name="proposals_for_posted_job">ለታወቀው ሥራ</string>
+    <string name="proposals_details">ዝርዝር →</string>
+    <string name="proposals_proposal_overview">የዋጋ ሀሳቡ ማጠቃለያ</string>
+    <string name="proposals_submitted_value">የቀረበው %1$s</string>
+    <string name="proposals_proposed_price">የቀረበው ዋጋ</string>
+    <string name="proposals_expected_timeline">የሚወስደው ጊዜ</string>
+    <string name="proposals_provider_message">የአገልግሎት ሰጪው መልእክት</string>
+    <string name="proposals_conditions_scope">ሁኔታዎችና የሥራ ወሰን</string>
+    <string name="proposals_price_covers_labor_replacement_materials_if_required_will_be_discussed_befo">ዋጋው የጉልበት ክፍያን ያካትታል። የሚተኩ ቁሳቁሶች ካስፈለጉ ከመግዛት በፊት ይወያያሉ።</string>
+    <string name="proposals_transparent_pricing_material_costs_are_confirmed_on_site_if_required">ግልጽ ዋጋ — የቁሳቁስ ወጪ ካስፈለገ በሥራ ቦታ ይረጋገጣል።</string>
+    <string name="proposals_have_questions_about_this_quote">ስለዚህ የዋጋ ግምት ጥያቄ አለዎት?</string>
+    <string name="proposals_clarify_scope_timing_or_materials_directly">የሥራ ወሰንን፣ ጊዜን ወይም ቁሳቁሶችን በቀጥታ ያብራሩ።</string>
+    <string name="proposals_message_value">ለ%1$s መልእክት ይላኩ</string>
+    <string name="proposals_address_remain_private_until_booking_is_confirmed">ቀጠሮው እስኪረጋገጥ ድረስ አድራሻው በግል ይቆያል</string>
+    <string name="proposals_received_proposals">የደረሱ የዋጋ ሀሳቦች</string>
+    <string name="proposals_star_rating">የኮከብ ደረጃ</string>
+    <string name="proposals_hide_details_2">ዝርዝር ይደብቁ</string>
+    <string name="proposals_provider">አገልግሎት ሰጪ</string>
+</resources>

@@ -1,5 +1,8 @@
 package org.lenny.project.utils
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.auth_main_logo
+import lenny.shared.generated.resources.utils_service_onboarding
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,14 +52,14 @@ fun TopBarInitial(modifier: Modifier) {
 
             Image(
                 painter = painterResource(Res.drawable.main_logo),
-                "main logo",
+                stringResource(Res.string.auth_main_logo),
                 modifier = Modifier.size(28.dp)
             )
 
             Spacer(Modifier.width(10.dp))
 
             Text(
-                text = "Service Onboarding",
+                text = stringResource(Res.string.utils_service_onboarding),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = text

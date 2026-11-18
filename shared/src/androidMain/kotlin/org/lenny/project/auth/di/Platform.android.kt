@@ -4,6 +4,7 @@ import org.lenny.project.home.domain.repository.CustomerHomeRepository
 import org.lenny.project.home.data.repository.CustomerHomeRepositoryImpl
 import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -60,8 +61,8 @@ actual fun platformModule(baseUrl: String): Module = module {
         createAppDataStore(get())
     }
     single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get()) }
-    viewModelOf(::CustomerHomeViewModel)
-    viewModelOf(::CustomerProfileSetupViewModel)
+    viewModel { CustomerHomeViewModel(get(), get()) }
+    viewModel { CustomerProfileSetupViewModel(get(), get(), get(), get()) }
 
     single<SecureTokenStorage> {
         SecureTokenStorageImpl(

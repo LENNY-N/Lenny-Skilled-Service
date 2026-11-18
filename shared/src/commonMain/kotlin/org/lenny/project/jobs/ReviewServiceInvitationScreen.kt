@@ -1,5 +1,12 @@
 package org.lenny.project.jobs
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_no_upfront_payment_is_required_until_the_provider_accepts_and_mutually_agre
+import lenny.shared.generated.resources.jobs_review_service_invitation
+import lenny.shared.generated.resources.jobs_review_the_service_details_before_sending_your_request
+import lenny.shared.generated.resources.jobs_send_invitation
+import lenny.shared.generated.resources.jobs_sending_an_invitation_is_completely_free
+import lenny.shared.generated.resources.jobs_the_provider_will_have_24_hours_to_accept_or_decline
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -45,7 +52,7 @@ fun ReviewServiceInvitationScreen(
         containerColor = background,
         topBar = {
             TopBar(
-                title = "Review Service Invitation",
+                title = stringResource(Res.string.jobs_review_service_invitation),
                 onBack = onBack
             )
         },
@@ -66,7 +73,7 @@ fun ReviewServiceInvitationScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     JobPrimaryButton(
-                        title = "Send Invitation",
+                        title = stringResource(Res.string.jobs_send_invitation),
                         onClick = {
                             onSend(
                                 invitation.copy(message = message)
@@ -75,7 +82,7 @@ fun ReviewServiceInvitationScreen(
                     )
 
                     Text(
-                        text = "◷ The provider will have 24 hours to accept or decline.",
+                        text = stringResource(Res.string.jobs_the_provider_will_have_24_hours_to_accept_or_decline),
                         fontSize = 10.sp,
                         color = secondaryText,
                         textAlign = TextAlign.Center
@@ -97,7 +104,7 @@ fun ReviewServiceInvitationScreen(
         ) {
             item {
                 Text(
-                    text = "Review the service details before sending your request.",
+                    text = stringResource(Res.string.jobs_review_the_service_details_before_sending_your_request),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     color = secondaryText
@@ -136,8 +143,8 @@ fun ReviewServiceInvitationScreen(
 
             item {
                 InvitationInfoNotice(
-                    message = "Sending an invitation is completely free.",
-                    description = "No upfront payment is required until the provider accepts and mutually agreed project terms are established.",
+                    message = stringResource(Res.string.jobs_sending_an_invitation_is_completely_free),
+                    description = stringResource(Res.string.jobs_no_upfront_payment_is_required_until_the_provider_accepts_and_mutually_agre),
                     icon = Res.drawable.info_icon
                 )
             }

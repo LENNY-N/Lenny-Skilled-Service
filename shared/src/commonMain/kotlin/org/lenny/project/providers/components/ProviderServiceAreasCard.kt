@@ -1,5 +1,7 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_service_areas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +30,7 @@ fun ProviderServiceAreasCard(
 ) {
   ProviderInfoCard(modifier) {
        ProviderCardHeading(
-            title = "Service Areas",
+            title = stringResource(Res.string.providers_service_areas),
             icon = Res.drawable.location_icon
         )
 

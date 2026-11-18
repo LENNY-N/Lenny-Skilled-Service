@@ -1,5 +1,8 @@
 package org.lenny.project.setup.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.setup_edit_work
+import lenny.shared.generated.resources.setup_remove_work
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -125,7 +128,7 @@ fun PreviousWorkCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.edit_icon),
-                        contentDescription = "Edit work",
+                        contentDescription = stringResource(Res.string.setup_edit_work),
                         tint = secondaryText,
                         modifier = Modifier.size(16.dp)
                     )
@@ -137,7 +140,7 @@ fun PreviousWorkCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.delete_icon),
-                        contentDescription = "Remove work",
+                        contentDescription = stringResource(Res.string.setup_remove_work),
                         tint = secondaryText,
                         modifier = Modifier.size(16.dp)
                     )

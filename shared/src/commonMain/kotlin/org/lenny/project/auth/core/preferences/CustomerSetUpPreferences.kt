@@ -1,5 +1,8 @@
 package org.lenny.project.auth.core.preferences
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+
 data class ServiceArea(
     val id: String,
     val name: String
@@ -26,4 +29,12 @@ interface CustomerSetupPreferences {
         accountId: String,
         pending: Boolean
     )
+
+    fun observeDefaults(accountId: String): Flow<CustomerSetupDefaults> = flow {
+        emit(getDefaults(accountId))
+    }
+
+    fun observeIdUploadPending(accountId: String): Flow<Boolean> = flow {
+        emit(isCustomerIdUploadPending(accountId))
+    }
 }

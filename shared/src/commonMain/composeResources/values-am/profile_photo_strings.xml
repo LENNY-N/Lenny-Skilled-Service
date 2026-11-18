@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="profile_photo_title">የግል ማህደር ፎቶ ያክሉ</string>
+    <string name="profile_photo_customer_hint">አገልግሎት ሰጪዎች ከማን ጋር እንደሚሠሩ እንዲያውቁ ያግዟቸው።</string>
+    <string name="profile_photo_description">የግል ማህደር ፎቶ</string>
+    <string name="profile_photo_choose">ፎቶ ይጫኑ</string>
+    <string name="profile_photo_change">ፎቶ ይቀይሩ</string>
+    <string name="profile_photo_camera">ፎቶ ያንሱ</string>
+    <string name="profile_photo_remove">ፎቶ ያስወግዱ</string>
+    <string name="profile_photo_skip">ለአሁን ይዝለሉ</string>
+    <string name="profile_photo_format">እስከ5 MB የሆነ PNG ወይም JPG። ጥሩ ብርሃንና ግልጽ ፊት ያለበት ፎቶ ይመከራል።</string>
+</resources>

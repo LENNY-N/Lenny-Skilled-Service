@@ -1,5 +1,12 @@
 package org.lenny.project.auth
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.auth_by_continuing_you_agree_to_lenny_s_terms_of_service_and
+import lenny.shared.generated.resources.auth_icon
+import lenny.shared.generated.resources.auth_password_visible_icon
+import lenny.shared.generated.resources.auth_privacy_policy
+import lenny.shared.generated.resources.auth_right_icon
+import lenny.shared.generated.resources.auth_terms_of_service
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -151,7 +158,7 @@ fun AuthTextField(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(painter = painterResource(icon),
-            "icon",
+            stringResource(Res.string.auth_icon),
             modifier= Modifier.size(16.dp),
             tint = if (isError) errorRed else secondaryText)
 
@@ -198,7 +205,7 @@ fun AuthTextField(
 
             Icon(
                 painter = painterResource(if(passwordVisible) Res.drawable.visible_icon else Res.drawable.not_visible_icon),
-                "password visible icon",
+                stringResource(Res.string.auth_password_visible_icon),
                 modifier = Modifier.size(20.dp).clickable(){
                     passwordVisible = !passwordVisible
                 },
@@ -208,7 +215,7 @@ fun AuthTextField(
 
             Icon(
                 painterResource(Res.drawable.right_main_icon),
-                "right icon",
+                stringResource(Res.string.auth_right_icon),
                 tint = primary,
                 modifier = Modifier.size(10.dp)
             )
@@ -280,7 +287,7 @@ fun AuthFooter(
     Spacer(Modifier.height(20.dp))
 
     Text(
-        text = "By continuing, you agree to LENNY's Terms of Service and",
+        text = stringResource(Res.string.auth_by_continuing_you_agree_to_lenny_s_terms_of_service_and),
         fontSize = 10.sp,
         color = text_gray,
         textAlign = TextAlign.Center,
@@ -292,7 +299,7 @@ fun AuthFooter(
         horizontalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Terms of Service",
+            text = stringResource(Res.string.auth_terms_of_service),
             fontSize = 10.sp,
             color = primary,
             modifier = Modifier.clickable(onClick = onTermsClick)
@@ -305,7 +312,7 @@ fun AuthFooter(
         )
 
         Text(
-            text = "Privacy Policy",
+            text = stringResource(Res.string.auth_privacy_policy),
             fontSize = 10.sp,
             color = primary,
             modifier = Modifier.clickable(onClick = onPrivacyClick)
@@ -322,12 +329,14 @@ fun AuthFooter(
 @Composable
 fun OtpInput(
     code: String,
-    onCodeChange: (String) -> Unit
+    onCodeChange: (String) -> Unit,
+    enabled: Boolean = true
 ) {
     val focusRequester = remember { FocusRequester() }
 
     BasicTextField(
         value = code,
+        enabled = enabled,
         onValueChange = {
             onCodeChange(it.filter(Char::isDigit).take(6))
         },

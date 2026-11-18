@@ -1,5 +1,8 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_awarded_value
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,7 +74,7 @@ fun ProviderQualificationRow(
 
             qualification.verifiedYear?.let { year ->
                 Text(
-                    text = "Awarded $year",
+                    text = stringResource(Res.string.providers_awarded_value, year),
                     fontSize = 10.sp,
                     color = secondaryText
                 )

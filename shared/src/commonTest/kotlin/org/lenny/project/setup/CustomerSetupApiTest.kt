@@ -85,9 +85,13 @@ class CustomerSetupApiTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         var requests = 0
         val client = client(StandardTestDispatcher(testScheduler)) {
-            requests++
-            if (requests == 1) respond("{}", HttpStatusCode.ServiceUnavailable, headers = jsonHeaders)
-            else respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+            if (it.url.encodedPath == "/api/v1/customers/me/profile") {
+                respond("", HttpStatusCode.NotFound, headers = jsonHeaders)
+            } else {
+                requests++
+                if (requests == 1) respond("{}", HttpStatusCode.ServiceUnavailable, headers = jsonHeaders)
+                else respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+            }
         }
         try {
             val preferences = TestPreferences()
@@ -125,16 +129,21 @@ class CustomerSetupApiTest {
     }
 
     @Test
-    fun savedProfileAndSkipBypassBackendCompletionWhileMocked() = runTest {
+    fun savedProfileCannotFinishUntilBackendConfirmsCompletion() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val paths = mutableListOf<String>()
         var onboardingChecks = 0
+        var complete = false
         val client = client(StandardTestDispatcher(testScheduler)) { request ->
-            paths += request.url.encodedPath
-            if (request.method == HttpMethod.Put) {
-                respond("""{"accountId":"customer","fullName":"Sara Tadesse","email":"sara@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"en","setupComplete":false,"createdAt":"now","updatedAt":"now"}""", headers = jsonHeaders)
+            if (request.method == HttpMethod.Get && request.url.encodedPath == "/api/v1/customers/me/profile") {
+                respond("", HttpStatusCode.NotFound, headers = jsonHeaders)
             } else {
-                respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+                paths += request.url.encodedPath
+                if (request.method == HttpMethod.Put) {
+                    respond("""{"accountId":"customer","fullName":"Sara Tadesse","email":"sara@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"en","setupComplete":false,"createdAt":"now","updatedAt":"now"}""", headers = jsonHeaders)
+                } else {
+                    respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+                }
             }
         }
         try {
@@ -143,7 +152,7 @@ class CustomerSetupApiTest {
                 CustomerSetupRepositoryImpl(Service(client, TestSession())) {
                 override suspend fun getOnboarding(): org.lenny.project.setup.domain.model.OnboardingStatus {
                     onboardingChecks++
-                    return org.lenny.project.setup.domain.model.OnboardingStatus(false, false, false)
+                    return org.lenny.project.setup.domain.model.OnboardingStatus(complete, false, complete)
                 }
             }
             val model = CustomerProfileSetupViewModel(repository, TestSession(), preferences)
@@ -160,12 +169,86 @@ class CustomerSetupApiTest {
             var finished = false
             model.skipIdUpload { finished = true }
             advanceUntilIdle()
+            assertFalse(finished)
+            assertEquals(true, preferences.pending)
+            assertEquals(1, onboardingChecks)
+            assertFalse(model.uiState.value.requiredContactVerified)
+            complete = true
+            model.skipIdUpload { finished = true }
+            advanceUntilIdle()
             assertTrue(finished)
             assertEquals(false, preferences.pending)
-            assertEquals(0, onboardingChecks)
+            assertEquals(2, onboardingChecks)
+            assertTrue(model.uiState.value.requiredContactVerified)
             assertEquals(2, paths.size)
         } finally {
             client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun authFullNameAndExistingRemoteProfilePrefillCustomerSetup() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            // Auth fullName pre-fills when no remote profile exists yet
+            run {
+                val client = client(StandardTestDispatcher(testScheduler)) { request ->
+                    if (request.url.encodedPath == "/api/v1/customers/me/profile") {
+                        respond("", HttpStatusCode.NotFound, headers = jsonHeaders)
+                    } else {
+                        respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+                    }
+                }
+                val session = TestSession(User(
+                    id = "customer", email = "mekonnen@example.com", status = AccountStatus.ACTIVE,
+                    roles = setOf(AccountRole.CUSTOMER), fullName = "Mekonnen"
+                ))
+                val preferences = object : CustomerSetupPreferences by TestPreferences() {
+                    override suspend fun getDefaults(accountId: String) = CustomerSetupDefaults()
+                }
+                try {
+                    val model = CustomerProfileSetupViewModel(
+                        CustomerSetupRepositoryImpl(Service(client, session)),
+                        session,
+                        preferences
+                    )
+                    advanceUntilIdle()
+                    assertEquals("Mekonnen", model.uiState.value.fullName)
+                    assertTrue(model.uiState.value.nameProvidedByAuth)
+                } finally { client.close() }
+            }
+
+            // Existing remote profile pre-fills name, service area, and normalized language
+            run {
+                val client = client(StandardTestDispatcher(testScheduler)) { request ->
+                    if (request.url.encodedPath == "/api/v1/customers/me/profile") {
+                        respond(
+                            """{"accountId":"customer","fullName":"Mekonnen Natanim","email":"mekonnen@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"AM","setupComplete":false,"createdAt":"now","updatedAt":"now"}""",
+                            headers = jsonHeaders
+                        )
+                    } else {
+                        respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+                    }
+                }
+                val session = TestSession()
+                val preferences = object : CustomerSetupPreferences by TestPreferences() {
+                    override suspend fun getDefaults(accountId: String) = CustomerSetupDefaults()
+                }
+                try {
+                    val model = CustomerProfileSetupViewModel(
+                        CustomerSetupRepositoryImpl(Service(client, session)),
+                        session,
+                        preferences
+                    )
+                    advanceUntilIdle()
+                    assertEquals("Mekonnen Natanim", model.uiState.value.fullName)
+                    assertEquals(ServiceArea("bole", "Bole"), model.uiState.value.serviceArea)
+                    assertEquals("am", model.uiState.value.preferredLanguage)
+                    assertTrue(model.uiState.value.canContinue)
+                } finally { client.close() }
+            }
+        } finally {
             Dispatchers.resetMain()
         }
     }
@@ -184,13 +267,16 @@ class CustomerSetupApiTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 }
 
-internal class TestSession : SessionManager {
-    override val currentUser = MutableStateFlow<User?>(User(
+internal class TestSession(
+    user: User = User(
         id = "customer", email = "sara@example.com", status = AccountStatus.ACTIVE,
         roles = setOf(AccountRole.CUSTOMER)
-    ))
+    )
+) : SessionManager {
+    override val currentUser = MutableStateFlow<User?>(user)
     override suspend fun getAccessToken() = "test-token"
-    override suspend fun restoreSession(): AuthSession? = null
+    override suspend fun restoreSession(): AuthSession =
+        AuthSession("Bearer", "test-token", "future", "test-refresh", "future")
     override suspend fun restoreUser(): User? = currentUser.value
     override suspend fun saveSession(user: User, session: AuthSession) = Unit
     override suspend fun clearSession() = Unit

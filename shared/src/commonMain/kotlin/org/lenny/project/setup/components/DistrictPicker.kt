@@ -1,5 +1,11 @@
 package org.lenny.project.setup.components
 
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.setup_choose_the_addis_ababa_area_closest_to_you
+import lenny.shared.generated.resources.setup_general_location_area
+import lenny.shared.generated.resources.setup_primary_operating_district
+import lenny.shared.generated.resources.setup_select_district
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +90,8 @@ fun DistrictPicker(
     DistrictPickerContent(
         district = district,
         options = options,
-        optionLabel = { it },
+        optionLabel = { localizedOptionLabel(it) },
+        selectedLabel = localizedOptionLabel(district),
         onChange = onChange,
         provider = provider,
         enabled = enabled
@@ -98,10 +105,11 @@ fun DistrictPicker(
 private fun <T> DistrictPickerContent(
     district: String,
     options: List<T>,
-    optionLabel: (T) -> String,
+    optionLabel: @Composable (T) -> String,
     onChange: (T) -> Unit,
     provider: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    selectedLabel: String = district
 ) {
     var expanded by remember {
         mutableStateOf(false)
@@ -114,11 +122,11 @@ private fun <T> DistrictPickerContent(
     ) {
         Section(
             title = if (provider) {
-                "Primary Operating District"
+                stringResource(Res.string.setup_primary_operating_district)
             } else {
-                "General Location / Area"
+                stringResource(Res.string.setup_general_location_area)
             },
-            description = "Choose the Addis Ababa area closest to you."
+            description = stringResource(Res.string.setup_choose_the_addis_ababa_area_closest_to_you)
         )
 
         ExposedDropdownMenuBox(
@@ -160,8 +168,8 @@ private fun <T> DistrictPickerContent(
                     Spacer(Modifier.width(5.dp))
 
                     Text(
-                        text = district.ifEmpty {
-                            "Select District"
+                        text = selectedLabel.ifEmpty {
+                            stringResource(Res.string.setup_select_district)
                         },
                         color = text,
                         modifier = Modifier.weight(1f),

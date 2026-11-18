@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="logout_action">ይውጡ</string>
+    <string name="logout_loading">እየወጡ ነው…</string>
+    <string name="logout_failed">መውጣት አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="navigation_retry">እንደገና ይሞክሩ</string>
+</resources>

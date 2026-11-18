@@ -1,5 +1,15 @@
 package org.lenny.project.setup.presentation.customerprofile
 
+import lenny.shared.generated.resources.provider_setup_error_photo_read
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.setup_continue
+import lenny.shared.generated.resources.setup_customer_profile_setup
+import lenny.shared.generated.resources.setup_profile_details_are_ready
+import lenny.shared.generated.resources.setup_profile_photos_are_optional_and_can_be_updated_anytime_in_account_settings
+import lenny.shared.generated.resources.setup_saving_profile
+import lenny.shared.generated.resources.setup_set_up_your_profile
+import lenny.shared.generated.resources.setup_tell_us_a_little_about_yourself_to_get_started
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -28,12 +38,13 @@ fun CustomerProfileSetupScreen(
     onContinue: () -> Unit
 )  {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val photoError = stringResource(Res.string.provider_setup_error_photo_read)
     val galleryPicker = rememberFilePickerLauncher(
         type = FileKitType.Image,
         onError = { error ->
             viewModel.onEvent(
                 CustomerProfileSetupUiEvent.ErrorOccurred(
-                    error.message?:"error occured"
+                    error.message ?: photoError
                 )
             )
         }
@@ -81,13 +92,13 @@ private fun CustomerProfileSetupContent(
     onTakePhoto: () -> Unit
 ) {
     ProfilePage(
-        title = "Customer Profile Setup",
-        subtitle = "Set up your profile",
+        title = stringResource(Res.string.setup_customer_profile_setup),
+        subtitle = stringResource(Res.string.setup_set_up_your_profile),
         onBack = onBack,
         buttonText = if (state.isSubmitting) {
-            "Saving profile..."
+            stringResource(Res.string.setup_saving_profile)
         } else {
-            "Continue"
+            stringResource(Res.string.setup_continue)
         },
         continueEnabled = state.canContinue,
         onContinue = {
@@ -96,7 +107,7 @@ private fun CustomerProfileSetupContent(
             )
         }
     ) {
-        Hint("Tell us a little about yourself to get started.")
+        Hint(stringResource(Res.string.setup_tell_us_a_little_about_yourself_to_get_started))
 
         IdentitySection(
             state = state,
@@ -117,8 +128,15 @@ private fun CustomerProfileSetupContent(
         )
 
         Hint(
-            "Profile photos are optional and can be updated anytime in account settings."
+            stringResource(Res.string.setup_profile_photos_are_optional_and_can_be_updated_anytime_in_account_settings)
         )
+
+        state.errorResource?.let { message ->
+            Text(
+                text = stringResource(message),
+                color = MaterialTheme.colorScheme.error
+            )
+        }
 
         state.errorMessage?.let { message ->
             Text(
@@ -129,7 +147,7 @@ private fun CustomerProfileSetupContent(
 
         if (state.isProfileSaved) {
             Text(
-                text = "Profile details are ready.",
+                text = stringResource(Res.string.setup_profile_details_are_ready),
                 color = primary
             )
         }

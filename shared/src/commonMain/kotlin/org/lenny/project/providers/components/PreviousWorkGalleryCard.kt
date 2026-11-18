@@ -1,5 +1,9 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_no_photo
+import lenny.shared.generated.resources.providers_verified_work
+import lenny.shared.generated.resources.providers_view_full_details
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,7 +60,7 @@ fun PreviousWorkGalleryCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            "No photo",
+                            stringResource(Res.string.providers_no_photo),
                             fontSize = 12.sp,
                             color = secondaryText
                         )
@@ -77,7 +81,7 @@ fun PreviousWorkGalleryCard(
                             icon = Res.drawable.right_icon_2,
                             textColor = surface,
                             tint = surface,
-                            text = "Verified Work"
+                            text = stringResource(Res.string.providers_verified_work)
                         )
                     }
                 }
@@ -107,7 +111,7 @@ fun PreviousWorkGalleryCard(
                 )
 
                 Text(
-                    text = "View Full Details ›",
+                    text = stringResource(Res.string.providers_view_full_details),
                     modifier = Modifier
                         .clickable(onClick = onClick)
                         .padding(vertical = 4.dp),

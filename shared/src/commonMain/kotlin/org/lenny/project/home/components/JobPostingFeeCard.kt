@@ -1,5 +1,14 @@
 package org.lenny.project.home.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_etb
+import lenny.shared.generated.resources.home_fee_icon
+import lenny.shared.generated.resources.home_job_posting_fee
+import lenny.shared.generated.resources.home_non_refundable_marketplace_fee_to_broadcast_your_request_to_vetted_technici
+import lenny.shared.generated.resources.home_one_time
+import lenny.shared.generated.resources.home_pay_via_telebirr_or_cbe_birr
+import lenny.shared.generated.resources.home_payment_info
+import lenny.shared.generated.resources.home_standard_broadcast_fee
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +36,7 @@ import org.lenny.project.theme.primary
 @Composable
 fun JobPostingFeeCard(
     feeAmount: Int = 100,
-    currency: String = "ETB",
+    currency: String = stringResource(Res.string.home_etb),
     modifier: Modifier = Modifier
 ) {
     // Redesigned elevated card container with soft gradient and teal accent border
@@ -73,14 +82,14 @@ fun JobPostingFeeCard(
                     ) {
                         Icon(
                             painter = painterResource(Res.drawable.cash_icon),
-                            contentDescription = "Fee icon",
+                            contentDescription = stringResource(Res.string.home_fee_icon),
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
                     }
 
                     Text(
-                        text = "Job Posting Fee",
+                        text = stringResource(Res.string.home_job_posting_fee),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF111827),
@@ -98,7 +107,7 @@ fun JobPostingFeeCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "ONE-TIME",
+                        text = stringResource(Res.string.home_one_time),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF047857),
@@ -122,7 +131,7 @@ fun JobPostingFeeCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Standard broadcast fee",
+                        text = stringResource(Res.string.home_standard_broadcast_fee),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF4B5563)
@@ -152,7 +161,7 @@ fun JobPostingFeeCard(
 
             // Explanation note
             Text(
-                text = "Non-refundable marketplace fee to broadcast your request to vetted technicians nearby.",
+                text = stringResource(Res.string.home_non_refundable_marketplace_fee_to_broadcast_your_request_to_vetted_technici),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Normal,
                 color = Color(0xFF6B7280),
@@ -172,13 +181,13 @@ fun JobPostingFeeCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.info_icon),
-                        contentDescription = "Payment info",
+                        contentDescription = stringResource(Res.string.home_payment_info),
                         tint = Color(0xFF6B7280),
                         modifier = Modifier.size(14.dp)
                     )
 
                     Text(
-                        text = "Pay via Telebirr or CBE Birr",
+                        text = stringResource(Res.string.home_pay_via_telebirr_or_cbe_birr),
                         fontSize = 11.sp,
                         color = Color(0xFF6B7280)
                     )

@@ -1,5 +1,11 @@
 package org.lenny.project.home.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_completed
+import lenny.shared.generated.resources.home_confirmed
+import lenny.shared.generated.resources.home_done_icon
+import lenny.shared.generated.resources.home_in_progress
+import lenny.shared.generated.resources.home_scheduled
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -29,10 +35,10 @@ fun JobStatusStepper(
     modifier: Modifier = Modifier
 ) {
     val steps = listOf(
-        JobStatus.CONFIRMED to "Confirmed",
-        JobStatus.SCHEDULED to "Scheduled",
-        JobStatus.IN_PROGRESS to "In Progress",
-        JobStatus.COMPLETED to "Completed"
+        JobStatus.CONFIRMED to stringResource(Res.string.home_confirmed),
+        JobStatus.SCHEDULED to stringResource(Res.string.home_scheduled),
+        JobStatus.IN_PROGRESS to stringResource(Res.string.home_in_progress),
+        JobStatus.COMPLETED to stringResource(Res.string.home_completed)
     )
 
     val currentIndex = steps.indexOfFirst { it.first == currentStatus }
@@ -85,7 +91,7 @@ fun JobStatusStepper(
                         if (isDone && !isActive) {
                             Icon(
                                 painterResource(Res.drawable.right_main_icon),
-                                "Done Icon",
+                                stringResource(Res.string.home_done_icon),
                                 tint = surface
                             )
                         } else if (isActive) {

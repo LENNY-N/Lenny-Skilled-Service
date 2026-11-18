@@ -6,7 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 class CustomerSetupPreferencesImpl(
     private val dataStore: DataStore<Preferences>
@@ -21,29 +24,12 @@ class CustomerSetupPreferencesImpl(
     private fun serviceAreaNameKey(accountId: String) =
         stringPreferencesKey("customer_${accountId}_service_area_name")
 
+    private fun idUploadPendingKey(accountId: String) =
+        booleanPreferencesKey("customer_id_upload_pending_$accountId")
+
     override suspend fun getDefaults(
         accountId: String
-    ): CustomerSetupDefaults {
-
-        val preferences = dataStore.data.first()
-
-        val areaId = preferences[serviceAreaIdKey(accountId)]
-        val areaName = preferences[serviceAreaNameKey(accountId)]
-
-        val serviceArea = if (areaId != null && areaName != null) {
-            ServiceArea(
-                id = areaId,
-                name = areaName
-            )
-        } else {
-            null
-        }
-
-        return CustomerSetupDefaults(
-            preferredLanguage = preferences[languageKey(accountId)],
-            serviceArea = serviceArea
-        )
-    }
+    ): CustomerSetupDefaults = decodeDefaults(dataStore.data.first(), accountId)
 
     override suspend fun saveDefaults(
         accountId: String,
@@ -75,23 +61,40 @@ class CustomerSetupPreferencesImpl(
     override suspend fun isCustomerIdUploadPending(
         accountId: String
     ): Boolean {
-        val key = booleanPreferencesKey(
-            "customer_id_upload_pending_$accountId"
-        )
-
-        return dataStore.data.first()[key] ?: false
+        return dataStore.data.first()[idUploadPendingKey(accountId)] ?: false
     }
 
     override suspend fun setCustomerIdUploadPending(
         accountId: String,
         pending: Boolean
     ) {
-        val key = booleanPreferencesKey(
-            "customer_id_upload_pending_$accountId"
-        )
-
         dataStore.edit { preferences ->
-            preferences[key] = pending
+            preferences[idUploadPendingKey(accountId)] = pending
         }
+    }
+
+    override fun observeDefaults(accountId: String): Flow<CustomerSetupDefaults> =
+        dataStore.data.map { decodeDefaults(it, accountId) }.distinctUntilChanged()
+
+    override fun observeIdUploadPending(accountId: String): Flow<Boolean> =
+        dataStore.data.map { it[idUploadPendingKey(accountId)] ?: false }.distinctUntilChanged()
+
+    private fun decodeDefaults(preferences: Preferences, accountId: String): CustomerSetupDefaults {
+        val areaId = preferences[serviceAreaIdKey(accountId)]
+        val areaName = preferences[serviceAreaNameKey(accountId)]
+
+        val serviceArea = if (areaId != null && areaName != null) {
+            ServiceArea(
+                id = areaId,
+                name = areaName
+            )
+        } else {
+            null
+        }
+
+        return CustomerSetupDefaults(
+            preferredLanguage = preferences[languageKey(accountId)],
+            serviceArea = serviceArea
+        )
     }
 }

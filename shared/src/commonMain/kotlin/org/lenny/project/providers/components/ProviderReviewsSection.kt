@@ -1,5 +1,10 @@
 package org.lenny.project.providers.components
 
+import lenny.shared.generated.resources.ui_view_all_reviews
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_ratings_reviews
+import lenny.shared.generated.resources.providers_reviews_can_only_be_submitted_by_verified_customers_who_completed_an_agreem
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -42,7 +47,7 @@ fun ProviderReviewsSection(
         ) {
             IconText(
                 icon = Res.drawable.review_icon,
-                text = "Ratings & Reviews",
+                text = stringResource(Res.string.providers_ratings_reviews),
                 textColor = text,
                 tint = primary,
                 fontSize = 16,
@@ -74,7 +79,7 @@ fun ProviderReviewsSection(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "View All $reviewCount Reviews →",
+                        text = pluralStringResource(Res.plurals.ui_view_all_reviews, reviewCount, reviewCount),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary
@@ -83,7 +88,7 @@ fun ProviderReviewsSection(
             }
 
             Text(
-                text = "Reviews can only be submitted by verified customers who completed an agreement through LENNY.",
+                text = stringResource(Res.string.providers_reviews_can_only_be_submitted_by_verified_customers_who_completed_an_agreem),
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 fontSize = 10.sp,

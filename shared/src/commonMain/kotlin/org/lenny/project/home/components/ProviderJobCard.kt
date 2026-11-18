@@ -1,5 +1,16 @@
 package org.lenny.project.home.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.customer_home_location_description
+import lenny.shared.generated.resources.home_agreed
+import lenny.shared.generated.resources.home_completed
+import lenny.shared.generated.resources.home_confirmed
+import lenny.shared.generated.resources.home_customer_value
+import lenny.shared.generated.resources.home_etb
+import lenny.shared.generated.resources.home_in_progress
+import lenny.shared.generated.resources.home_scheduled
+import lenny.shared.generated.resources.home_time
+import lenny.shared.generated.resources.home_view_details
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,10 +52,10 @@ fun ProviderJobCard(
     }
 
     val statusLabel = when (job.status) {
-        JobStatus.IN_PROGRESS -> "In Progress"
-        JobStatus.CONFIRMED -> "Confirmed"
-        JobStatus.SCHEDULED -> "Scheduled"
-        JobStatus.COMPLETED -> "Completed"
+        JobStatus.IN_PROGRESS -> stringResource(Res.string.home_in_progress)
+        JobStatus.CONFIRMED -> stringResource(Res.string.home_confirmed)
+        JobStatus.SCHEDULED -> stringResource(Res.string.home_scheduled)
+        JobStatus.COMPLETED -> stringResource(Res.string.home_completed)
     }
 
     Surface(
@@ -107,7 +118,7 @@ fun ProviderJobCard(
                     letterSpacing = (-0.4).sp
                 )
                 Text(
-                    text = "Customer: ${job.customerName}",
+                    text = stringResource(Res.string.home_customer_value, job.customerName),
                     fontSize = 11.sp,
                     color = secondaryText
                 )
@@ -121,7 +132,7 @@ fun ProviderJobCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.location_icon),
-                        contentDescription = "Location",
+                        contentDescription = stringResource(Res.string.customer_home_location_description),
                         tint = secondaryText,
                         modifier = Modifier.size(14.dp)
                     )
@@ -138,7 +149,7 @@ fun ProviderJobCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.time_icon),
-                        contentDescription = "Time",
+                        contentDescription = stringResource(Res.string.home_time),
                         tint = secondaryText,
                         modifier = Modifier.size(14.dp)
                     )
@@ -163,7 +174,7 @@ fun ProviderJobCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Agreed:",
+                        text = stringResource(Res.string.home_agreed),
                         fontSize = 11.sp,
                         color = secondaryText
                     )
@@ -174,7 +185,7 @@ fun ProviderJobCard(
                         color = text
                     )
                     Text(
-                        text = "ETB",
+                        text = stringResource(Res.string.home_etb),
                         fontSize = 11.sp,
                         color = secondaryText
                     )
@@ -186,7 +197,7 @@ fun ProviderJobCard(
                     modifier = Modifier.clickable { onViewDetails() }
                 ) {
                     Text(
-                        text = "View Details",
+                        text = stringResource(Res.string.home_view_details),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary,

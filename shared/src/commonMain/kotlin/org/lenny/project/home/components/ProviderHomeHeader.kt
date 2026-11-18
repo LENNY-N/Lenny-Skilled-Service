@@ -1,5 +1,11 @@
 package org.lenny.project.home.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.customer_home_greeting_name
+import lenny.shared.generated.resources.customer_home_greeting
+import lenny.shared.generated.resources.customer_home_location_missing
+import lenny.shared.generated.resources.edit_profile_notifications
+import lenny.shared.generated.resources.home_messages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,6 +39,7 @@ fun ProviderHomeHeader(
     onNotificationsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val firstName = providerName.trim().split(Regex("\\s+")).firstOrNull()?.takeIf(String::isNotBlank)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -42,8 +49,9 @@ fun ProviderHomeHeader(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Hello, $providerName",
-                fontSize = 22.sp,
+                text = firstName?.let { stringResource(Res.string.customer_home_greeting_name, it) }
+                    ?: stringResource(Res.string.customer_home_greeting),
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = text,
                 letterSpacing = (-0.5).sp
@@ -62,73 +70,67 @@ fun ProviderHomeHeader(
                 )
 
                 Text(
-                    text = district,
+                    text = district.trim().ifBlank { stringResource(Res.string.customer_home_location_missing) },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = secondaryText
                 )
 
-                Icon(
-                    painter = painterResource(Res.drawable.dropdown_icon),
-                    contentDescription = null,
-                    tint = secondaryText,
-                    modifier = Modifier.size(10.dp)
-                )
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+//        Row(
+//            verticalAlignment = Alignment.CenterVertically,
+//            horizontalArrangement = Arrangement.spacedBy(8.dp)
+//        ) {
             // Messages button
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = surface,
-                shadowElevation = 1.dp,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clickable { onMessagesClick() }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(Res.drawable.message_icon),
-                        contentDescription = "Messages",
-                        tint = text,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
+//            Surface(
+//                shape = RoundedCornerShape(12.dp),
+//                color = surface,
+//                shadowElevation = 1.dp,
+//                modifier = Modifier
+//                    .size(40.dp)
+//                    .clickable { onMessagesClick() }
+//            ) {
+//                Box(contentAlignment = Alignment.Center) {
+//                    Icon(
+//                        painter = painterResource(Res.drawable.message_icon),
+//                        contentDescription = stringResource(Res.string.home_messages),
+//                        tint = text,
+//                        modifier = Modifier.size(17.dp)
+//                    )
+//                }
+//            }
 
             // Notifications button with unread indicator
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = surface,
-                shadowElevation = 1.dp,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clickable { onNotificationsClick() }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(Res.drawable.notification_icon),
-                        contentDescription = "Notifications",
-                        tint = text,
-                        modifier = Modifier.size(17.dp)
-                    )
-
-                    if (hasNotifications) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 9.dp, end = 9.dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(primary)
-                        )
-                    }
-                }
-            }
-        }
+//            Surface(
+//                shape = RoundedCornerShape(12.dp),
+//                color = surface,
+//                shadowElevation = 1.dp,
+//                modifier = Modifier
+//                    .size(40.dp)
+//                    .clickable { onNotificationsClick() }
+//            ) {
+//                Box(contentAlignment = Alignment.Center) {
+//                    Icon(
+//                        painter = painterResource(Res.drawable.notification_icon),
+//                        contentDescription = stringResource(Res.string.edit_profile_notifications),
+//                        tint = text,
+//                        modifier = Modifier.size(17.dp)
+//                    )
+//
+//                    if (hasNotifications) {
+//                        Box(
+//                            modifier = Modifier
+//                                .align(Alignment.TopEnd)
+//                                .padding(top = 9.dp, end = 9.dp)
+//                                .size(8.dp)
+//                                .clip(CircleShape)
+//                                .background(primary)
+//                        )
+//                    }
+//                }
+//            }
+//        }
     }
 }

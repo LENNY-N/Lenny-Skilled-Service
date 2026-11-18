@@ -2,6 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>am</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
@@ -9,6 +14,14 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Lenny lets you choose a photo for your profile.</string>
 	<key>LennyAPIBaseURL</key>
-	<string></string>
+	<string>https://lenny-mbqd.onrender.com</string>
+    <key>GIDClientID</key>
+    <string>$(GOOGLE_IOS_CLIENT_ID)</string>
+    <key>GIDServerClientID</key>
+    <string>$(GOOGLE_WEB_CLIENT_ID)</string>
+    <key>CFBundleURLTypes</key>
+    <array><dict><key>CFBundleURLSchemes</key><array>
+        <string>$(GOOGLE_IOS_REVERSED_CLIENT_ID)</string>
+    </array></dict></array>
 </dict>
 </plist>

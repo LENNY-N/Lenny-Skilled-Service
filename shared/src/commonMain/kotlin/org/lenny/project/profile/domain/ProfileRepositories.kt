@@ -1,0 +1,47 @@
+package org.lenny.project.profile.domain
+
+import org.lenny.project.auth.core.preferences.ServiceArea
+import org.lenny.project.setup.domain.model.CustomerProfile
+import org.lenny.project.setup.domain.model.CustomerProfileUpdate
+import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
+import org.lenny.project.setup.domain.model.ProviderSetupCategory
+import org.lenny.project.setup.domain.model.ProviderWeeklyAvailability
+
+interface CustomerProfileRepository {
+    suspend fun getProfile(): CustomerProfile
+    suspend fun saveProfile(profile: CustomerProfileUpdate): CustomerProfile
+    suspend fun getDistricts(): List<ServiceArea>
+}
+
+interface ProviderProfileRepository {
+    suspend fun getProfile(): ProviderProfessionalProfile
+    suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile
+}
+
+enum class ProfileRole { CUSTOMER, PROVIDER }
+
+data class ProfilePreferences(
+    val preferredLanguage: String,
+    val marketplaceNotificationsEnabled: Boolean,
+    val communicationNotificationsEnabled: Boolean,
+    val supportNotificationsEnabled: Boolean
+)
+
+data class ProfileEvidence(val id: String, val fileName: String, val type: String)
+data class ProfileVerification(val status: String, val evidence: List<ProfileEvidence>)
+
+/** Operations shared by the profile area, independent of onboarding progress. */
+interface ProfileAccountRepository {
+    suspend fun getPreferences(): ProfilePreferences
+    suspend fun savePreferences(preferences: ProfilePreferences): ProfilePreferences
+    suspend fun getVerification(role: ProfileRole): ProfileVerification
+    suspend fun submitEvidence(role: ProfileRole, type: String, fileName: String, mimeType: String, bytes: ByteArray): ProfileVerification
+    suspend fun downloadEvidence(id: String): ByteArray
+    suspend fun getCategories(): List<ProviderSetupCategory>
+    suspend fun getSelectedCategories(): Set<String>
+    suspend fun saveCategories(ids: Set<String>): Set<String>
+    suspend fun getAvailability(): ProviderWeeklyAvailability
+    suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability
+}
+
+class ProfileRequestException(val status: Int) : Exception("Profile request failed ($status)")

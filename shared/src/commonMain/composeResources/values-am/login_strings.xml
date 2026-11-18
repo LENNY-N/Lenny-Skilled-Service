@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="login_title">ይግቡ</string>
+    <string name="login_heading">እንኳን ደህና መጡ</string>
+    <string name="login_description">ለመቀጠል ኢሜይልዎንና የይለፍ ቃልዎን ያስገቡ።</string>
+    <string name="login_email_label">የኢሜይል አድራሻ</string>
+    <string name="login_email_placeholder">ኢሜይልዎን ያስገቡ</string>
+    <string name="login_password_label">የይለፍ ቃል</string>
+    <string name="login_password_placeholder">የይለፍ ቃል ያስገቡ</string>
+    <string name="login_forgot_password">የይለፍ ቃልዎን ረሱ?</string>
+    <string name="login_action">ይግቡ</string>
+    <string name="login_logging_in">እየገቡ ነው…</string>
+    <string name="login_no_account">መለያ የለዎትም? </string>
+    <string name="login_create_account">መለያ ይፍጠሩ</string>
+    <string name="login_invalid_input">ትክክለኛ ኢሜይልና የይለፍ ቃል ያስገቡ።</string>
+    <string name="login_invalid_credentials">ኢሜይሉ ወይም የይለፍ ቃሉ የተሳሳተ ነው።</string>
+    <string name="login_network_error">መገናኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="login_unexpected_error">ችግር ተፈጥሯል። እንደገና ይሞክሩ።</string>
+</resources>

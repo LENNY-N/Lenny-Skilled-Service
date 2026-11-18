@@ -62,7 +62,6 @@ internal class CatalogProviderSetupRepository(private val step: ProviderSetupSte
     override suspend fun getProgress() = ProviderSetupProgress(step)
     override suspend fun saveProgress(step: ProviderSetupStep) = Unit
     override suspend fun finishSetup() = Unit
-    override suspend fun finishMockSetup() = Unit
     override suspend fun getDistricts() = listOf(ServiceArea("bole", "Bole"), ServiceArea("yeka", "Yeka"))
     override suspend fun getCategories(language: String) = listOf(ProviderSetupCategory("plumbing", "Plumbing"))
     override suspend fun getSelectedCategories() = setOf("plumbing")

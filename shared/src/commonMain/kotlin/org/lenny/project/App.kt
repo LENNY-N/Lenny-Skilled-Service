@@ -13,6 +13,7 @@ import org.lenny.project.auth.AuthFlowExample
 import org.lenny.project.catalog.ScreenCatalogScreen
 import org.lenny.project.catalog.ScreenCategory
 import org.lenny.project.navigation.appNavigation.AppNavigation
+import org.lenny.project.language.presentation.AppLanguageEnvironment
 
 @Composable
 @Preview
@@ -35,7 +36,9 @@ fun App() {
 //                }
 //            )
 //        } else {
-            AppNavigation()
+            AppLanguageEnvironment {
+                AppNavigation()
+            }
 //        }
 
 //        if (baseUrl == null) {

@@ -1,5 +1,17 @@
 package org.lenny.project.onboarding
 
+import lenny.shared.generated.resources.onboarding_track_your_bookings_and_receive_updates_nat_every_step
+import lenny.shared.generated.resources.onboarding_stay_informed
+import lenny.shared.generated.resources.onboarding_select_a_professional_directly_or_post_a_job_nand_receive_proposals
+import lenny.shared.generated.resources.onboarding_find_the_right_professional
+import lenny.shared.generated.resources.onboarding_choose_how_you_hire
+import lenny.shared.generated.resources.onboarding_browse_service_providers_and_compare_ratings_nexperience_availability_and_p
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.onboarding_already_have_a_profile
+import lenny.shared.generated.resources.onboarding_get_started
+import lenny.shared.generated.resources.onboarding_next
+import lenny.shared.generated.resources.onboarding_sign_in
 import lenny.shared.generated.resources.Res
 
 
@@ -35,8 +47,8 @@ import org.lenny.project.theme.text_black
 import org.lenny.project.theme.text_gray
 
 data class OnboardingPage(
-    val title: String,
-    val description: String,
+    val title: StringResource,
+    val description: StringResource,
     val image: DrawableResource,
     val spacer: Dp
 
@@ -44,20 +56,20 @@ data class OnboardingPage(
 
 private val onboardingPages = listOf(
     OnboardingPage(
-        title = "Find the right professional",
-        description = "Browse service providers and compare ratings,\nexperience, availability and pricing.",
+        title = Res.string.onboarding_find_the_right_professional,
+        description = Res.string.onboarding_browse_service_providers_and_compare_ratings_nexperience_availability_and_p,
         image = Res.drawable.splash1,
         spacer = 100.dp
     ),
     OnboardingPage(
-        title = "Choose how you hire",
-        description = "Select a professional directly or post a job\nand receive proposals.",
+        title = Res.string.onboarding_choose_how_you_hire,
+        description = Res.string.onboarding_select_a_professional_directly_or_post_a_job_nand_receive_proposals,
         image = Res.drawable.splash2,
         spacer = 1.dp
     ),
     OnboardingPage(
-        title = "Stay informed",
-        description = "Track your bookings and receive updates\nat every step.",
+        title = Res.string.onboarding_stay_informed,
+        description = Res.string.onboarding_track_your_bookings_and_receive_updates_nat_every_step,
         image = Res.drawable.splash3,
         spacer = 100.dp
     )
@@ -107,7 +119,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(28.dp))
 
             PrimaryButton(
-                text = if (isLastPage) "Get Started" else "Next",
+                text = if (isLastPage) stringResource(Res.string.onboarding_get_started) else stringResource(Res.string.onboarding_next),
                 onClick = {
                     if (isLastPage) {
                         onFinished()
@@ -126,13 +138,13 @@ fun OnboardingScreen(
 
                 Row(modifier = Modifier) {
                     Text(
-                        text = "Already have a profile?",
+                        text = stringResource(Res.string.onboarding_already_have_a_profile),
                         fontSize = 11.sp,
                         color = text_black,
                     )
 
                     Text(
-                        text = "  Sign in",
+                        text = stringResource(Res.string.onboarding_sign_in),
                         fontSize = 11.sp,
                         color = primary,
                         modifier= Modifier.clickable(){
@@ -174,7 +186,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(page.spacer))
 
             Text(
-                text = page.title,
+                text = stringResource(page.title),
                 fontSize = 23.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = text_black,
@@ -185,7 +197,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                text = page.description,
+                text = stringResource(page.description),
                 fontSize = 13.sp,
                 lineHeight = 20.sp,
                 color = text_gray,

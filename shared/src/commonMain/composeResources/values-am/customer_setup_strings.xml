@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="customer_districts_loading">ክፍለ ከተሞች እየተጫኑ ናቸው…</string>
+    <string name="customer_districts_failed">ክፍለ ከተሞችን መጫን አልተቻለም።</string>
+    <string name="customer_districts_empty">በአሁኑ ጊዜ ክፍለ ከተሞች የሉም።</string>
+    <string name="customer_districts_retry">ክፍለ ከተሞችን እንደገና ይጫኑ</string>
+    <string name="customer_verification_invalid">እስከ5 MB የሆነ PDF፣ JPG ወይም PNG ሰነድና የሰነድ ዓይነት ይምረጡ።</string>
+    <string name="customer_verification_validation">ሰነዱ ተቀባይነት አላገኘም። ምርጫዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="customer_verification_unavailable">ሰነድ ማስገባት አይቻልም። ቆይተው ይሞክሩ ወይም በኋላ አደርገዋለሁ የሚለውን ይምረጡ።</string>
+    <string name="customer_verification_failed">ሰነዱ መላኩን ማረጋገጥ አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="customer_verification_timeout">አገልጋዩ ዘግይቷል። ሰነድዎ መድረሱን ማረጋገጥ አልተቻለም። ቆይተው ይሞክሩ።</string>
+    <string name="customer_verification_finish_failed">ሰነድዎ ተልኳል፣ ግን ዝግጅቱ አልተጠናቀቀም። ለመጨረስ ለግምገማ ያስገቡ የሚለውን ይጫኑ።</string>
+    <string name="customer_setup_finish_failed">ዝግጅቱን መጨረስ አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="customer_verification_read_failed">ሰነዱን ማንበብ አልተቻለም። እንደገና ይምረጡት።</string>
+</resources>

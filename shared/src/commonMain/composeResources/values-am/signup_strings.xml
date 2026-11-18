@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="signup_title">ይመዝገቡ</string>
+    <string name="signup_heading">መለያዎን ይፍጠሩ</string>
+    <string name="signup_description">ኢሜይልዎን ያስገቡና ጠንካራ የይለፍ ቃል ይፍጠሩ።</string>
+    <string name="signup_email_label">የኢሜይል አድራሻ</string>
+    <string name="signup_email_placeholder">you@example.com</string>
+    <string name="signup_email_error">ትክክለኛ የኢሜይል አድራሻ ያስገቡ።</string>
+    <string name="signup_password_label">የይለፍ ቃል</string>
+    <string name="signup_password_placeholder">የይለፍ ቃል ይፍጠሩ</string>
+    <string name="signup_password_requirement">ከ12–128 ቁምፊዎች ይጠቀሙ።</string>
+    <string name="signup_confirm_label">የይለፍ ቃል ያረጋግጡ</string>
+    <string name="signup_confirm_placeholder">የይለፍ ቃልዎን ያረጋግጡ</string>
+    <string name="signup_password_mismatch">የይለፍ ቃሎቹ አንድ መሆን አለባቸው።</string>
+    <string name="signup_create_account">መለያ ይፍጠሩ</string>
+    <string name="signup_creating_account">መለያ እየተፈጠረ ነው…</string>
+    <string name="signup_have_account">መለያ አለዎት?</string>
+    <string name="signup_login">ይግቡ</string>
+    <string name="signup_invalid_input">ኢሜይልዎንና የይለፍ ቃልዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="signup_contact_registered">ይህ ኢሜይል ቀድሞ ተመዝግቧል። ለመቀጠል ይግቡ።</string>
+    <string name="signup_network_error">መገናኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="signup_unexpected_error">ችግር ተፈጥሯል። እንደገና ይሞክሩ።</string>
+    <string name="signup_unavailable">በኢሜይል መመዝገብ በአሁኑ ጊዜ አይገኝም።</string>
+</resources>

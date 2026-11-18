@@ -1,0 +1,7 @@
+<resources>
+    <string name="home_tab_home">Home</string>
+    <string name="home_tab_jobs">Jobs</string>
+    <string name="home_tab_profile">Profile</string>
+    <string name="profile_navigation_notice">Profile editing will be available soon. Changes made here are not saved.</string>
+    <string name="profile_action_unavailable">This profile action is not available yet.</string>
+</resources>

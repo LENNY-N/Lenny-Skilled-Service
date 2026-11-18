@@ -1,5 +1,16 @@
 package org.lenny.project.proposals.components
 
+import lenny.shared.generated.resources.ui_rating_with_reviews
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_etb_value
+import lenny.shared.generated.resources.jobs_view_profile
+import lenny.shared.generated.resources.proposals_accept_proposal
+import lenny.shared.generated.resources.proposals_additional_conditions
+import lenny.shared.generated.resources.proposals_hide_details
+import lenny.shared.generated.resources.proposals_provider_s_message
+import lenny.shared.generated.resources.proposals_view_details
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -110,7 +121,7 @@ fun ProposalAccordionCard(
                             color = Color(0xFFF59E0B)
                         )
                         Text(
-                            text = "${proposal.provider.rating} (${proposal.provider.reviewCount} reviews)",
+                            text = pluralStringResource(Res.plurals.ui_rating_with_reviews, proposal.provider.reviewCount, proposal.provider.rating, proposal.provider.reviewCount),
                             fontSize = 11.sp,
                             color = secondaryText
                         )
@@ -120,7 +131,7 @@ fun ProposalAccordionCard(
                 // Price + Expected Timeline + Toggle Link
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "ETB ${proposal.proposedPrice}",
+                        text = stringResource(Res.string.jobs_etb_value, proposal.proposedPrice),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
@@ -137,7 +148,7 @@ fun ProposalAccordionCard(
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        text = if (proposal.isExpanded) "Hide Details ⌃" else "View Details ⌄",
+                        text = if (proposal.isExpanded) stringResource(Res.string.proposals_hide_details) else stringResource(Res.string.proposals_view_details),
                         fontSize = 11.sp,
                         color = secondaryText,
                         fontWeight = FontWeight.Medium
@@ -160,7 +171,7 @@ fun ProposalAccordionCard(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "PROVIDER'S MESSAGE",
+                            text = stringResource(Res.string.proposals_provider_s_message),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = secondaryText,
@@ -187,7 +198,7 @@ fun ProposalAccordionCard(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "ADDITIONAL CONDITIONS",
+                                text = stringResource(Res.string.proposals_additional_conditions),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = secondaryText,
@@ -218,7 +229,7 @@ fun ProposalAccordionCard(
                         border = BorderStroke(1.dp, border),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
-                        Text("View Profile", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(Res.string.jobs_view_profile), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
 
                     Button(
@@ -238,7 +249,7 @@ fun ProposalAccordionCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("Accept Proposal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(Res.string.proposals_accept_proposal), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.lenny.project.auth.domain.model.AccountRole
@@ -21,6 +23,20 @@ class SecureTokenStorageImpl(
         val SESSION_KEY = stringPreferencesKey("auth_session")
         val USER_KEY = stringPreferencesKey("auth_user")
     }
+
+    override val sessionState = dataStore.data.map { preferences ->
+        val session = preferences[SESSION_KEY]?.let { serialized ->
+            try {
+                Json.decodeFromString(StoredSession.serializer(), serialized)
+            } catch (_: kotlinx.serialization.SerializationException) {
+                null
+            }
+        }
+        val user = decodeUser(preferences[USER_KEY])
+        if (session != null && session.accessToken.isNotBlank() &&
+            session.refreshToken.isNotBlank() && user != null
+        ) SessionState.Authenticated(user) else SessionState.Unauthenticated
+    }.distinctUntilChanged()
 
     override suspend fun saveSession(session: AuthSession, user: User) {
         val storedSession = StoredSession(
@@ -67,9 +83,10 @@ class SecureTokenStorageImpl(
         )
     }
 
-    override suspend fun getUser(): User? {
-        val serialized = dataStore.data.first()[USER_KEY]
-            ?: return null
+    override suspend fun getUser(): User? = decodeUser(dataStore.data.first()[USER_KEY])
+
+    private fun decodeUser(serialized: String?): User? {
+        if (serialized == null) return null
 
         val stored = try {
             Json.decodeFromString(StoredUser.serializer(), serialized)

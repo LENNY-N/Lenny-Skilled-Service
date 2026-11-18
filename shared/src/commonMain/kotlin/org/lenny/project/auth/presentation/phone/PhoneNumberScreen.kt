@@ -1,7 +1,7 @@
 package org.lenny.project.auth.presentation.phone
 
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,8 +18,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import org.lenny.project.auth.domain.model.PhoneAuthError
+import org.lenny.project.auth.domain.validation.normalizeEthiopianPhone
+import org.lenny.project.auth.domain.validation.isValidEthiopianPhone
+import org.lenny.project.auth.ErrorMessage
+import lenny.shared.generated.resources.*
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,8 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.call_icon
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.auth.AuthFooter
 import org.lenny.project.auth.AuthLayout
@@ -50,16 +54,39 @@ fun PhoneNumberScreen(
     onBack: () -> Unit,
     onSendCode: (String) -> Unit
 ) {
-    var phone by remember { mutableStateOf("") }
-    var showError by remember { mutableStateOf(false) }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var showError by rememberSaveable { mutableStateOf(false) }
+    PhoneNumberContent(
+        state = PhoneAuthState(
+            phone = phone,
+            error = if (showError) PhoneAuthError.INVALID_PHONE else null
+        ),
+        onPhoneChanged = {
+            phone = normalizeEthiopianPhone(it)
+            showError = false
+        },
+        onSendCode = {
+            if (isValidEthiopianPhone(phone)) onSendCode("+251$phone") else showError = true
+        },
+        onBack = onBack
+    )
+}
 
-    // Ethiopian mobile numbers: 9 digits, starting with 7 or 9.
-    val isValid = phone.matches(Regex("[79][0-9]{8}"))
+@Composable
+fun PhoneNumberContent(
+    state: PhoneAuthState,
+    onPhoneChanged: (String) -> Unit,
+    onSendCode: () -> Unit,
+    onBack: () -> Unit,
+    isSignUp: Boolean = true
+) {
+    val phone = state.phone
+    val isValid = isValidEthiopianPhone(phone)
 
     AuthLayout(
-        title = "Sign Up",
-        heading = "Enter your phone number",
-        description = "We'll send you a verification code to confirm your\nnumber.",
+        title = stringResource(if (isSignUp) Res.string.signup_title else Res.string.login_title),
+        heading = stringResource(Res.string.auth_enter_your_phone_number),
+        description = stringResource(Res.string.auth_we_ll_send_you_a_verification_code_to_confirm_your_nnumber),
         onBack = onBack
     ) {
         Column(
@@ -70,7 +97,7 @@ fun PhoneNumberScreen(
                 .padding(15.dp)
         ) {
             Text(
-                text = "Mobile Number",
+                text = stringResource(Res.string.auth_mobile_number),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = text
@@ -88,11 +115,11 @@ fun PhoneNumberScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(painter = painterResource(Res.drawable.call_icon),
-                    "icon",
+                    stringResource(Res.string.auth_icon),
                     modifier= Modifier.size(16.dp),
                     tint = secondaryText)
                 Text(
-                    text = " +251",
+                    text = stringResource(Res.string.phone_country_code),
                     fontSize = 13.sp,
                     color = text,
                     fontWeight = FontWeight.Medium
@@ -111,10 +138,8 @@ fun PhoneNumberScreen(
 
                 BasicTextField(
                     value = phone,
-                    onValueChange = { newValue ->
-                        phone = newValue.filter(Char::isDigit).take(9)
-                        showError = false
-                    },
+                    onValueChange = onPhoneChanged,
+                    enabled = !state.isLocked,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Phone
@@ -129,7 +154,7 @@ fun PhoneNumberScreen(
                         Box {
                             if (phone.isEmpty()) {
                                 Text(
-                                    text = "912 345 678",
+                                    text = stringResource(Res.string.phone_placeholder),
                                     fontSize = 14.sp,
                                     color = text_gray
                                 )
@@ -140,11 +165,11 @@ fun PhoneNumberScreen(
                 )
             }
 
-            if (showError || (phone.length == 9 && !isValid)) {
+            if (state.error == PhoneAuthError.INVALID_PHONE || (phone.length == 9 && !isValid)) {
                 Spacer(Modifier.height(10.dp))
 
                 Text(
-                    text = "ⓘ Please enter a valid 9-digit mobile number (e.g. 912345678).",
+                    text = stringResource(Res.string.auth_please_enter_a_valid_9_digit_mobile_number_e_g_912345678),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = errorRed
@@ -154,15 +179,23 @@ fun PhoneNumberScreen(
 
         Spacer(Modifier.height(48.dp))
 
+        if (state.error != null && state.error != PhoneAuthError.INVALID_PHONE) {
+            ErrorMessage(phoneAuthErrorMessage(state.error))
+            Spacer(Modifier.height(12.dp))
+        }
+        if (state.isLoading) {
+            CircularProgressIndicator(Modifier.size(24.dp))
+            Spacer(Modifier.height(12.dp))
+        }
+        if (state.resendSeconds > 0) {
+            Text(stringResource(Res.string.phone_retry_seconds, state.resendSeconds), color = secondaryText)
+            Spacer(Modifier.height(12.dp))
+        }
+
         PrimaryButton(
-            title = "Send Code",
-            onClick = {
-                if (isValid) {
-                    onSendCode("+251$phone")
-                } else {
-                    showError = true
-                }
-            }
+            title = stringResource(if (state.isLoading) Res.string.phone_sending_code else Res.string.auth_send_code),
+            onClick = onSendCode,
+            enabled = !state.isLocked && state.resendSeconds == 0
         )
 
         AuthFooter()

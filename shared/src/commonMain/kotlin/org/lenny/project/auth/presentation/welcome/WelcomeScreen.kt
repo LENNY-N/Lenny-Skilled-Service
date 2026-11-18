@@ -1,5 +1,13 @@
 package org.lenny.project.auth.presentation.welcome
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.auth_arrow
+import lenny.shared.generated.resources.auth_create_an_account_or_log_in_to_continue
+import lenny.shared.generated.resources.auth_roles
+import lenny.shared.generated.resources.auth_welcome
+import lenny.shared.generated.resources.login_create_account
+import lenny.shared.generated.resources.login_title
+
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,13 +62,13 @@ fun WelcomeScreen(
         ) {
             Icon(
                 painter = painterResource(Res.drawable.arrow),
-                "Arrow",
+                stringResource(Res.string.auth_arrow),
                 modifier = Modifier.size(12.dp).rotate(180f),
                 tint = secondaryText
             )
             Spacer(modifier.height(4.dp))
             Text(
-                text = "Roles",
+                text = stringResource(Res.string.auth_roles),
                 modifier = Modifier
                     .clickable(onClick = onBack)
                     .padding(16.dp),
@@ -81,7 +89,7 @@ fun WelcomeScreen(
             Spacer(Modifier.height(23.dp))
 
             Text(
-                text = "Welcome",
+                text = stringResource(Res.string.auth_welcome),
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
                 color = text
@@ -90,7 +98,7 @@ fun WelcomeScreen(
             Spacer(Modifier.height(9.dp))
 
             Text(
-                text = "Create an account or log in to continue.",
+                text = stringResource(Res.string.auth_create_an_account_or_log_in_to_continue),
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 color = secondaryText
@@ -104,13 +112,13 @@ fun WelcomeScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             AuthButton(
-                label = "Create Account",
+                label = stringResource(Res.string.login_create_account),
                 showArrow = true,
                 onClick = onCreateAccount
             )
 
             AuthButton(
-                label = "Log In",
+                label = stringResource(Res.string.login_title),
                 outlined = true,
                 onClick = onLogin
             )

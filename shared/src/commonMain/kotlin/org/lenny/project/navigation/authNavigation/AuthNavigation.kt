@@ -17,14 +17,13 @@ import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import org.lenny.project.auth.UserRole
 import org.lenny.project.auth.presentation.login.LoginScreen
-import org.lenny.project.auth.presentation.method.AuthMethodScreen
+import org.lenny.project.auth.presentation.method.GoogleAuthMethodScreen
 import org.lenny.project.auth.presentation.method.AuthMode
-import org.lenny.project.auth.presentation.phone.PhoneNumberScreen
+import org.lenny.project.auth.presentation.phone.PhoneAuthenticationScreen
 import org.lenny.project.auth.presentation.role.RoleSelectionScreen
 import org.lenny.project.auth.presentation.signup.LocalSignUpNavigator
 import org.lenny.project.auth.presentation.signup.SignUpNavigation
 import org.lenny.project.auth.presentation.signup.SignUpScreen
-import org.lenny.project.auth.presentation.verification.VerifyCodeScreen
 import org.lenny.project.auth.presentation.welcome.WelcomeScreen
 
 @Composable
@@ -121,15 +120,18 @@ fun AuthNavigation(
 
             val route = entry.toRoute<AuthMethodScreenNav>()
 
-            AuthMethodScreen(
+            GoogleAuthMethodScreen(
                 mode = if (route.isSignUp) {
                     AuthMode.SIGN_UP
                 } else {
                     AuthMode.LOGIN
                 },
-                onGoogleClick = {
-                    // TODO: Google authentication
+                role = when (route.role) {
+                    UserRole.CUSTOMER.name -> org.lenny.project.auth.domain.model.AccountRole.CUSTOMER
+                    UserRole.PROVIDER.name -> org.lenny.project.auth.domain.model.AccountRole.SERVICE_PROVIDER
+                    else -> null
                 },
+                onAuthenticated = navigateOut,
                 onEmailClick = {
                     if (route.isSignUp) {
                         val role = route.role
@@ -240,58 +242,19 @@ fun AuthNavigation(
             }
         }
 
-        // Phone Number
-
+        // Both phone steps share the route's login/sign-up ViewModel. OTP codes
+        // and challenge data stay in memory rather than navigation arguments.
         composable<PhoneNumberScreenNav> { entry ->
-
             val route = entry.toRoute<PhoneNumberScreenNav>()
-
-            PhoneNumberScreen(
-                onBack = {
-                    navController.popBackStack()
+            PhoneAuthenticationScreen(
+                isSignUp = route.isSignUp,
+                role = when (route.role) {
+                    UserRole.CUSTOMER.name -> org.lenny.project.auth.domain.model.AccountRole.CUSTOMER
+                    UserRole.PROVIDER.name -> org.lenny.project.auth.domain.model.AccountRole.SERVICE_PROVIDER
+                    else -> null
                 },
-                onSendCode = { phone ->
-                    // TODO: Request OTP from backend
-
-                    navController.navigate(
-                        VerifyCodeScreenNav(
-                            phoneNumber = phone,
-                            isSignUp = route.isSignUp,
-                            role = route.role
-                        )
-                    )
-                }
-            )
-        }
-
-        // Phone Verification
-
-        composable<VerifyCodeScreenNav> { entry ->
-
-            val route = entry.toRoute<VerifyCodeScreenNav>()
-
-            VerifyCodeScreen(
-                phoneNumber = route.phoneNumber,
-                onBack = {
-                    navController.popBackStack()
-                },
-                onChangeNumber = {
-                    navController.popBackStack()
-                },
-                onResendCode = {
-                    // TODO: Resend OTP
-                },
-                onVerifyCode = {
-                    // Backend integration pending
-                    false
-                },
-                onPhoneCall = {
-                    // TODO: Phone call verification
-                },
-                onVerified = {
-                    // TODO: Call navigateOut() after
-                    // successful authentication and session storage
-                }
+                onBack = { navController.popBackStack() },
+                onAuthenticated = navigateOut
             )
         }
     }
@@ -327,13 +290,6 @@ private data class SignUpScreenNav(
 
 @Serializable
 private data class PhoneNumberScreenNav(
-    val isSignUp: Boolean,
-    val role: String? = null
-)
-
-@Serializable
-private data class VerifyCodeScreenNav(
-    val phoneNumber: String,
     val isSignUp: Boolean,
     val role: String? = null
 )

@@ -1,18 +1,20 @@
 package org.lenny.project.auth.di
 
 import org.lenny.project.home.di.homeModule
+import org.lenny.project.language.di.languageModule
+import org.lenny.project.navigation.session.MainActivityViewModel
+import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.profile.di.profileModule
 import org.lenny.project.setup.di.providerSetupModule
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
-//val sharedModule = module {
-//    single<CustomerRepository> { CustomerRepositoryImpl() }
-//    viewModelOf(::AuthViewModel)
-//
-//}
-
+private val sessionStoreModule = module {
+    single { MainSessionStore(get(), get(), get(), get(), get(), get(), get()) }
+    viewModelOf(::MainActivityViewModel)
+}
 
 fun initializeKoin(
     config: (KoinApplication.() -> Unit)? = null,
@@ -25,6 +27,9 @@ fun initializeKoin(
             platformModule(baseUrl ?: ""),
             providerSetupModule,
             homeModule,
+            profileModule,
+            languageModule,
+            sessionStoreModule,
         )
     }
 

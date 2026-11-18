@@ -17,7 +17,8 @@ fun ServiceDropdown(
     value: String,
     options: List<String>,
     onChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    optionLabel: @Composable (String) -> String = { it }
 ) {
     var expanded by remember {
         mutableStateOf(false)
@@ -29,7 +30,7 @@ fun ServiceDropdown(
         modifier = modifier
     ) {
         OutlinedTextField(
-            value = value,
+            value = optionLabel(value),
             onValueChange = {},
             readOnly = true,
             modifier = Modifier
@@ -66,7 +67,7 @@ fun ServiceDropdown(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = option,
+                            text = optionLabel(option),
                             fontSize = 12.sp,
                             color = if (option == value) primary else text
                         )

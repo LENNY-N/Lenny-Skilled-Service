@@ -1,5 +1,8 @@
 package org.lenny.project.providers
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_general_service_area_coverage_in_addis_ababa
+import lenny.shared.generated.resources.providers_invite_to_job
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,7 +79,7 @@ fun ProviderProfileScreen(
             ) {
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     JobPrimaryButton(
-                        title = "Invite to Job",
+                        title = stringResource(Res.string.providers_invite_to_job),
                         onClick = { onInvite(provider) }
                     )
                 }
@@ -127,7 +130,7 @@ fun ProviderProfileScreen(
                 item {ProviderServiceAreasCard(
                         areas = provider.serviceAreas,
                         coverageDescription =
-                            "General service area coverage in Addis Ababa.",
+                            stringResource(Res.string.providers_general_service_area_coverage_in_addis_ababa),
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }

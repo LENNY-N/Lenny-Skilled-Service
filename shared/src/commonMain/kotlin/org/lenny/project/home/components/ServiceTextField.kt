@@ -1,5 +1,7 @@
 package org.lenny.project.home.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_write_icon
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,7 +72,7 @@ fun ServiceTextField(
             if (hasTrailingIcon) {
                 Icon(
                     painter = painterResource(Res.drawable.edit_icon),
-                    contentDescription = "write icon",
+                    contentDescription = stringResource(Res.string.home_write_icon),
                     modifier = Modifier.size(15.dp)
                 )
             }

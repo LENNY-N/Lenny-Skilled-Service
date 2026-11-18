@@ -14,7 +14,9 @@ sealed interface AppNavigationUiState {
     data class Authenticated(
         val accountId: String,
         val role: AccountRole,
-        val startDestination: HomeStartDestination
+        val startDestination: HomeStartDestination,
+        val isCheckingSetup: Boolean = false,
+        val setupCheckFailed: Boolean = false
     ) : AppNavigationUiState
 
     data class Error(

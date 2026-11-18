@@ -1,5 +1,9 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_credentials_presented_by_provider_platform_verification_covers_government_i
+import lenny.shared.generated.resources.providers_no_qualifications_added_yet
+import lenny.shared.generated.resources.providers_qualifications_certifications
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
@@ -20,13 +24,13 @@ fun ProviderQualificationsCard(
     infoIcon: DrawableResource
 ) {
   ProviderDetailCard(
-        title = "Qualifications & Certifications",
+        title = stringResource(Res.string.providers_qualifications_certifications),
         icon = headerIcon,
         modifier = modifier
     ) {
         if (qualifications.isEmpty()) {
             Text(
-                text = "No qualifications added yet.",
+                text = stringResource(Res.string.providers_no_qualifications_added_yet),
                 fontSize = 12.sp,
                 color = secondaryText
             )
@@ -43,7 +47,7 @@ fun ProviderQualificationsCard(
             }
 
           ProviderInfoNotice(
-                message = "Credentials presented by provider. Platform verification covers government ID and verified background records.",
+                message = stringResource(Res.string.providers_credentials_presented_by_provider_platform_verification_covers_government_i),
                 icon = infoIcon
             )
         }

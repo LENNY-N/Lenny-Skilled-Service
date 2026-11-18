@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="google_continue">በGoogle ይቀጥሉ</string>
+    <string name="google_progress">እየገቡ ነው…</string>
+    <string name="google_not_configured">በGoogle መግባት አልተዋቀረም። የድጋፍ ክፍሉን ያነጋግሩ።</string>
+    <string name="google_no_account">የGoogle መለያ የለም። መለያ ያክሉና እንደገና ይሞክሩ።</string>
+    <string name="google_missing_token">Google የመግቢያ ማረጋገጫ አልላከም። እንደገና ይሞክሩ።</string>
+    <string name="google_network_error">ከሌኒ ጋር መገናኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="google_backend_error">ሌኒ የGoogle መለያዎን ማረጋገጥ አልቻለም። እንደገና ይሞክሩ ወይም የድጋፍ ክፍሉን ያነጋግሩ።</string>
+    <string name="google_sdk_error">በGoogle መግባት መጨረስ አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="google_dismiss">ዝጋ</string>
+</resources>

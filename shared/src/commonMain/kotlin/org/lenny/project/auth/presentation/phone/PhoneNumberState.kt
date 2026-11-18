@@ -4,6 +4,6 @@ data class PhoneNumberState(
     val phone: String = "",
     val showError: Boolean = false
 ) {
-    val isValid: Boolean get() = phone.matches(Regex("[79][0-9]{8}"))
+    val isValid: Boolean get() = org.lenny.project.auth.domain.validation.isValidEthiopianPhone(phone)
     val fullPhoneNumber: String get() = "+251$phone"
 }

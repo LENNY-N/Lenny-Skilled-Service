@@ -18,12 +18,11 @@ import org.lenny.project.auth.domain.model.SignUpResult
 import org.lenny.project.auth.presentation.login.LoginScreen
 import org.lenny.project.auth.presentation.method.AuthMethodScreen
 import org.lenny.project.auth.presentation.method.AuthMode
-import org.lenny.project.auth.presentation.phone.PhoneNumberScreen
+import org.lenny.project.auth.presentation.phone.PhoneAuthenticationScreen
 import org.lenny.project.auth.presentation.role.RoleSelectionScreen
 import org.lenny.project.auth.presentation.signup.LocalSignUpNavigator
 import org.lenny.project.auth.presentation.signup.SignUpNavigation
 import org.lenny.project.auth.presentation.signup.SignUpScreen
-import org.lenny.project.auth.presentation.verification.VerifyCodeScreen
 import org.lenny.project.auth.presentation.welcome.WelcomeScreen
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.JobFlowPage
@@ -42,7 +41,6 @@ private enum class AuthStep {
     EMAIL_SIGN_UP,
     EMAIL_LOGIN,
     PHONE_NUMBER,
-    VERIFY_CODE,
     PROFILE_SETUP,
     CUSTOMER_HOME,
     PROVIDER_HOME
@@ -58,10 +56,6 @@ fun AuthFlowExample(
 ) {
     var currentStep by remember {
         mutableStateOf(AuthStep.ROLES)
-    }
-
-    var phoneNumber by remember {
-        mutableStateOf("")
     }
 
     // Remember which screen opened phone verification
@@ -204,41 +198,12 @@ fun AuthFlowExample(
             )
         }
 
-        // ENTER PHONE NUMBER
         AuthStep.PHONE_NUMBER -> {
-            PhoneNumberScreen(
-                onBack = {
-                    currentStep = phoneOrigin
-                },
-                onSendCode = { phone ->
-                    phoneNumber = phone
-
-                    // TODO: Request SMS OTP from your backend.
-                    // Navigate after successful delivery request.
-                    currentStep = AuthStep.VERIFY_CODE
-                }
-            )
-        }
-
-        // VERIFY OTP SCREEN
-        AuthStep.VERIFY_CODE -> {
-            VerifyCodeScreen(
-                phoneNumber = phoneNumber,
-                onBack = {
-                    currentStep = AuthStep.PHONE_NUMBER
-                },
-                onChangeNumber = {
-                    currentStep = AuthStep.PHONE_NUMBER
-                },
-                onResendCode = {
-                    // TODO: Request a new OTP
-                },
-                // The phone registration backend is pending.
-                onVerifyCode = { false },
-                onPhoneCall = {
-                    // TODO: Request phone call verification
-                },
-                onVerified = {}
+            PhoneAuthenticationScreen(
+                isSignUp = phoneOrigin == AuthStep.SIGN_UP,
+                role = if (selectedRole == UserRole.PROVIDER) AccountRole.SERVICE_PROVIDER else AccountRole.CUSTOMER,
+                onBack = { currentStep = phoneOrigin },
+                onAuthenticated = onAuthenticated
             )
         }
 

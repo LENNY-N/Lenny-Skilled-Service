@@ -1,5 +1,10 @@
 package org.lenny.project.home.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_add_tag
+import lenny.shared.generated.resources.home_enter_service_tag
+import lenny.shared.generated.resources.provider_setup_add
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -55,7 +60,7 @@ fun ServiceTags(
 
         if (!adding) {
             Text(
-                text = "+ Add Tag",
+                text = stringResource(Res.string.home_add_tag),
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .background(tealTint)
@@ -76,7 +81,7 @@ fun ServiceTags(
             ServiceTextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = "Enter service tag",
+                placeholder = stringResource(Res.string.home_enter_service_tag),
                 modifier = Modifier.weight(1f)
             )
 
@@ -90,7 +95,7 @@ fun ServiceTags(
                     adding = false
                 }
             ) {
-                Text("Add", color = primary)
+                Text(stringResource(Res.string.provider_setup_add), color = primary)
             }
         }
     }

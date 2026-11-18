@@ -33,6 +33,8 @@ class ProviderSetupViewModel(
     private var confirmedProfileRequest: ProviderProfessionalProfile? = null
     private var confirmedCategoryIds: Set<String>? = null
     private var confirmedAvailability: ProviderWeeklyAvailability? = null
+    private var submittedDocuments: List<ProviderSelectedDocument>? = null
+    private var submittedDocumentType: String? = null
 
     init {
         load()
@@ -535,13 +537,12 @@ class ProviderSetupViewModel(
 
     private suspend fun updateSession(profile: ProviderProfessionalProfile) {
         val user = requireNotNull(sessionManager.currentUser.value)
-        val session = requireNotNull(sessionManager.restoreSession())
-        sessionManager.saveSession(
+        sessionManager.updateUser(
             user.copy(
                 fullName = profile.fullName,
                 email = profile.email,
                 phone = profile.phone
-            ), session
+            )
         )
     }
 
@@ -682,12 +683,14 @@ class ProviderSetupViewModel(
         }
         viewModelScope.launch {
             try {
-                // TEMPORARY MOCK: files are selected locally and are NOT uploaded or approved.
-                // To reconnect: uncomment the real calls, remove finishMockSetup(), and remove
-                // the mockCompleted override from resolveProviderDestination().
-                // if (!skip) repository.submitVerification(buildEvidence())
-                // repository.finishSetup()
-                repository.finishMockSetup()
+                val documents = listOfNotNull(state.verification.identity) + state.verification.supportingDocuments
+                if (!skip && (submittedDocuments != documents || submittedDocumentType != state.verification.documentType)) {
+                    repository.submitVerification(buildEvidence())
+                    // Retain confirmed uploads if the onboarding check or local cleanup needs retrying.
+                    submittedDocuments = documents
+                    submittedDocumentType = state.verification.documentType
+                }
+                repository.finishSetup()
                 _uiState.update { it.copy(navigation = ProviderSetupNavigation.Finished) }
             } catch (e: CancellationException) {
                 throw e
@@ -704,6 +707,14 @@ class ProviderSetupViewModel(
         val documents = listOfNotNull(state.identity) + state.supportingDocuments
         return documents.mapIndexed { index, document ->
             val extension = document.name.substringAfterLast('.').lowercase()
+            if (extension !in setOf("pdf", "jpg", "jpeg", "png") ||
+                (document.kind == ProviderDocumentKind.WORK_PHOTO && extension == "pdf") ||
+                document.file.size() !in 1..5L * 1024 * 1024
+            ) throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+            val bytes = document.file.readBytes()
+            if (bytes.size !in 1..5 * 1024 * 1024) {
+                throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+            }
             ProviderEvidence(
                 type = if (document.kind == ProviderDocumentKind.IDENTITY) state.documentType else document.kind.name,
                 identifier = "provider-evidence-$index",
@@ -711,7 +722,7 @@ class ProviderSetupViewModel(
                 mimeType = when (extension) {
                     "pdf" -> "application/pdf"; "png" -> "image/png"; else -> "image/jpeg"
                 },
-                bytes = document.file.readBytes()
+                bytes = bytes
             )
         }
     }

@@ -1,5 +1,23 @@
 package org.lenny.project.proposals
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_view_job
+import lenny.shared.generated.resources.proposals_agreed_rate
+import lenny.shared.generated.resources.proposals_complete_the_job
+import lenny.shared.generated.resources.proposals_conditions
+import lenny.shared.generated.resources.proposals_confirm_satisfactory_completion_and_settle_payment_according_to_the_agreed
+import lenny.shared.generated.resources.proposals_contact_provider
+import lenny.shared.generated.resources.proposals_coordinate_arrival
+import lenny.shared.generated.resources.proposals_coordinate_arrival_with_value_via_in_app_message
+import lenny.shared.generated.resources.proposals_next_steps
+import lenny.shared.generated.resources.proposals_other_proposals_for_this_job_are_now_closed_only_one_provider_can_be_active
+import lenny.shared.generated.resources.proposals_proposal_accepted
+import lenny.shared.generated.resources.proposals_schedule
+import lenny.shared.generated.resources.proposals_selected_provider
+import lenny.shared.generated.resources.proposals_service_execution
+import lenny.shared.generated.resources.proposals_service_is_carried_out_on_the_agreed_schedule
+import lenny.shared.generated.resources.proposals_you_and_the_provider_can_now_continue_with_the_agreed_service_details
+
 
 
 import androidx.compose.foundation.*
@@ -21,12 +39,10 @@ import androidx.compose.ui.unit.sp
 
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.right_main_icon
 import lenny.shared.generated.resources.verified_inline_status
 import lenny.shared.generated.resources.info_icon
-
 import org.lenny.project.jobs.components.*
 import org.lenny.project.theme.*
 
@@ -64,12 +80,12 @@ fun ProposalAcceptedScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ConfirmationPrimaryButton(
-                        title = "Contact Provider",
+                        title = stringResource(Res.string.proposals_contact_provider),
                         onClick = onContactProvider
                     )
 
                     ConfirmationSecondaryButton(
-                        title = "View Job",
+                        title = stringResource(Res.string.jobs_view_job),
                         onClick = onViewJob
                     )
                 }
@@ -108,7 +124,7 @@ fun ProposalAcceptedScreen(
             item {
                 ConfirmationCard {
                     Text(
-                        text = "NEXT STEPS",
+                        text = stringResource(Res.string.proposals_next_steps),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = secondaryText
@@ -118,18 +134,18 @@ fun ProposalAcceptedScreen(
                         steps = listOf(
                             ConfirmationStep(
                                 number = 1,
-                                title = "Coordinate Arrival",
-                                description = "Coordinate arrival with ${details.providerName} via in-app message."
+                                title = stringResource(Res.string.proposals_coordinate_arrival),
+                                description = stringResource(Res.string.proposals_coordinate_arrival_with_value_via_in_app_message, details.providerName)
                             ),
                             ConfirmationStep(
                                 number = 2,
-                                title = "Service Execution",
-                                description = "Service is carried out on the agreed schedule."
+                                title = stringResource(Res.string.proposals_service_execution),
+                                description = stringResource(Res.string.proposals_service_is_carried_out_on_the_agreed_schedule)
                             ),
                             ConfirmationStep(
                                 number = 3,
-                                title = "Complete the Job",
-                                description = "Confirm satisfactory completion and settle payment according to the agreed terms."
+                                title = stringResource(Res.string.proposals_complete_the_job),
+                                description = stringResource(Res.string.proposals_confirm_satisfactory_completion_and_settle_payment_according_to_the_agreed)
                             )
                         )
                     )
@@ -161,7 +177,7 @@ private fun ProposalAcceptedSuccessCard() {
         Spacer(Modifier.height(6.dp))
 
         Text(
-            text = "Proposal Accepted",
+            text = stringResource(Res.string.proposals_proposal_accepted),
             fontSize = 23.sp,
             fontWeight = FontWeight.Bold,
             color = text,
@@ -169,7 +185,7 @@ private fun ProposalAcceptedSuccessCard() {
         )
 
         Text(
-            text = "You and the provider can now continue with the agreed service details.",
+            text = stringResource(Res.string.proposals_you_and_the_provider_can_now_continue_with_the_agreed_service_details),
             fontSize = 13.sp,
             lineHeight = 19.sp,
             color = secondaryText,
@@ -189,7 +205,7 @@ private fun AcceptedProviderCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "SELECTED PROVIDER",
+                text = stringResource(Res.string.proposals_selected_provider),
                 modifier = Modifier.weight(1f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -261,17 +277,17 @@ private fun AcceptedProviderCard(
             verticalArrangement = Arrangement.spacedBy(17.dp)
         ) {
             ConfirmationInfoRow(
-                label = "Agreed Rate",
+                label = stringResource(Res.string.proposals_agreed_rate),
                 value = details.agreedRate
             )
 
             ConfirmationInfoRow(
-                label = "Schedule",
+                label = stringResource(Res.string.proposals_schedule),
                 value = details.schedule
             )
 
             ConfirmationInfoRow(
-                label = "Conditions",
+                label = stringResource(Res.string.proposals_conditions),
                 value = details.conditions
             )
         }
@@ -307,7 +323,7 @@ private fun ProposalClosedNotice() {
         }
 
         Text(
-            text = "Other proposals for this job are now closed. Only one provider can be active for an open request.",
+            text = stringResource(Res.string.proposals_other_proposals_for_this_job_are_now_closed_only_one_provider_can_be_active),
             modifier = Modifier.weight(1f),
             fontSize = 12.sp,
             lineHeight = 18.sp,

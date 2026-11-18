@@ -1,5 +1,8 @@
 package org.lenny.project.onboarding
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.onboarding_next_arrow
+
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -48,7 +51,7 @@ fun PrimaryButton(
             Spacer(modifier=Modifier.width(10.dp))
             Icon(
                painter = painterResource(Res.drawable.arrow),
-                contentDescription = "next arrow"
+                contentDescription = stringResource(Res.string.onboarding_next_arrow)
             )
         }
 

@@ -1,5 +1,8 @@
 package org.lenny.project.onboarding
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.onboarding_lenny_skilled_services
+
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -17,7 +20,7 @@ fun SplashScreen(
 ) {
     Image(
         painter = painterResource(Res.drawable.start),
-        contentDescription = "Lenny Skilled Services",
+        contentDescription = stringResource(Res.string.onboarding_lenny_skilled_services),
         contentScale = ContentScale.Crop,
         modifier = modifier.fillMaxSize()
     )

@@ -1,5 +1,13 @@
 package org.lenny.project.providers.components
 
+import lenny.shared.generated.resources.ui_review_count
+import lenny.shared.generated.resources.ui_experience_years
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_service_area
+import lenny.shared.generated.resources.jobs_verified_provider
+import lenny.shared.generated.resources.providers_experience
+import lenny.shared.generated.resources.providers_verified
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -93,7 +101,7 @@ fun ProviderProfileCard(
                         ) {
                             Icon(
                                 painter = painterResource(Res.drawable.right_icon),
-                                contentDescription = "Verified provider",
+                                contentDescription = stringResource(Res.string.jobs_verified_provider),
                                 tint = primary,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -131,7 +139,7 @@ fun ProviderProfileCard(
                             )
 
                             Text(
-                                text = "Verified",
+                                text = stringResource(Res.string.providers_verified),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Normal,
                                 color = primary
@@ -162,20 +170,20 @@ fun ProviderProfileCard(
                 ProviderStat(
                     icon = Res.drawable.star_icon,
                     value = provider.rating.toString(),
-                    label = "${provider.reviewCount} Reviews",
+                    label = pluralStringResource(Res.plurals.ui_review_count, provider.reviewCount, provider.reviewCount),
                     modifier = Modifier.weight(1f)
                 )
 ProviderStat(
                     icon = Res.drawable.time_work_icon,
-                    value = "${provider.experienceYears} Yrs",
-                    label = "Experience",
+                    value = pluralStringResource(Res.plurals.ui_experience_years, provider.experienceYears, provider.experienceYears),
+                    label = stringResource(Res.string.providers_experience),
                     modifier = Modifier.weight(1f)
                 )
 
                 ProviderStat(
                     icon = Res.drawable.main_location_icon,
                     value = provider.area.substringBefore(",").trim(),
-                    label = provider.area.substringAfter(",", "").trim().ifBlank { "Service Area" },
+                    label = provider.area.substringAfter(",", "").trim().ifBlank { stringResource(Res.string.home_service_area) },
                     modifier = Modifier.weight(1f)
                 )
             }

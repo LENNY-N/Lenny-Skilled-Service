@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="loading_generic">እየተጫነ ነው…</string>
+    <string name="loading_restoring_session">ክፍለ ጊዜዎ እየተመለሰ ነው…</string>
+    <string name="loading_customer_home">መነሻዎ እየተጫነ ነው…</string>
+</resources>

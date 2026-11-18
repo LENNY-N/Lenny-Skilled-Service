@@ -1,5 +1,9 @@
 package org.lenny.project.providers.components
 
+import lenny.shared.generated.resources.ui_review_count
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +53,7 @@ fun ProviderRatingSummary(
             )
 
             Text(
-                text = "$reviewCount Reviews",
+                text = pluralStringResource(Res.plurals.ui_review_count, reviewCount, reviewCount),
                 fontSize = 10.sp,
                 color = secondaryText
             )

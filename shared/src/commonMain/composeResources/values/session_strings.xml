@@ -1,0 +1,4 @@
+<resources>
+    <string name="session_setup_check_failed">Couldn’t check your profile setup. You can keep browsing and retry.</string>
+    <string name="session_setup_retry">Retry</string>
+</resources>

@@ -1,5 +1,16 @@
 package org.lenny.project.home
 
+import org.lenny.project.utils.localizedOptionLabel
+import org.lenny.project.language.presentation.LanguageSelectorViewModel
+import org.lenny.project.language.presentation.LanguageSelectorUiEvent
+import org.lenny.project.language.presentation.LanguageSelectorDialog
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_3_new_jobs_broadcast_in_bole_within_3_km_of_your_location
+import lenny.shared.generated.resources.home_customers_have_invited_you_directly_to_review_their_service_requests
+import lenny.shared.generated.resources.home_direct_invitations_2_pending
+import lenny.shared.generated.resources.home_nearby_plumbing_requests
+import lenny.shared.generated.resources.home_search
+import lenny.shared.generated.resources.home_search_available_jobs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,10 +31,12 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.search_icon
 import org.jetbrains.compose.resources.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import lenny.shared.generated.resources.customer_home_title
+import lenny.shared.generated.resources.customer_home_profile_failed
+import lenny.shared.generated.resources.customer_home_retry
 import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.home.components.HomeTopAppBar
 import org.lenny.project.home.presentation.providerhome.*
-import org.lenny.project.home.components.LogoutButton
-import org.lenny.project.home.components.HomeBottomBar
 import org.lenny.project.home.components.ProviderHomeHeader
 import org.lenny.project.home.components.ProviderJobCard
 import org.lenny.project.theme.*
@@ -83,23 +96,29 @@ private val mockProviderJobs = listOf(
 
 @Composable
 fun ProviderHomeScreen(
-    viewModel: ProviderHomeViewModel = koinViewModel()
+    viewModel: ProviderHomeViewModel = koinViewModel(),
+    languageViewModel: LanguageSelectorViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
+    val languageState by languageViewModel.uiState.collectAsStateWithLifecycle()
+    LanguageSelectorDialog(languageState, languageViewModel::onEvent)
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         containerColor = background,
-        bottomBar = {
-            Column {
-                LogoutButton(
-                    onClick = { onEvent(ProviderHomeUiEvent.LogoutClicked) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    enabled = state.navigation != ProviderHomeNavigation.Logout
-                )
-                HomeBottomBar()
-            }
+        topBar = {
+            HomeTopAppBar(
+                title = stringResource(Res.string.customer_home_title),
+                language = languageState.language.language.accountCode,
+                hasNotifications = true,
+                onLanguageClick = {
+                    languageViewModel.onEvent(LanguageSelectorUiEvent.Open)
+                },
+                onNotificationClick = {
+                    // Navigate to notifications
+                }
+            )
         }
     ) { innerPadding ->
         Column(
@@ -107,12 +126,30 @@ fun ProviderHomeScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+
             // Header bar
             ProviderHomeHeader(
-                providerName = state.providerName,
-                district = state.district,
+                providerName = state.header.fullName.orEmpty(),
+                district = state.header.district.orEmpty(),
                 onChangeDistrict = { onEvent(ProviderHomeUiEvent.ChangeDistrictClicked) }
             )
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                if (state.isLoadingProfile) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                if (state.profileLoadFailed) {
+                    Text(
+                        stringResource(Res.string.customer_home_profile_failed),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    TextButton(
+                        onClick = { onEvent(ProviderHomeUiEvent.RetryProfile) },
+                        enabled = !state.isLoadingProfile
+                    ) {
+                        Text(stringResource(Res.string.customer_home_retry))
+                    }
+                }
+            }
 
             // Search Bar
             Box(
@@ -136,13 +173,13 @@ fun ProviderHomeScreen(
                     ) {
                         Icon(
                             painter = painterResource(Res.drawable.search_icon),
-                            contentDescription = "Search",
-                            tint = secondaryText,
-                            modifier = Modifier.size(16.dp)
+                            contentDescription = stringResource(Res.string.home_search),
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(26.dp)
                         )
 
                         Text(
-                            text = if (state.searchQuery.isEmpty()) "Search available jobs..." else state.searchQuery,
+                            text = if (state.searchQuery.isEmpty()) stringResource(Res.string.home_search_available_jobs) else state.searchQuery,
                             fontSize = 14.sp,
                             color = if (state.searchQuery.isEmpty()) secondaryText else text
                         )
@@ -181,7 +218,7 @@ fun ProviderHomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = tabTitle,
+                                    text = localizedOptionLabel(tabTitle),
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (isSelected) primary else secondaryText
@@ -237,13 +274,13 @@ fun ProviderHomeScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = "Nearby Plumbing Requests",
+                                        text = stringResource(Res.string.home_nearby_plumbing_requests),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = text
                                     )
                                     Text(
-                                        text = "3 new jobs broadcast in Bole within 3 km of your location.",
+                                        text = stringResource(Res.string.home_3_new_jobs_broadcast_in_bole_within_3_km_of_your_location),
                                         fontSize = 12.sp,
                                         color = secondaryText
                                     )
@@ -265,13 +302,13 @@ fun ProviderHomeScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = "Direct Invitations (2 Pending)",
+                                        text = stringResource(Res.string.home_direct_invitations_2_pending),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = text
                                     )
                                     Text(
-                                        text = "Customers have invited you directly to review their service requests.",
+                                        text = stringResource(Res.string.home_customers_have_invited_you_directly_to_review_their_service_requests),
                                         fontSize = 12.sp,
                                         color = secondaryText
                                     )

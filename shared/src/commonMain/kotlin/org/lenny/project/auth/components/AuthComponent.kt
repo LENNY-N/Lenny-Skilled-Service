@@ -1,5 +1,9 @@
 package org.lenny.project.auth.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.auth_main_logo
+import lenny.shared.generated.resources.auth_or_continue_with
+import lenny.shared.generated.resources.auth_value_icon
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.primary
@@ -110,7 +114,8 @@ fun AuthMethodItem(
     symbol: DrawableResource,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isGoogle: Boolean = false
+    isGoogle: Boolean = false,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = modifier
@@ -118,14 +123,14 @@ fun AuthMethodItem(
             .height(54.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(surface)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
         Icon(
             painter = painterResource(symbol),
-            contentDescription = "$title icon",
+            contentDescription = stringResource(Res.string.auth_value_icon, title),
             modifier = Modifier.size(35.dp),
             tint = Color.Unspecified
 
@@ -162,7 +167,7 @@ fun AuthDivider() {
         )
 
         Text(
-            text = "OR CONTINUE WITH",
+            text = stringResource(Res.string.auth_or_continue_with),
             fontSize = 10.sp,
             letterSpacing = 0.8.sp,
             color = secondaryText
@@ -225,7 +230,7 @@ fun LennyLogo(
     ) {
         Image(
             painter = painterResource(Res.drawable.main_logo),
-            "main logo",
+            stringResource(Res.string.auth_main_logo),
             modifier = Modifier.size(60.dp)
         )
     }

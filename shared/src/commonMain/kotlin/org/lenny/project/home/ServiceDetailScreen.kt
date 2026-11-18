@@ -1,5 +1,45 @@
 package org.lenny.project.home
 
+import lenny.shared.generated.resources.home_kitchen_sink_leak_repair
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.auth_change
+import lenny.shared.generated.resources.home_add_photo
+import lenny.shared.generated.resources.home_add_the_details_verified_technicians_need_to_accurately_scope_and_accept_yo
+import lenny.shared.generated.resources.home_ai_icon
+import lenny.shared.generated.resources.home_ai_prefilled
+import lenny.shared.generated.resources.home_available_after_2_00_pm_please_bring_necessary_tools
+import lenny.shared.generated.resources.home_back
+import lenny.shared.generated.resources.home_classification
+import lenny.shared.generated.resources.home_clear_problem_context_improves_quote_accuracy
+import lenny.shared.generated.resources.home_constraints_or_special_instructions
+import lenny.shared.generated.resources.home_describe_the_issue_2
+import lenny.shared.generated.resources.home_describe_the_service
+import lenny.shared.generated.resources.home_describe_the_service_you_need
+import lenny.shared.generated.resources.home_etb
+import lenny.shared.generated.resources.home_expected_budget
+import lenny.shared.generated.resources.home_find_providers
+import lenny.shared.generated.resources.home_general_area_only_specific_street_address_and_compound_details_are_shared_o
+import lenny.shared.generated.resources.home_helps_plumbers_bring_proper_fixtures
+import lenny.shared.generated.resources.home_max
+import lenny.shared.generated.resources.home_min
+import lenny.shared.generated.resources.home_normal_flexible
+import lenny.shared.generated.resources.home_optional
+import lenny.shared.generated.resources.home_photos_attachments
+import lenny.shared.generated.resources.home_post_job
+import lenny.shared.generated.resources.home_preferred_date
+import lenny.shared.generated.resources.home_preferred_time_window
+import lenny.shared.generated.resources.home_request_title
+import lenny.shared.generated.resources.home_service_area
+import lenny.shared.generated.resources.home_service_category
+import lenny.shared.generated.resources.home_service_details
+import lenny.shared.generated.resources.home_standard_rates
+import lenny.shared.generated.resources.home_this_is_your_expected_budget_the_final_price_can_be_confirmed_directly_with
+import lenny.shared.generated.resources.home_urgency_level
+import lenny.shared.generated.resources.home_urgent_24h
+import lenny.shared.generated.resources.home_value_of_4_uploaded
+import lenny.shared.generated.resources.home_when_do_you_need_it
+
 
 
 import androidx.compose.foundation.*
@@ -55,7 +95,7 @@ fun ServiceDetailsScreen(
         containerColor = background,
         topBar = {
             TopBar(
-                title = "Describe the issue ",
+                title = stringResource(Res.string.home_describe_the_issue_2),
                 onBack = onBack
             )
         },
@@ -82,14 +122,14 @@ fun ServiceDetailsScreen(
                         contentPadding = PaddingValues(0.dp)
                     ) {
                         Text(
-                            "Back",
+                            stringResource(Res.string.home_back),
                             fontSize = 12.sp,
                             color = text
                         )
                     }
 
                     JobPrimaryButton(
-                        title = if (isPostJob) "Post Job" else "Find Providers →",
+                        title = if (isPostJob) stringResource(Res.string.home_post_job) else stringResource(Res.string.home_find_providers),
                         modifier = Modifier.weight(0.73f),
                         onClick = {
                             if (isPostJob) {
@@ -116,8 +156,8 @@ fun ServiceDetailsScreen(
         ) {
             // Header
             ServiceFormLabel(
-                title = "Service Details",
-                subtitle = "Add the details verified technicians need to accurately scope and accept your request."
+                title = stringResource(Res.string.home_service_details),
+                subtitle = stringResource(Res.string.home_add_the_details_verified_technicians_need_to_accurately_scope_and_accept_yo)
             )
 
             // 1. Classification
@@ -127,7 +167,7 @@ fun ServiceDetailsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "CLASSIFICATION",
+                        stringResource(Res.string.home_classification),
                         modifier = Modifier.weight(1f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -141,10 +181,10 @@ fun ServiceDetailsScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically)
                             {
-                                Icon(painter = painterResource(Res.drawable.ai_icon_2),"ai icon")
+                                Icon(painter = painterResource(Res.drawable.ai_icon_2),stringResource(Res.string.home_ai_icon))
                                 Spacer(modifier=Modifier.width(5.dp))
                                 Text(
-                                    "AI Prefilled",
+                                    stringResource(Res.string.home_ai_prefilled),
                                     modifier = Modifier.padding(
                                         horizontal = 8.dp,
                                         vertical = 5.dp
@@ -158,7 +198,7 @@ fun ServiceDetailsScreen(
                     }
                 }
 
-                ServiceFormLabel("Request Title")
+                ServiceFormLabel(stringResource(Res.string.home_request_title))
 
                 ServiceTextField(
                     value = draft.title,
@@ -167,11 +207,11 @@ fun ServiceDetailsScreen(
                             draft.copy(title = it)
                         )
                     },
-                    placeholder = "Kitchen Sink Leak Repair",
+                    placeholder = stringResource(Res.string.home_kitchen_sink_leak_repair),
                     hasTrailingIcon = true
                 )
 
-                ServiceFormLabel("Service Category")
+                ServiceFormLabel(stringResource(Res.string.home_service_category))
 //
 //                ServiceDropdown(
 //                    value = draft.category,
@@ -216,7 +256,7 @@ fun ServiceDetailsScreen(
             // 2. Description
             ServiceFormCard {
                 ServiceFormLabel(
-                    title = "Describe the service",
+                    title = stringResource(Res.string.home_describe_the_service),
                     trailing = "${draft.description.length}/500"
                 )
 
@@ -229,11 +269,11 @@ fun ServiceDetailsScreen(
                     },
                     multiline = true,
                     maxCharacters = 500,
-                    placeholder = "Describe the service you need..."
+                    placeholder = stringResource(Res.string.home_describe_the_service_you_need)
                 )
 
                 Text(
-                    "Clear problem context improves quote accuracy",
+                    stringResource(Res.string.home_clear_problem_context_improves_quote_accuracy),
                     color = primary,
                     fontSize = 10.sp
                 )
@@ -241,12 +281,13 @@ fun ServiceDetailsScreen(
 
             // 3. Schedule
             ServiceFormCard {
-                ServiceFormLabel("WHEN DO YOU NEED IT?")
+                ServiceFormLabel(stringResource(Res.string.home_when_do_you_need_it))
 
-                ServiceFormLabel("Preferred Date")
+                ServiceFormLabel(stringResource(Res.string.home_preferred_date))
 
                 ServiceDropdown(
                     value = draft.preferredDate,
+                    optionLabel = { localizedOptionLabel(it) },
                     options = listOf(
                         "Today",
                         "Tomorrow",
@@ -261,10 +302,11 @@ fun ServiceDetailsScreen(
                     }
                 )
 
-                ServiceFormLabel("Preferred Time Window")
+                ServiceFormLabel(stringResource(Res.string.home_preferred_time_window))
 
                 ServiceDropdown(
                     value = draft.timeWindow,
+                    optionLabel = { localizedOptionLabel(it) },
                     options = listOf(
                         "8:00 AM – 11:00 AM",
                         "11:00 AM – 2:00 PM",
@@ -279,14 +321,14 @@ fun ServiceDetailsScreen(
                     }
                 )
 
-                ServiceFormLabel("Urgency Level")
+                ServiceFormLabel(stringResource(Res.string.home_urgency_level))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     ServiceChoiceButton(
-                        label = "Normal (Flexible)",
+                        label = stringResource(Res.string.home_normal_flexible),
                         selected = draft.urgency == "Normal",
                         onClick = {
                             onDraftChange(
@@ -298,7 +340,7 @@ fun ServiceDetailsScreen(
                     )
 
                     ServiceChoiceButton(
-                        label = "Urgent (< 24h)",
+                        label = stringResource(Res.string.home_urgent_24h),
                         selected = draft.urgency == "Urgent",
                         onClick = {
                             onDraftChange(
@@ -314,8 +356,8 @@ fun ServiceDetailsScreen(
             // 4. Budget
             ServiceFormCard {
                 ServiceFormLabel(
-                    title = "Expected Budget",
-                    trailing = "Standard Rates"
+                    title = stringResource(Res.string.home_expected_budget),
+                    trailing = stringResource(Res.string.home_standard_rates)
                 )
 
                 Row(
@@ -325,7 +367,7 @@ fun ServiceDetailsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "ETB",
+                        stringResource(Res.string.home_etb),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = text
@@ -342,7 +384,7 @@ fun ServiceDetailsScreen(
                         },
                         numeric = true,
                         modifier = Modifier.weight(1f),
-                        placeholder = "Min"
+                        placeholder = stringResource(Res.string.home_min)
                     )
 
                     Text(
@@ -361,12 +403,12 @@ fun ServiceDetailsScreen(
                         },
                         numeric = true,
                         modifier = Modifier.weight(1f),
-                        placeholder = "Max"
+                        placeholder = stringResource(Res.string.home_max)
                     )
                 }
 
                 Text(
-                    "This is your expected budget. The final price can be confirmed directly with the provider before commencement.",
+                    stringResource(Res.string.home_this_is_your_expected_budget_the_final_price_can_be_confirmed_directly_with),
                     fontSize = 10.sp,
                     color = secondaryText,
                     lineHeight = 15.sp
@@ -375,7 +417,7 @@ fun ServiceDetailsScreen(
 
             // 5. Location
             ServiceFormCard {
-                ServiceFormLabel("Service Area")
+                ServiceFormLabel(stringResource(Res.string.home_service_area))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -399,7 +441,7 @@ fun ServiceDetailsScreen(
                         contentPadding = PaddingValues(0.dp)
                     ) {
                         Text(
-                            "Change",
+                            stringResource(Res.string.auth_change),
                             fontSize = 11.sp,
                             color = primary
                         )
@@ -409,7 +451,7 @@ fun ServiceDetailsScreen(
                 HorizontalDivider(color = border)
 
                 Text(
-                    "General area only. Specific street address and compound details are shared only after technician confirmation.",
+                    stringResource(Res.string.home_general_area_only_specific_street_address_and_compound_details_are_shared_o),
                     fontSize = 10.sp,
                     color = secondaryText,
                     lineHeight = 15.sp
@@ -419,8 +461,8 @@ fun ServiceDetailsScreen(
             // 6. Special instructions
             ServiceFormCard {
                 ServiceFormLabel(
-                    title = "Constraints or Special Instructions",
-                    trailing = "Optional"
+                    title = stringResource(Res.string.home_constraints_or_special_instructions),
+                    trailing = stringResource(Res.string.home_optional)
                 )
 
                 ServiceTextField(
@@ -430,7 +472,7 @@ fun ServiceDetailsScreen(
                             draft.copy(instructions = it)
                         )
                     },
-                    placeholder = "Available after 2:00 PM. Please bring necessary tools.",
+                    placeholder = stringResource(Res.string.home_available_after_2_00_pm_please_bring_necessary_tools),
                     multiline = true,
                     maxCharacters = 500
                 )
@@ -439,9 +481,9 @@ fun ServiceDetailsScreen(
             ServiceFormCard {
                 ServiceFormCard {
                     ServiceFormLabel(
-                        title = "Photos / Attachments",
-                        subtitle = "Helps plumbers bring proper fixtures",
-                        trailing = "${draft.photos.size} of 4 uploaded"
+                        title = stringResource(Res.string.home_photos_attachments),
+                        subtitle = stringResource(Res.string.home_helps_plumbers_bring_proper_fixtures),
+                        trailing = stringResource(Res.string.home_value_of_4_uploaded, draft.photos.size)
                     )
 
                     LazyRow(
@@ -476,7 +518,7 @@ fun ServiceDetailsScreen(
                         if (draft.photos.size < 4) {
                             item(key = "add_photo") {
                                 JobPhotoTile(
-                                    label = "Add Photo",
+                                    label = stringResource(Res.string.home_add_photo),
                                     onClick = onPickPhoto
                                 )
                             }

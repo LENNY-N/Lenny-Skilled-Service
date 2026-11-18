@@ -1,0 +1,56 @@
+package org.lenny.project.jobs.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import lenny.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.theme.*
+
+@Composable
+fun JobsTabRow(
+    selectedTab: JobsTab,
+    counts: Map<JobsTab, Int>,
+    onTabSelected: (JobsTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = softSurface) {
+        Row(
+            modifier = Modifier.fillMaxWidth().selectableGroup().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            JobsTab.entries.forEach { tab ->
+                val selected = selectedTab == tab
+                val label = stringResource(if (tab == JobsTab.INVITED) Res.string.jobs_list_invited else Res.string.jobs_list_posted)
+                Box(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) surface else Color.Transparent)
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onTabSelected(tab) })
+                        .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(Res.string.jobs_list_tab_count, label, counts[tab] ?: 0),
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) primary else secondaryText
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,50 @@
+<resources>
+    <plurals name="ui_review_count">
+        <item quantity="one">%1$d Review</item>
+        <item quantity="other">%1$d Reviews</item>
+    </plurals>
+    <plurals name="ui_review_count_parenthesized">
+        <item quantity="one">(%1$d review)</item>
+        <item quantity="other">(%1$d reviews)</item>
+    </plurals>
+    <plurals name="ui_rating_with_reviews">
+        <item quantity="one">%1$s (%2$d review)</item>
+        <item quantity="other">%1$s (%2$d reviews)</item>
+    </plurals>
+    <plurals name="ui_rating_reviews_experience">
+        <item quantity="one">%1$s (%2$d review) · 6 yrs experience</item>
+        <item quantity="other">%1$s (%2$d reviews) · 6 yrs experience</item>
+    </plurals>
+    <plurals name="ui_job_count">
+        <item quantity="one">%1$d job</item>
+        <item quantity="other">%1$d jobs</item>
+    </plurals>
+    <plurals name="ui_duration_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="ui_experience_years">
+        <item quantity="one">%1$d Yr</item>
+        <item quantity="other">%1$d Yrs</item>
+    </plurals>
+    <plurals name="ui_invitation_experience">
+        <item quantity="one">• %1$d yr exp</item>
+        <item quantity="other">• %1$d yrs exp</item>
+    </plurals>
+    <plurals name="ui_photos_attached">
+        <item quantity="one">%1$d photo attached</item>
+        <item quantity="other">%1$d photos attached</item>
+    </plurals>
+    <plurals name="ui_apply_providers">
+        <item quantity="one">Apply (%1$d Provider)</item>
+        <item quantity="other">Apply (%1$d Providers)</item>
+    </plurals>
+    <plurals name="ui_view_all_reviews">
+        <item quantity="one">View All %1$d Review →</item>
+        <item quantity="other">View All %1$d Reviews →</item>
+    </plurals>
+    <plurals name="ui_proposal_count">
+        <item quantity="one">Proposal (%1$d)</item>
+        <item quantity="other">Proposals (%1$d)</item>
+    </plurals>
+</resources>

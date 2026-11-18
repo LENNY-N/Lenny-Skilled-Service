@@ -13,7 +13,7 @@ class PhoneNumberViewModel : ViewModel() {
     fun onEvent(event: PhoneNumberEvent) {
         when (event) {
             is PhoneNumberEvent.PhoneChanged -> _state.update {
-                it.copy(phone = event.phone.filter(Char::isDigit).take(9), showError = false)
+                it.copy(phone = org.lenny.project.auth.domain.validation.normalizeEthiopianPhone(event.phone), showError = false)
             }
             PhoneNumberEvent.SendCode -> _state.update { current ->
                 current.copy(showError = !current.isValid)

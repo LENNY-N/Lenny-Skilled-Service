@@ -1,5 +1,9 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_booked
+import lenny.shared.generated.resources.providers_open
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -72,7 +76,7 @@ fun ProviderAvailabilityRow(
             color = surface
         ) {
             Text(
-                text = if (slot.isOpen) "Open" else "Booked",
+                text = if (slot.isOpen) stringResource(Res.string.providers_open) else stringResource(Res.string.providers_booked),
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                 color = if (slot.isOpen) primary else secondaryText,
                 fontSize = 10.sp,

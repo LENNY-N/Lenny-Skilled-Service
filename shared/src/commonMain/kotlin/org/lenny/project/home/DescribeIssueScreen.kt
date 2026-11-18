@@ -1,5 +1,17 @@
 package org.lenny.project.home
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_add_photo
+import lenny.shared.generated.resources.home_add_photos_optional
+import lenny.shared.generated.resources.home_add_photos_that_may_help_explain_the_problem
+import lenny.shared.generated.resources.home_describe_the_issue
+import lenny.shared.generated.resources.home_describe_the_issue_where_it_occurs_and_what_you_ve_tried
+import lenny.shared.generated.resources.home_describe_what_you_need
+import lenny.shared.generated.resources.home_our_system_matches_the_description_to_relevant_trade_specialties_before_you
+import lenny.shared.generated.resources.home_suggest_service
+import lenny.shared.generated.resources.home_tell_us_about_the_problem_or_service_you_need_and_we_ll_help_identify_the_r
+import lenny.shared.generated.resources.home_what_happens_next
+
 
 
 import androidx.compose.foundation.*
@@ -39,7 +51,7 @@ fun DescribeIssueScreen(
         containerColor = background,
         topBar = {
             TopBar(
-                title = "Describe the issue",
+                title = stringResource(Res.string.home_describe_the_issue),
                 onBack = onBack
             )
         },
@@ -49,7 +61,7 @@ fun DescribeIssueScreen(
                 shadowElevation = 4.dp
             ) {
                 JobPrimaryButton(
-                    title = "Suggest Service →",
+                    title = stringResource(Res.string.home_suggest_service),
                     onClick = onSuggestService,
                     modifier = Modifier.padding(
                         horizontal = 16.dp,
@@ -70,14 +82,14 @@ fun DescribeIssueScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                "Describe what you need",
+                stringResource(Res.string.home_describe_what_you_need),
                 fontSize = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = text
             )
 
             Text(
-                "Tell us about the problem or service you need, and we'll help identify the right service category. Specific details help accuracy.",
+                stringResource(Res.string.home_tell_us_about_the_problem_or_service_you_need_and_we_ll_help_identify_the_r),
                 fontSize = 12.sp,
                 color = secondaryText,
                 lineHeight = 18.sp
@@ -96,7 +108,7 @@ fun DescribeIssueScreen(
                 minLines = 7,
                 placeholder = {
                     Text(
-                        "Describe the issue, where it occurs and what you've tried...",
+                        stringResource(Res.string.home_describe_the_issue_where_it_occurs_and_what_you_ve_tried),
                         fontSize = 12.sp
                     )
                 },
@@ -124,8 +136,8 @@ fun DescribeIssueScreen(
             Spacer(Modifier.height(5.dp))
 
             JobSection(
-                title = "Add Photos — Optional",
-                subtitle = "Add photos that may help explain the problem."
+                title = stringResource(Res.string.home_add_photos_optional),
+                subtitle = stringResource(Res.string.home_add_photos_that_may_help_explain_the_problem)
             )
 
             LazyRow(
@@ -134,7 +146,7 @@ fun DescribeIssueScreen(
                 if (photos.size < 4) {
                     item {
                         JobPhotoTile(
-                            label = "Add Photo",
+                            label = stringResource(Res.string.home_add_photo),
                             onClick = onAddPhoto
                         )
                     }
@@ -181,14 +193,14 @@ fun DescribeIssueScreen(
                         Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        "What happens next?",
+                        stringResource(Res.string.home_what_happens_next),
                         fontSize = 12.sp,
                         color = text,
                         fontWeight = FontWeight.SemiBold
                     )
 
                     Text(
-                        "Our system matches the description to relevant trade specialties before you review available technicians.",
+                        stringResource(Res.string.home_our_system_matches_the_description_to_relevant_trade_specialties_before_you),
                         fontSize = 11.sp,
                         color = secondaryText,
                         lineHeight = 16.sp

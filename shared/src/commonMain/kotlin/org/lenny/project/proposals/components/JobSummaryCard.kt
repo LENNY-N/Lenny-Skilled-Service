@@ -1,5 +1,10 @@
 package org.lenny.project.proposals.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.proposals_budget
+import lenny.shared.generated.resources.proposals_open_for_proposals
+import lenny.shared.generated.resources.Res
+
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -24,7 +29,7 @@ fun JobProposalSummaryCard(
     title: String,
     budget: String,
     postedTime: String,
-    status: String = "Open for Proposals",
+    status: String = stringResource(Res.string.proposals_open_for_proposals),
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -114,7 +119,7 @@ fun JobProposalSummaryCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        text = "Budget:",
+                        text = stringResource(Res.string.proposals_budget),
                         fontSize = 12.sp,
                         color = secondaryText
                     )

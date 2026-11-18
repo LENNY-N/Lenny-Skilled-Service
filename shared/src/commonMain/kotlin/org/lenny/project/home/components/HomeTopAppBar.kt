@@ -1,5 +1,11 @@
 package org.lenny.project.home.components
 
+import lenny.shared.generated.resources.customer_home_title
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.language_change_description
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import lenny.shared.generated.resources.edit_profile_notifications
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,13 +31,14 @@ import org.lenny.project.theme.text
 
 @Composable
 fun HomeTopAppBar(
-    title: String = "Home",
+    title: String = stringResource(Res.string.customer_home_title),
     language: String = "EN",
     hasNotifications: Boolean = true,
     onLanguageClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val languageDescription = stringResource(Res.string.language_change_description, language)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -56,6 +63,7 @@ fun HomeTopAppBar(
             Box(
                 modifier = Modifier
                     .size(width = 66.dp, height = 50.dp)
+                    .semantics { contentDescription = languageDescription }
                     .clickable(onClick = onLanguageClick)
                     .padding(5.dp),
                 contentAlignment = Alignment.Center
@@ -87,7 +95,7 @@ fun HomeTopAppBar(
                     painter = painterResource(
                         Res.drawable.notification_icon
                     ),
-                    contentDescription = "Notifications",
+                    contentDescription = stringResource(Res.string.edit_profile_notifications),
                     tint = text,
                     modifier = Modifier.size(30.dp)
                 )

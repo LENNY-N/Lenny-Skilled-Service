@@ -94,7 +94,7 @@ class ProviderSetupViewModelTest {
     }
 
     @Test
-    fun wholeFlowSavesEachStageInOrderAndMockFinishDoesNotUploadOrGrantEligibility() = runTest {
+    fun wholeFlowSavesEachStageAndSkipChecksCompletionWithoutUploading() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val repo = ProviderSetupFakeRepository()
         val session = ProviderSetupFakeSession()
@@ -128,13 +128,12 @@ class ProviderSetupViewModelTest {
             assertEquals(ProviderSetupNavigation.Step(ProviderSetupStep.VERIFICATION), model.takeNavigation())
             model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
             assertEquals(ProviderSetupError.ID_REQUIRED, model.uiState.value.verification.error)
-            assertFalse(repo.progress.mockCompleted)
+            assertEquals(ProviderSetupStep.VERIFICATION, repo.progress.step)
             model.onEvent(ProviderSetupUiEvent.VerificationSkipClicked)
             model.onEvent(ProviderSetupUiEvent.VerificationSkipClicked)
             advanceUntilIdle()
-            assertTrue(repo.progress.mockCompleted)
             assertNull(repo.progress.step)
-            assertEquals(1, repo.mockFinishes)
+            assertEquals(1, repo.finishes)
             assertEquals(0, repo.uploads)
             assertEquals(ProviderSetupNavigation.Finished, model.takeNavigation())
             assertFalse(session.currentUser.value!!.contactVerification.emailVerified)
@@ -322,7 +321,7 @@ internal class ProviderSetupFakeRepository : ProviderSetupRepository {
     var categoryWrites = 0
     var availabilityWrites = 0
     var uploads = 0
-    var mockFinishes = 0
+    var finishes = 0
     var failNextAvailabilityProgress = false
     var failProfileLoad = false
     override suspend fun getDefaults() = defaults
@@ -336,8 +335,14 @@ internal class ProviderSetupFakeRepository : ProviderSetupRepository {
         }
         progress = progress.copy(step = step)
     }
-    override suspend fun finishSetup() = error("Real completion must stay disconnected in mock mode")
-    override suspend fun finishMockSetup() { mockFinishes++; progress = ProviderSetupProgress(mockCompleted = true) }
+    var failCompletion = false
+    var failUpload = false
+    var uploadedEvidence: List<ProviderEvidence> = emptyList()
+    override suspend fun finishSetup() {
+        finishes++
+        check(!failCompletion) { "Backend setup is incomplete" }
+        progress = ProviderSetupProgress()
+    }
     override suspend fun getDistricts() = districts
     override suspend fun getCategories(language: String) = categories
     override suspend fun getSelectedCategories() = selectedCategories
@@ -346,5 +351,9 @@ internal class ProviderSetupFakeRepository : ProviderSetupRepository {
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile { profileWrites++; this.profile = profile; return profile }
     override suspend fun getAvailability() = availability
     override suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability { availabilityWrites++; this.availability = availability; return availability }
-    override suspend fun submitVerification(evidence: List<ProviderEvidence>) { uploads++ }
+    override suspend fun submitVerification(evidence: List<ProviderEvidence>) {
+        uploads++
+        check(!failUpload) { "Upload failed" }
+        uploadedEvidence = evidence
+    }
 }

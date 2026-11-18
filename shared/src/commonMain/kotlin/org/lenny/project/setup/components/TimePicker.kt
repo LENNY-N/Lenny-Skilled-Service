@@ -1,5 +1,7 @@
 package org.lenny.project.setup.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.setup_drop_down_icon
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,7 +73,7 @@ fun TimePicker(value: String, onChange: (String) -> Unit) {
                 Spacer(modifier = Modifier.width(10.dp))
                 Icon(
                     painter = painterResource(Res.drawable.dropdown_icon),
-                    contentDescription = "drop down icon",
+                    contentDescription = stringResource(Res.string.setup_drop_down_icon),
                     tint = text
                 )
             }

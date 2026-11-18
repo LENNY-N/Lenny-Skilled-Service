@@ -1,5 +1,14 @@
 package org.lenny.project.setup.components
 
+import lenny.shared.generated.resources.setup_language_amharic_native
+import lenny.shared.generated.resources.profile_english
+import lenny.shared.generated.resources.setup_selected
+import lenny.shared.generated.resources.setup_preferred_language
+import lenny.shared.generated.resources.setup_default
+import lenny.shared.generated.resources.setup_choose_the_language_you_prefer_for_communication
+import lenny.shared.generated.resources.profile_amharic
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +37,8 @@ import org.lenny.project.theme.text
 private data class LanguageOption(
     val code: String,
     val name: String,
-    val description: String
+    val description: StringResource,
+    val label: StringResource
 )
 
 @Composable
@@ -40,8 +50,8 @@ fun LanguagePicker(
 ) {
     val languages = remember {
         listOf(
-            LanguageOption("en", "English", "Default"),
-            LanguageOption("am", "አማርኛ", "Amharic")
+            LanguageOption("en", "English", Res.string.setup_default, Res.string.profile_english),
+            LanguageOption("am", "አማርኛ", Res.string.profile_amharic, Res.string.setup_language_amharic_native)
         )
     }
 
@@ -49,8 +59,8 @@ fun LanguagePicker(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Section(
-            "Preferred Language",
-            "Choose the language you prefer for communication."
+            stringResource(Res.string.setup_preferred_language),
+            stringResource(Res.string.setup_choose_the_language_you_prefer_for_communication)
         )
 
         Row(
@@ -88,7 +98,7 @@ fun LanguagePicker(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = language.name,
+                            text = stringResource(language.label),
                             color = text,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -98,13 +108,13 @@ fun LanguagePicker(
                                 painter = painterResource(
                                     Res.drawable.right_icon
                                 ),
-                                contentDescription = "Selected",
+                                contentDescription = stringResource(Res.string.setup_selected),
                                 tint = primary
                             )
                         }
                     }
 
-                    Hint(language.description)
+                    Hint(stringResource(language.description))
                 }
             }
         }

@@ -1,5 +1,13 @@
 package org.lenny.project.setup.components
 
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.provider_setup_primary_skill
+import lenny.shared.generated.resources.provider_setup_select_skill
+import lenny.shared.generated.resources.setup_category_icon
+import lenny.shared.generated.resources.setup_drop_down_icon
+import lenny.shared.generated.resources.setup_select_the_category_that_best_matches_the_job
+import lenny.shared.generated.resources.setup_service_needed
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,8 +85,8 @@ fun CategoryPicker(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Section(
-            if (provider) "Your Primary Skill" else "Service Needed",
-            "Select the category that best matches the job."
+            if (provider) stringResource(Res.string.provider_setup_primary_skill) else stringResource(Res.string.setup_service_needed),
+            stringResource(Res.string.setup_select_the_category_that_best_matches_the_job)
         )
 
         ExposedDropdownMenuBox(
@@ -103,20 +111,20 @@ fun CategoryPicker(
                         painter = painterResource(
                             currentCategory?.iconRes ?: Res.drawable.category_icon
                         ),
-                        contentDescription = "category icon",
+                        contentDescription = stringResource(Res.string.setup_category_icon),
                         modifier = Modifier.size(20.dp),
                         tint = primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = selectedCategoryName.ifEmpty { "Select a Skill / Category" },
+                        text = localizedOptionLabel(selectedCategoryName).ifEmpty { stringResource(Res.string.provider_setup_select_skill) },
                         color = text,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Start
                     )
                     Icon(
                         painter = painterResource(Res.drawable.dropdown_icon),
-                        contentDescription = "drop down icon",
+                        contentDescription = stringResource(Res.string.setup_drop_down_icon),
                         tint = text_gray
                     )
                 }
@@ -134,7 +142,7 @@ fun CategoryPicker(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = category.name,
+                                text = localizedOptionLabel(category.name),
                                 color = text
                             )
                         },

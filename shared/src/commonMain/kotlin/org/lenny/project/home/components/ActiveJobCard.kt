@@ -1,5 +1,10 @@
 package org.lenny.project.home.components
 
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_clock_icon
+import lenny.shared.generated.resources.home_forward_icon
+import lenny.shared.generated.resources.home_human_icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +54,7 @@ fun ActiveJobCard(
             horizontalArrangement = Arrangement.Center
         ) {
             Text(
-                text = job.status,
+                text = localizedOptionLabel(job.status),
                 fontSize = 8.sp,
                 color = primary
             )
@@ -78,7 +83,7 @@ fun ActiveJobCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.person_icon),
-                        "Human Icon",
+                        stringResource(Res.string.home_human_icon),
                         tint = primary
                     )
                     Spacer(modifier = Modifier.width(5.dp))
@@ -109,7 +114,7 @@ fun ActiveJobCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.time_icon),
-                        "clock icon",
+                        stringResource(Res.string.home_clock_icon),
                         tint = secondaryText
 
 
@@ -126,7 +131,7 @@ fun ActiveJobCard(
             }
             Icon(
                 painter = painterResource(Res.drawable.dropdown_icon),
-                "forward icon",
+                stringResource(Res.string.home_forward_icon),
                 modifier = Modifier.rotate(270f)
             )
         }

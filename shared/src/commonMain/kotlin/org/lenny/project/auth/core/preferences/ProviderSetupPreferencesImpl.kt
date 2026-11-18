@@ -2,10 +2,12 @@ package org.lenny.project.auth.core.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.lenny.project.setup.domain.model.ProviderExperienceDraft
@@ -15,10 +17,9 @@ class ProviderSetupPreferencesImpl(private val dataStore: DataStore<Preferences>
     private val json = Json { ignoreUnknownKeys = true }
     private fun defaultsKey(id: String) = stringPreferencesKey("provider_${id}_setup_defaults")
     private fun experienceKey(id: String) = stringPreferencesKey("provider_${id}_experience_draft")
-    private fun completedKey(id: String) = booleanPreferencesKey("provider_${id}_mock_setup_completed")
 
     override suspend fun getDefaults(accountId: String): ProviderSetupDefaults =
-        dataStore.data.first()[defaultsKey(accountId)]?.let { json.decodeFromString(it) } ?: ProviderSetupDefaults()
+        decodeDefaults(dataStore.data.first()[defaultsKey(accountId)])
 
     override suspend fun saveDefaults(accountId: String, defaults: ProviderSetupDefaults) {
         dataStore.edit { it[defaultsKey(accountId)] = json.encodeToString(defaults) }
@@ -31,10 +32,10 @@ class ProviderSetupPreferencesImpl(private val dataStore: DataStore<Preferences>
         dataStore.edit { it[experienceKey(accountId)] = json.encodeToString(draft) }
     }
 
-    override suspend fun isMockCompleted(accountId: String): Boolean =
-        dataStore.data.first()[completedKey(accountId)] ?: false
+    override fun observeDefaults(accountId: String): Flow<ProviderSetupDefaults> =
+        dataStore.data.map { decodeDefaults(it[defaultsKey(accountId)]) }.distinctUntilChanged()
 
-    override suspend fun setMockCompleted(accountId: String, completed: Boolean) {
-        dataStore.edit { it[completedKey(accountId)] = completed }
-    }
+    private fun decodeDefaults(raw: String?): ProviderSetupDefaults =
+        raw?.let { json.decodeFromString<ProviderSetupDefaults>(it) } ?: ProviderSetupDefaults()
+
 }

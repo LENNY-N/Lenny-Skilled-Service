@@ -1,5 +1,6 @@
 package org.lenny.project.setup.components
 
+import org.lenny.project.utils.localizedOptionLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +58,7 @@ fun SelectChips(
                     )
             ) {
                 Text(
-                    text = choice,
+                    text = localizedOptionLabel(choice),
                     fontSize = 12.sp,
                     color = if (active) Color.White else text
                 )

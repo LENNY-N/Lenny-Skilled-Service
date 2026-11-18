@@ -1,0 +1,14 @@
+<resources>
+    <string name="phone_country_code">+251</string>
+    <string name="phone_placeholder">912 345 678</string>
+    <string name="phone_sending_code">ኮድ በመላክ ላይ…</string>
+    <string name="phone_retry_seconds">ከ%1$d ሰከንዶች በኋላ እንደገና ይሞክሩ።</string>
+    <string name="phone_verifying_code">በማረጋገጥ ላይ…</string>
+    <string name="phone_code_expired">የዚህ ኮድ ጊዜ አልፎበታል። አዲስ ኮድ ይጠይቁ።</string>
+    <string name="phone_too_many_attempts">ብዙ ጊዜ ሞክረዋል። እንደገና ከመሞከርዎ በፊት እባክዎ ይጠብቁ።</string>
+    <string name="phone_already_registered">ይህ ስልክ ቁጥር አስቀድሞ ተመዝግቧል። እባክዎ ይግቡ።</string>
+    <string name="phone_account_not_found">በዚህ ስልክ ቁጥር መለያ አልተገኘም። እባክዎ ይመዝገቡ።</string>
+    <string name="phone_account_restricted">ይህ መለያ መግባት አይችልም። እባክዎ ድጋፍን ያግኙ።</string>
+    <string name="phone_auth_unavailable">በስልክ መመዝገብ እና መግባት ለጊዜው አይቻልም። እባክዎ በኢሜይል ወይም በGoogle ይቀጥሉ።</string>
+    <string name="phone_select_role">መለያ ለመፍጠር ወደ ኋላ ተመልሰው ደንበኛ ወይም አገልግሎት ሰጪ ይምረጡ።</string>
+</resources>

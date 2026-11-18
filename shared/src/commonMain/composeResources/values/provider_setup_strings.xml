@@ -57,8 +57,8 @@
     <string name="provider_setup_file_selected">Selected locally • %1$d KB</string>
     <string name="provider_setup_replace">Replace</string>
     <string name="provider_setup_skip">Do This Later</string>
-    <string name="provider_setup_submit_mock">Continue with Mock Submission</string>
-    <string name="provider_setup_mock_notice">Temporary mock: documents will not be uploaded or reviewed. Continuing finishes this onboarding walkthrough only; marketplace eligibility still comes from the backend.</string>
+    <string name="provider_setup_submit">Submit for Review</string>
+    <string name="provider_setup_submission_notice">Your documents will be submitted for review. Submission does not mean verification approval. Setup completion and marketplace eligibility are confirmed by the service.</string>
     <string name="provider_setup_document_type">Document Type</string>
     <string name="provider_setup_pick_id">Select Identity Document</string>
     <string name="provider_setup_government_id">Government ID</string>

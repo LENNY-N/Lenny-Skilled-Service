@@ -1,5 +1,19 @@
 package org.lenny.project.providers.components
 
+import lenny.shared.generated.resources.ui_review_count_parenthesized
+import lenny.shared.generated.resources.ui_job_count
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_etb_value
+import lenny.shared.generated.resources.jobs_view_profile
+import lenny.shared.generated.resources.providers_available_today
+import lenny.shared.generated.resources.providers_base_diagnostic_labor_rate
+import lenny.shared.generated.resources.providers_certified_trades_specialist
+import lenny.shared.generated.resources.providers_currently_unavailable
+import lenny.shared.generated.resources.providers_invite
+import lenny.shared.generated.resources.providers_service_area_value
+import lenny.shared.generated.resources.providers_starting_rate
+import lenny.shared.generated.resources.providers_verified
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -99,7 +113,7 @@ fun MatchingProviderCard(
                     if (provider.isVerified) {
                         IconText(
                             icon = Res.drawable.verified_icon,
-                            text = "Verified",
+                            text = stringResource(Res.string.providers_verified),
                             tint = primary,
                             backGroundColor = tealTint,
                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
@@ -118,7 +132,7 @@ fun MatchingProviderCard(
                 )
 
                 Text(
-                    text = "Certified trades specialist",
+                    text = stringResource(Res.string.providers_certified_trades_specialist),
                     fontSize = 10.sp,
                     color = secondaryText
                 )
@@ -139,7 +153,7 @@ fun MatchingProviderCard(
             Spacer(Modifier.width(4.dp))
 
             Text(
-                text = "(${provider.reviewCount} reviews)",
+                text = pluralStringResource(Res.plurals.ui_review_count_parenthesized, provider.reviewCount, provider.reviewCount),
                 fontSize = 10.sp,
                 color = text,
                 modifier = Modifier.weight(1f)
@@ -155,7 +169,7 @@ fun MatchingProviderCard(
             Spacer(Modifier.width(4.dp))
 
             Text(
-                text = "${provider.completedJobs} jobs",
+                text = pluralStringResource(Res.plurals.ui_job_count, provider.completedJobs, provider.completedJobs),
                 fontSize = 10.sp,
                 color = secondaryText
             )
@@ -175,7 +189,7 @@ fun MatchingProviderCard(
             ) {
                 IconText(
                     icon = Res.drawable.main_location_icon,
-                    text = "Service Area: ${provider.area}",
+                    text = stringResource(Res.string.providers_service_area_value, provider.area),
                     tint = text_gray,
                     overflow = TextOverflow.Ellipsis,
                     textColor = text_gray,
@@ -195,7 +209,7 @@ fun MatchingProviderCard(
                 )
                 IconText(
                     icon = if (provider.isAvailable) Res.drawable.yes_calendar_icon else Res.drawable.calendar_icon,
-                    text = if (provider.isAvailable) "Available Today" else "Currently Unavailable",
+                    text = if (provider.isAvailable) stringResource(Res.string.providers_available_today) else stringResource(Res.string.providers_currently_unavailable),
                     tint = text_gray,
                     overflow = TextOverflow.Ellipsis,
                     textColor = if (provider.isAvailable) primary else secondaryText,
@@ -228,14 +242,14 @@ fun MatchingProviderCard(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    "STARTING RATE",
+                    stringResource(Res.string.providers_starting_rate),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = secondaryText
                 )
 
                 Text(
-                    "ETB ${provider.hourlyRate}",
+                    stringResource(Res.string.jobs_etb_value, provider.hourlyRate),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = text
@@ -243,7 +257,7 @@ fun MatchingProviderCard(
             }
 
             Text(
-                "Base diagnostic & labor rate",
+                stringResource(Res.string.providers_base_diagnostic_labor_rate),
                 fontSize = 9.sp,
                 color = secondaryText
             )
@@ -267,7 +281,7 @@ fun MatchingProviderCard(
             ) {
                 IconText(
                     icon = Res.drawable.invite_icon,
-                    text = "Invite",
+                    text = stringResource(Res.string.providers_invite),
                     fontSize = 13,
                     tint = text_black,
                     textColor = text_black,
@@ -288,7 +302,7 @@ fun MatchingProviderCard(
                 contentPadding = PaddingValues(4.dp)
             ) {
                 Text(
-                    text = "View Profile",
+                    text = stringResource(Res.string.jobs_view_profile),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )

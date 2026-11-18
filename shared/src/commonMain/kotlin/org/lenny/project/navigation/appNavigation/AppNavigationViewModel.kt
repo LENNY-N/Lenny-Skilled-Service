@@ -3,25 +3,35 @@ package org.lenny.project.navigation.appNavigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.ktor.client.call.body
-import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.preferences.AppPreferences
+import org.lenny.project.auth.core.preferences.AppPreferencesSnapshot
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.auth.core.session.SessionState
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.User
 import org.lenny.project.auth.domain.repository.AuthRepository
-import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
-import org.lenny.project.setup.domain.repository.ProviderSetupRepository
+import org.lenny.project.navigation.session.resolveActiveRole
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
+import org.lenny.project.setup.domain.repository.ProviderSetupRepository
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppNavigationViewModel(
     private val authRepository: AuthRepository,
     private val sessionManager: SessionManager,
@@ -39,52 +49,165 @@ class AppNavigationViewModel(
 
     val uiState = _uiState.asStateFlow()
 
+    private val _sessionState = MutableStateFlow<SessionState>(SessionState.Loading)
+    val sessionState = _sessionState.asStateFlow()
+
     private var navigationJob: Job? = null
+    private var sessionObservation: Job? = null
+    private var hasAuthenticatedSession = false
 
     init {
-        resolveDestination()
+        observeSession()
+    }
+
+    private fun observeSession() {
+        sessionObservation?.cancel()
+        sessionObservation = viewModelScope.launch {
+            sessionManager.sessionState
+                .onEach {
+                    _sessionState.value = it
+                    if (it is SessionState.Authenticated) hasAuthenticatedSession = true
+                }
+                .distinctUntilChangedBy { state ->
+                    when (state) {
+                        is SessionState.Authenticated -> state.user.id
+                        else -> state
+                    }
+                }
+                .flatMapLatest { state ->
+                    when (state) {
+                        SessionState.Loading -> flowOf(AppNavigationUiState.Loading)
+                        SessionState.Unauthenticated -> {
+                            navigationJob?.cancel()
+                            appPreferences.observeAccount(null).map { snapshot ->
+                                AppNavigationUiState.Unauthenticated(
+                                    showOnboarding = !hasAuthenticatedSession && !snapshot.onboardingSeen
+                                )
+                            }
+                        }
+                        is SessionState.Authenticated -> {
+                            navigationJob?.cancel()
+                            val restored = authRepository.restoreSession()
+                            if (restored == null) {
+                                appPreferences.observeAccount(null).map { snapshot ->
+                                    AppNavigationUiState.Unauthenticated(
+                                        showOnboarding = !hasAuthenticatedSession && !snapshot.onboardingSeen
+                                    )
+                                }
+                            } else {
+                                combine(
+                                    appPreferences.observeAccount(restored.id),
+                                    customerSetupPreferences.observeIdUploadPending(restored.id)
+                                ) { snapshot, idUploadPending ->
+                                    buildAuthenticatedState(restored, snapshot, idUploadPending)
+                                }
+                            }
+                        }
+                    }
+                }
+                .distinctUntilChanged()
+                .catch { exception ->
+                    if (exception is CancellationException) throw exception
+                    navigationJob?.cancel()
+                    _uiState.value = AppNavigationUiState.Error("Unable to restore your session. Please retry.")
+                }
+                .collect { next ->
+                    if (_uiState.value != AppNavigationUiState.LoggingOut) {
+                        _uiState.value = next
+                    }
+                }
+        }
+    }
+
+    private suspend fun buildAuthenticatedState(
+        user: User,
+        snapshot: AppPreferencesSnapshot,
+        idUploadPending: Boolean
+    ): AppNavigationUiState.Authenticated {
+        val role = user.resolveActiveRole(snapshot.selectedRole)
+            ?: error("No supported account role")
+        if (snapshot.selectedRole != role) {
+            appPreferences.saveSelectedRole(user.id, role)
+        }
+        val destination = when (role) {
+            AccountRole.CUSTOMER -> when {
+                snapshot.customerSetupComplete -> HomeStartDestination.CUSTOMER_HOME
+                idUploadPending -> HomeStartDestination.CUSTOMER_ID_UPLOAD
+                else -> HomeStartDestination.CUSTOMER_PROFILE_SETUP
+            }
+            AccountRole.SERVICE_PROVIDER -> {
+                val step = snapshot.providerSetupStep ?: providerSetupRepository.getProgress().step
+                when {
+                    snapshot.providerSetupComplete && step == null -> HomeStartDestination.PROVIDER_HOME
+                    else -> when (step) {
+                        ProviderSetupStep.PROFILE -> HomeStartDestination.PROVIDER_PROFILE_SETUP
+                        ProviderSetupStep.AVAILABILITY -> HomeStartDestination.PROVIDER_AVAILABILITY
+                        ProviderSetupStep.EXPERIENCE -> HomeStartDestination.PROVIDER_EXPERIENCE
+                        ProviderSetupStep.VERIFICATION -> HomeStartDestination.PROVIDER_VERIFICATION
+                        null -> HomeStartDestination.PROVIDER_PROFILE_SETUP
+                    }
+                }
+            }
+            else -> error("Unsupported account role")
+        }
+        return AppNavigationUiState.Authenticated(
+            accountId = user.id,
+            role = role,
+            startDestination = destination,
+            isCheckingSetup = false,
+            setupCheckFailed = false
+        )
     }
 
     fun resolveDestination() {
-
         if (navigationJob?.isActive == true) return
 
         navigationJob = viewModelScope.launch {
-            _uiState.value = AppNavigationUiState.Loading
-
             try {
                 val user = authRepository.restoreSession()
-
                 if (user == null) {
                     _uiState.value =
                         AppNavigationUiState.Unauthenticated(
-                            showOnboarding =
-                                !appPreferences.hasSeenOnboarding()
+                            showOnboarding = !hasAuthenticatedSession && !appPreferences.hasSeenOnboarding()
                         )
-
                     return@launch
                 }
 
                 val role = resolveRole(user)
-
                 val destination = when (role) {
-
-                    AccountRole.CUSTOMER ->
-                        resolveCustomerDestination(user.id)
-
-                    AccountRole.SERVICE_PROVIDER ->
-                        resolveProviderDestination(user.id)
-
+                    AccountRole.CUSTOMER -> when {
+                        appPreferences.isSetupComplete(user.id, AccountRole.CUSTOMER) ->
+                            HomeStartDestination.CUSTOMER_HOME
+                        customerSetupPreferences.isCustomerIdUploadPending(user.id) ->
+                            HomeStartDestination.CUSTOMER_ID_UPLOAD
+                        else ->
+                            HomeStartDestination.CUSTOMER_PROFILE_SETUP
+                    }
+                    AccountRole.SERVICE_PROVIDER -> {
+                        val step = providerSetupRepository.getProgress().step
+                            ?: appPreferences.getProviderSetupStep(user.id)
+                        when {
+                            appPreferences.isSetupComplete(user.id, AccountRole.SERVICE_PROVIDER) && step == null ->
+                                HomeStartDestination.PROVIDER_HOME
+                            else -> when (step) {
+                                ProviderSetupStep.PROFILE -> HomeStartDestination.PROVIDER_PROFILE_SETUP
+                                ProviderSetupStep.AVAILABILITY -> HomeStartDestination.PROVIDER_AVAILABILITY
+                                ProviderSetupStep.EXPERIENCE -> HomeStartDestination.PROVIDER_EXPERIENCE
+                                ProviderSetupStep.VERIFICATION -> HomeStartDestination.PROVIDER_VERIFICATION
+                                null -> HomeStartDestination.PROVIDER_PROFILE_SETUP
+                            }
+                        }
+                    }
                     else -> error("Unsupported account role")
                 }
 
-                _uiState.value =
-                    AppNavigationUiState.Authenticated(
-                        accountId = user.id,
-                        role = role,
-                        startDestination = destination
-                    )
-
+                _uiState.value = AppNavigationUiState.Authenticated(
+                    accountId = user.id,
+                    role = role,
+                    startDestination = destination,
+                    isCheckingSetup = false,
+                    setupCheckFailed = false
+                )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -96,91 +219,20 @@ class AppNavigationViewModel(
     }
 
     private suspend fun resolveRole(user: User): AccountRole {
-
         val savedRole = appPreferences.getSelectedRole(user.id)
-
-        val role = when {
-
-            savedRole != null &&
-                    savedRole in user.roles &&
-                    (
-                            savedRole == AccountRole.CUSTOMER ||
-                                    savedRole == AccountRole.SERVICE_PROVIDER
-                            ) -> savedRole
-
-            AccountRole.CUSTOMER in user.roles ->
-                AccountRole.CUSTOMER
-
-            AccountRole.SERVICE_PROVIDER in user.roles ->
-                AccountRole.SERVICE_PROVIDER
-
-            else -> error("No supported account role")
-        }
-
-        appPreferences.saveSelectedRole(
-            accountId = user.id,
-            role = role
-        )
-
+        val role = user.resolveActiveRole(savedRole) ?: error("No supported account role")
+        appPreferences.saveSelectedRole(accountId = user.id, role = role)
         return role
     }
 
-    private suspend fun resolveCustomerDestination(
-        accountId: String
-    ): HomeStartDestination {
-
-        // TEMPORARY MOCK: bypass backend profile completion until it is ready.
-        // To reconnect, uncomment the request and the profile setup branch below.
-        // val onboarding = customerSetupRepository.getOnboarding()
-
-        return when {
-
-            // !onboarding.setupComplete ->
-            //     HomeStartDestination.CUSTOMER_PROFILE_SETUP
-
-            customerSetupPreferences.isCustomerIdUploadPending(accountId) ->
-                HomeStartDestination.CUSTOMER_ID_UPLOAD
-
-            else ->
-                HomeStartDestination.CUSTOMER_HOME
-        }
-    }
-
-    private suspend fun resolveProviderDestination(
-        accountId: String
-    ): HomeStartDestination {
-
-        val progress = providerSetupRepository.getProgress()
-        // TEMPORARY MOCK: this flag completes the local walkthrough only.
-        // Remove this override when real provider verification and completion are connected.
-        if (progress.mockCompleted) return HomeStartDestination.PROVIDER_HOME
-
-        // A saved step takes precedence: profile completion must not skip availability,
-        // experience or the final verification screen after an app restart.
-        progress.step?.let { step ->
-            return when (step) {
-                ProviderSetupStep.PROFILE -> HomeStartDestination.PROVIDER_PROFILE_SETUP
-                ProviderSetupStep.AVAILABILITY -> HomeStartDestination.PROVIDER_AVAILABILITY
-                ProviderSetupStep.EXPERIENCE -> HomeStartDestination.PROVIDER_EXPERIENCE
-                ProviderSetupStep.VERIFICATION -> HomeStartDestination.PROVIDER_VERIFICATION
-            }
-        }
-
-        val response = service.getProviderOnboarding()
-        check(response.status.isSuccess()) { "Unable to retrieve provider onboarding status" }
-        val onboarding = response.body<ProviderOnboardingStatusResponse>()
-        return if (onboarding.setupComplete) HomeStartDestination.PROVIDER_HOME
-        else HomeStartDestination.PROVIDER_PROFILE_SETUP
+    fun retrySetupCheck() {
+        resolveDestination()
     }
 
     fun onOnboardingFinished() {
         viewModelScope.launch {
             appPreferences.setOnboardingSeen(true)
-
-            _uiState.value =
-                AppNavigationUiState.Unauthenticated(
-                    showOnboarding = false
-                )
+            _uiState.value = AppNavigationUiState.Unauthenticated(showOnboarding = false)
         }
     }
 
@@ -194,15 +246,9 @@ class AppNavigationViewModel(
         _uiState.value = AppNavigationUiState.LoggingOut
 
         navigationJob = viewModelScope.launch {
-
             try {
                 sessionManager.clearSession()
-
-                _uiState.value =
-                    AppNavigationUiState.Unauthenticated(
-                        showOnboarding = false
-                    )
-
+                _uiState.value = AppNavigationUiState.Unauthenticated(showOnboarding = false)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -216,6 +262,9 @@ class AppNavigationViewModel(
 
     fun retry() {
         if ((_uiState.value as? AppNavigationUiState.Error)?.retryLogout == true) onLogout()
-        else resolveDestination()
+        else {
+            if (sessionObservation?.isActive != true) observeSession()
+            else resolveDestination()
+        }
     }
 }

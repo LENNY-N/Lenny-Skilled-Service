@@ -12,7 +12,6 @@ interface ProviderSetupRepository {
     suspend fun getProgress(): ProviderSetupProgress
     suspend fun saveProgress(step: ProviderSetupStep)
     suspend fun finishSetup()
-    suspend fun finishMockSetup()
     suspend fun getDistricts(): List<ServiceArea>
     suspend fun getCategories(language: String): List<ProviderSetupCategory>
     suspend fun getSelectedCategories(): Set<String>

@@ -1,5 +1,12 @@
 package org.lenny.project.setup.components
 
+import lenny.shared.generated.resources.setup_file
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.edit_profile_replace
+import lenny.shared.generated.resources.setup_pdf_or_docx_document
+import lenny.shared.generated.resources.setup_remove_cv
+import lenny.shared.generated.resources.setup_upload_cv_resume
+import lenny.shared.generated.resources.setup_uploaded
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +91,7 @@ fun CvUploadCard(
             ) {
                 Text(
                     text = if (hasFile) fileName.orEmpty()
-                    else "Upload CV/Resume",
+                    else stringResource(Res.string.setup_upload_cv_resume),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = text,
@@ -95,13 +102,13 @@ fun CvUploadCard(
                 if (hasFile) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${fileName.orEmpty().substringAfterLast('.', "File").uppercase()} • ${fileSize.orEmpty()} •",
+                            text = "${fileName.orEmpty().substringAfterLast('.', stringResource(Res.string.setup_file)).uppercase()} • ${fileSize.orEmpty()} •",
                             fontSize = 9.5.sp,
                             color = secondaryText,
                             maxLines = 1
                         )
                         Text(
-                            text = "Uploaded",
+                            text = stringResource(Res.string.setup_uploaded),
                             fontSize = 9.5.sp,
                             color = primary,
                             fontWeight = FontWeight.Medium
@@ -109,7 +116,7 @@ fun CvUploadCard(
                     }
                 } else {
                     Text(
-                        text = "PDF or DOCX document",
+                        text = stringResource(Res.string.setup_pdf_or_docx_document),
                         fontSize = 12.sp,
                         color = secondaryText
                     )
@@ -122,7 +129,7 @@ fun CvUploadCard(
                     contentPadding = PaddingValues(horizontal = 2.dp)
                 ) {
                     Text(
-                        "Replace",
+                        stringResource(Res.string.edit_profile_replace),
                         fontSize = 10.sp,
                         color = primary
                     )
@@ -134,7 +141,7 @@ fun CvUploadCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.delete_icon),
-                        contentDescription = "Remove CV",
+                        contentDescription = stringResource(Res.string.setup_remove_cv),
                         tint = secondaryText,
                         modifier = Modifier.size(15.dp)
                     )

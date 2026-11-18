@@ -1,5 +1,30 @@
 package org.lenny.project.proposals
 
+import lenny.shared.generated.resources.ui_rating_reviews_experience
+import lenny.shared.generated.resources.proposals_provider
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.home_etb
+import lenny.shared.generated.resources.jobs_verified_provider
+import lenny.shared.generated.resources.proposals_accept_proposal
+import lenny.shared.generated.resources.proposals_address_remain_private_until_booking_is_confirmed
+import lenny.shared.generated.resources.proposals_clarify_scope_timing_or_materials_directly
+import lenny.shared.generated.resources.proposals_conditions_scope
+import lenny.shared.generated.resources.proposals_decline
+import lenny.shared.generated.resources.proposals_details
+import lenny.shared.generated.resources.proposals_expected_timeline
+import lenny.shared.generated.resources.proposals_for_posted_job
+import lenny.shared.generated.resources.proposals_have_questions_about_this_quote
+import lenny.shared.generated.resources.proposals_message_value
+import lenny.shared.generated.resources.proposals_price_covers_labor_replacement_materials_if_required_will_be_discussed_befo
+import lenny.shared.generated.resources.proposals_proposal_details
+import lenny.shared.generated.resources.proposals_proposal_overview
+import lenny.shared.generated.resources.proposals_proposed_price
+import lenny.shared.generated.resources.proposals_provider_message
+import lenny.shared.generated.resources.proposals_submitted_value
+import lenny.shared.generated.resources.proposals_transparent_pricing_material_costs_are_confirmed_on_site_if_required
+import lenny.shared.generated.resources.proposals_verified_provider
+import lenny.shared.generated.resources.proposals_view_full_profile
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,7 +76,7 @@ fun ProposalDetailsScreen(
         containerColor = background,
         topBar = {
             TopBar(
-                title = "Proposal Details",
+                title = stringResource(Res.string.proposals_proposal_details),
                 onBack = onBack
             )
         },
@@ -79,7 +104,7 @@ fun ProposalDetailsScreen(
                         border = BorderStroke(1.dp, border)
                     ) {
                         Text(
-                            text = "Decline",
+                            text = stringResource(Res.string.proposals_decline),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -104,7 +129,7 @@ fun ProposalDetailsScreen(
                                 Res.drawable.right_main_icon,
                                 tint = surface,
                                 textColor = surface,
-                                text = "Accept Proposal",
+                                text = stringResource(Res.string.proposals_accept_proposal),
                                 fontSize = 12,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -166,7 +191,7 @@ fun ProposalDetailsScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(Res.drawable.right_main_icon),
-                                            contentDescription = "Verified provider",
+                                            contentDescription = stringResource(Res.string.jobs_verified_provider),
                                             tint = surface,
                                             modifier = Modifier.size(12.dp)
                                         )
@@ -200,7 +225,7 @@ fun ProposalDetailsScreen(
 
                                         IconText(
                                             icon = Res.drawable.verified_icon_2,
-                                            text = "Verified Provider",
+                                            text = stringResource(Res.string.proposals_verified_provider),
                                             fontSize = 10,
                                             fontWeight = FontWeight.Medium,
                                             textColor = primary,
@@ -213,7 +238,7 @@ fun ProposalDetailsScreen(
                                 IconText(
                                     icon = Res.drawable.star_icon,
                                     tint = starYellow,
-                                    text = "${proposal.provider.rating} (${proposal.provider.reviewCount} reviews) · 6 yrs experience",
+                                    text = pluralStringResource(Res.plurals.ui_rating_reviews_experience, proposal.provider.reviewCount, proposal.provider.rating, proposal.provider.reviewCount),
                                     fontSize = 11,
                                     textColor = secondaryText
                                 )
@@ -235,7 +260,7 @@ fun ProposalDetailsScreen(
                             border = BorderStroke(1.dp, border)
                         ) {
                             IconTextRev(
-                                text = "View Full Profile ",
+                                text = stringResource(Res.string.proposals_view_full_profile),
                                 fontSize = 12,
                                 fontWeight = FontWeight.SemiBold,
                                 icon = Res.drawable.dropdown_icon,
@@ -263,7 +288,7 @@ fun ProposalDetailsScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "FOR POSTED JOB",
+                            text = stringResource(Res.string.proposals_for_posted_job),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = secondaryText,
@@ -283,7 +308,7 @@ fun ProposalDetailsScreen(
                             )
 
                             Text(
-                                text = "Details →",
+                                text = stringResource(Res.string.proposals_details),
                                 fontSize = 12.sp,
                                 color = primary,
                                 fontWeight = FontWeight.SemiBold,
@@ -326,7 +351,7 @@ fun ProposalDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Proposal Overview",
+                                text = stringResource(Res.string.proposals_proposal_overview),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = text
@@ -338,7 +363,7 @@ fun ProposalDetailsScreen(
                                 modifier = Modifier.padding(horizontal = 2.dp)
                             ) {
                                 Text(
-                                    text = "Submitted ${proposal.submittedTimeAgo}",
+                                    text = stringResource(Res.string.proposals_submitted_value, proposal.submittedTimeAgo),
                                     modifier = Modifier.padding(horizontal = 2.dp),
                                     fontSize = 10.sp,
                                     color = secondaryText
@@ -361,7 +386,7 @@ fun ProposalDetailsScreen(
                                 // Price
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "PROPOSED PRICE",
+                                        text = stringResource(Res.string.proposals_proposed_price),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = secondaryText,
@@ -376,7 +401,7 @@ fun ProposalDetailsScreen(
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
-                                            text = "ETB",
+                                            text = stringResource(Res.string.home_etb),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = primary,
@@ -390,7 +415,7 @@ fun ProposalDetailsScreen(
                                 // Timeline
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "EXPECTED TIMELINE",
+                                        text = stringResource(Res.string.proposals_expected_timeline),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = secondaryText,
@@ -414,7 +439,7 @@ fun ProposalDetailsScreen(
 
                             IconText(
                                 icon = Res.drawable.document_icon,
-                                text = "PROVIDER MESSAGE",
+                                text = stringResource(Res.string.proposals_provider_message),
                                 fontSize = 10,
                                 fontWeight = FontWeight.Bold,
                                 textColor = secondaryText,
@@ -442,7 +467,7 @@ fun ProposalDetailsScreen(
 
                             IconText(
                                 icon = Res.drawable.filter_icon,
-                                text = "CONDITIONS & SCOPE",
+                                text = stringResource(Res.string.proposals_conditions_scope),
                                 fontSize = 10,
                                 fontWeight = FontWeight.Bold,
                                 textColor = secondaryText,
@@ -451,7 +476,7 @@ fun ProposalDetailsScreen(
 
                             Text(
                                 text = proposal.scopeDescription.ifBlank {
-                                    "Price covers labor. Replacement materials, if required, will be discussed before purchase."
+                                    stringResource(Res.string.proposals_price_covers_labor_replacement_materials_if_required_will_be_discussed_befo)
                                 },
                                 fontSize = 12.sp,
                                 color = text,
@@ -468,7 +493,7 @@ fun ProposalDetailsScreen(
                             ) {
                                 IconText(
                                     icon = Res.drawable.info_icon,
-                                    text = "Transparent pricing — material costs are confirmed on-site if required.",
+                                    text = stringResource(Res.string.proposals_transparent_pricing_material_costs_are_confirmed_on_site_if_required),
                                     fontSize = 11,
                                     textColor = primary,
                                     tint = primary,
@@ -515,13 +540,13 @@ fun ProposalDetailsScreen(
 
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Have questions about this quote?",
+                                    text = stringResource(Res.string.proposals_have_questions_about_this_quote),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = text
                                 )
                                 Text(
-                                    text = "Clarify scope, timing, or materials directly.",
+                                    text = stringResource(Res.string.proposals_clarify_scope_timing_or_materials_directly),
                                     fontSize = 11.sp,
                                     color = secondaryText
                                 )
@@ -551,10 +576,10 @@ fun ProposalDetailsScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Message ${
+                                    text = stringResource(Res.string.proposals_message_value,
                                         proposal.provider.name.split(" ")
-                                            .firstOrNull() ?: "Provider"
-                                    }",
+                                            .firstOrNull() ?: stringResource(Res.string.proposals_provider)
+                                    ),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -563,7 +588,7 @@ fun ProposalDetailsScreen(
 
                         IconText(
                             icon = Res.drawable.password_icon,
-                            text = "Address remain private until booking is confirmed",
+                            text = stringResource(Res.string.proposals_address_remain_private_until_booking_is_confirmed),
                             fontSize = 10,
                             textColor = secondaryText,
                             tint = secondaryText,

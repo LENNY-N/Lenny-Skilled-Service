@@ -1,5 +1,19 @@
 package org.lenny.project.providers
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_etb_value
+import lenny.shared.generated.resources.providers_1_km
+import lenny.shared.generated.resources.providers_30_km
+import lenny.shared.generated.resources.providers_any
+import lenny.shared.generated.resources.providers_apply_filters
+import lenny.shared.generated.resources.providers_available_now_only
+import lenny.shared.generated.resources.providers_filter_providers
+import lenny.shared.generated.resources.providers_max_distance
+import lenny.shared.generated.resources.providers_max_hourly_rate
+import lenny.shared.generated.resources.providers_minimum_rating_2
+import lenny.shared.generated.resources.providers_reset
+import lenny.shared.generated.resources.providers_value_km
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +58,7 @@ fun FilterBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Filter Providers",
+                    text = stringResource(Res.string.providers_filter_providers),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = text,
@@ -56,7 +70,7 @@ fun FilterBottomSheet(
                     availableOnly = false
                     maxRate = 2000f
                 }) {
-                    Text("Reset", color = primary, fontSize = 13.sp)
+                    Text(stringResource(Res.string.providers_reset), color = primary, fontSize = 13.sp)
                 }
             }
 
@@ -66,14 +80,14 @@ fun FilterBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Max Distance",
+                        stringResource(Res.string.providers_max_distance),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = text,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        "${distance.toInt()} km",
+                        stringResource(Res.string.providers_value_km, distance.toInt()),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary
@@ -90,16 +104,16 @@ fun FilterBottomSheet(
                     )
                 )
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Text("1 km", fontSize = 10.sp, color = secondaryText)
+                    Text(stringResource(Res.string.providers_1_km), fontSize = 10.sp, color = secondaryText)
                     Spacer(Modifier.weight(1f))
-                    Text("30 km", fontSize = 10.sp, color = secondaryText)
+                    Text(stringResource(Res.string.providers_30_km), fontSize = 10.sp, color = secondaryText)
                 }
             }
 
             // Min rating
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Minimum Rating",
+                    stringResource(Res.string.providers_minimum_rating_2),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = text
@@ -108,7 +122,7 @@ fun FilterBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(0f, 3f, 3.5f, 4f, 4.5f).forEach { rating ->
-                        val label = if (rating == 0f) "Any" else "★ ${rating}"
+                        val label = if (rating == 0f) stringResource(Res.string.providers_any) else "★ ${rating}"
                         val selected = minRating == rating
                         Text(
                             text = label,
@@ -130,14 +144,14 @@ fun FilterBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Max Hourly Rate",
+                        stringResource(Res.string.providers_max_hourly_rate),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = text,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        "ETB ${maxRate.toInt()}",
+                        stringResource(Res.string.jobs_etb_value, maxRate.toInt()),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary
@@ -161,7 +175,7 @@ fun FilterBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Available Now Only",
+                    stringResource(Res.string.providers_available_now_only),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = text,
@@ -181,7 +195,7 @@ fun FilterBottomSheet(
 
             // Apply button
             JobPrimaryButton(
-                title = "Apply Filters",
+                title = stringResource(Res.string.providers_apply_filters),
                 onClick = {
                     onApply(
                         FilterState(

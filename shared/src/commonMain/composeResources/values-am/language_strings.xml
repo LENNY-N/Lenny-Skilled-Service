@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="language_select_title">የመተግበሪያው ቋንቋ</string>
+    <string name="language_select_description">በመላው መተግበሪያ የሚጠቀሙበትን ቋንቋ ይምረጡ።</string>
+    <string name="language_english_native">English</string>
+    <string name="language_loading">የቋንቋ ምርጫዎ እየተጫነ ነው…</string>
+    <string name="language_saving">ቋንቋው እየተቀመጠ ነው…</string>
+    <string name="language_load_failed">የቋንቋ ምርጫዎን መጫን አልተቻለም። የአሁኑን ቋንቋ መጠቀም ይችላሉ። እንደገና ይሞክሩ።</string>
+    <string name="language_save_failed">ቋንቋውን ማስቀመጥ አልተቻለም። የቀድሞው ቋንቋ ተጠብቋል። እንደገና ይሞክሩ።</string>
+    <string name="language_cache_failed">የመለያዎ ቋንቋ ተቀምጧል፣ ግን በዚህ መሣሪያ ላይ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="language_change_description">የመተግበሪያውን ቋንቋ ይቀይሩ። የአሁኑ ቋንቋ፦ %1$s</string>
+</resources>

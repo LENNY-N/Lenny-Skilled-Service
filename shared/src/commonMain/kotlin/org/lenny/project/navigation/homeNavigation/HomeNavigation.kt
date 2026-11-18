@@ -1,18 +1,25 @@
 package org.lenny.project.home
 
+import lenny.shared.generated.resources.navigation_unable_to_select_document
+import lenny.shared.generated.resources.navigation_provider_not_found
+import lenny.shared.generated.resources.navigation_proposal_not_found
+import lenny.shared.generated.resources.navigation_job_not_found
+import lenny.shared.generated.resources.navigation_accepted_proposal_not_found
+import lenny.shared.generated.resources.navigation_document_size_kb
+import lenny.shared.generated.resources.jobs_etb_value_value
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import org.lenny.project.home.presentation.providerhome.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
-import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -24,13 +31,25 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.kitchen_work_image
+import lenny.shared.generated.resources.profile_action_unavailable
+import lenny.shared.generated.resources.profile_saved
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinViewModel
-import org.lenny.project.auth.core.session.SessionManager
+import org.koin.core.parameter.parametersOf
+import org.lenny.project.auth.core.preferences.ProviderSetupStep
+import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.home.components.HomeBottomBar
+import org.lenny.project.home.components.HomeTab
 import org.lenny.project.home.components.StartJobSheet
+import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
+import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
+import org.lenny.project.home.presentation.providerhome.*
 import org.lenny.project.jobs.CustomerConfirmedJobScreen
 import org.lenny.project.jobs.CustomerInProgressJobScreen
 import org.lenny.project.jobs.JobConfirmationScreen
@@ -38,7 +57,16 @@ import org.lenny.project.jobs.JobPostedScreen
 import org.lenny.project.jobs.ProviderConfirmedJobScreen
 import org.lenny.project.jobs.ProviderInProgressJobScreen
 import org.lenny.project.jobs.ReviewServiceInvitationScreen
+import org.lenny.project.jobs.JobsScreen
+import org.lenny.project.jobs.JobRequestDetailsScreen
+import org.lenny.project.jobs.toJobRequest
+import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.jobs.domain.repository.JobsRepository
+import org.lenny.project.jobs.presentation.JobsViewModel
 import org.lenny.project.navigation.appNavigation.HomeStartDestination
+import org.lenny.project.profile.presentation.CustomerEditProfileScreen
+import org.lenny.project.profile.presentation.ProviderEditProfileScreen
 import org.lenny.project.proposals.AcceptedProposalDetails
 import org.lenny.project.proposals.ProposalAcceptedScreen
 import org.lenny.project.proposals.ProposalDetailsScreen
@@ -46,10 +74,6 @@ import org.lenny.project.proposals.ReceivedProposalsScreen
 import org.lenny.project.providers.MatchingProvidersScreen
 import org.lenny.project.providers.ProviderProfileScreen
 import org.lenny.project.providers.mockProviders
-import org.lenny.project.auth.core.preferences.ProviderSetupStep
-import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
-import org.lenny.project.setup.presentation.providerprofile.components.ProviderSetupNavigation
-import org.lenny.project.setup.presentation.rememberSetupViewModelStoreOwner
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityScreen
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetUpIdUploadScreen
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupScreen
@@ -57,6 +81,9 @@ import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetup
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupViewModel
 import org.lenny.project.setup.presentation.experience.ProviderExperienceScreen
 import org.lenny.project.setup.presentation.providerprofile.ProviderProfileSetUpScreen
+import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
+import org.lenny.project.setup.presentation.providerprofile.components.ProviderSetupNavigation
+import org.lenny.project.setup.presentation.rememberSetupViewModelStoreOwner
 import org.lenny.project.setup.presentation.verification.ProviderVerificationScreen
 
 @Composable
@@ -72,18 +99,59 @@ fun HomeNavigation(
     val currentDestination = backStackEntry?.destination
 
     val showCustomerBottomBar =
-        currentDestination?.hasRoute<CustomerHome>() == true
+        currentDestination?.hasRoute<CustomerHome>() == true ||
+            currentDestination?.hasRoute<CustomerEditProfile>() == true ||
+            currentDestination?.hasRoute<CustomerJobs>() == true
 
     val showProviderBottomBar =
-        currentDestination?.hasRoute<ProviderHome>() == true
-    val sessionManager = koinInject<SessionManager>()
-    val user by sessionManager.currentUser.collectAsState()
+        currentDestination?.hasRoute<ProviderHome>() == true ||
+            currentDestination?.hasRoute<ProviderEditProfile>() == true ||
+            currentDestination?.hasRoute<ProviderJobs>() == true
+    val mainSessionStore = koinInject<MainSessionStore>()
+    val user by mainSessionStore.authUserFlow.collectAsStateWithLifecycle()
+    val cachedPreferences by mainSessionStore.appPreferencesFlow.collectAsStateWithLifecycle()
+    val koin = getKoin()
+    // A factory instance is retained only for this account's home session.
+    val jobsRepository = remember(user?.id) { koin.get<JobsRepository>() }
+    val isJobsDestination = currentDestination?.hasRoute<CustomerJobs>() == true ||
+        currentDestination?.hasRoute<ProviderJobs>() == true
+    val isProfileDestination = currentDestination?.hasRoute<CustomerEditProfile>() == true ||
+        currentDestination?.hasRoute<ProviderEditProfile>() == true
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val unavailableMessage = stringResource(Res.string.profile_action_unavailable)
+    val savedMessage = stringResource(Res.string.profile_saved)
+    var profileLeaveHandler by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
+    fun navigateHomeTab(route: Any) {
+        val navigate: () -> Unit = {
+            navController.navigate(route) {
+                popUpTo(if (showProviderBottomBar) ProviderHome else CustomerHome) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        if (isProfileDestination) profileLeaveHandler?.invoke(navigate) ?: navigate() else navigate()
+    }
+    val onProfileActionUnavailable: () -> Unit = {
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(unavailableMessage)
+        }
+    }
 
     val initialDestination = remember {
         startDestination.toNavigationRoute()
     }
 
-    val customerSetupViewModel: CustomerProfileSetupViewModel = koinViewModel()
+    val customerSetupViewModel: CustomerProfileSetupViewModel? = if (startDestination in setOf(
+        HomeStartDestination.CUSTOMER_PROFILE_SETUP,
+        HomeStartDestination.CUSTOMER_ID_UPLOAD
+    )) {
+        koinViewModel(
+            viewModelStoreOwner = rememberSetupViewModelStoreOwner(),
+            key = "customer-setup-${user?.id}"
+        )
+    } else null
     var selectedProposal by remember {
         mutableStateOf<Proposal?>(null)
     }
@@ -136,18 +204,36 @@ fun HomeNavigation(
     var jobDraft by remember {
         mutableStateOf(JobDraft())
     }
+    var lastPostedJobId by remember(user?.id) { mutableStateOf<String?>(null) }
+    var lastInvitationId by remember(user?.id) { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            when {
-                showCustomerBottomBar -> {
-                    // Existing customer bottom bar
-                }
-
-                showProviderBottomBar -> {
-                    // Existing provider bottom bar
-                }
+            if (showCustomerBottomBar || showProviderBottomBar) {
+                HomeBottomBar(
+                    selectedTab = when {
+                        isProfileDestination -> HomeTab.PROFILE
+                        isJobsDestination -> HomeTab.JOBS
+                        else -> HomeTab.HOME
+                    },
+                    onHomeClick = {
+                        if (isProfileDestination || isJobsDestination) {
+                            navigateHomeTab(if (showProviderBottomBar) ProviderHome else CustomerHome)
+                        }
+                    },
+                    onProfileClick = {
+                        if (!isProfileDestination) {
+                            navigateHomeTab(if (showProviderBottomBar) ProviderEditProfile else CustomerEditProfile)
+                        }
+                    },
+                    onJobsClick = {
+                        if (!isJobsDestination) {
+                            navigateHomeTab(if (showProviderBottomBar) ProviderJobs else CustomerJobs)
+                        }
+                    }
+                )
             }
         }
     ) { innerPadding ->
@@ -156,7 +242,7 @@ fun HomeNavigation(
         // Keep all your existing destinations.
 
         NavHost(
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
             navController = navController,
             startDestination = initialDestination,
             enterTransition = {
@@ -183,17 +269,11 @@ fun HomeNavigation(
 
             // Customer Setup
 
-//        composable<CustomerProfileSetup> {
-//            CustomerProfileSetupScreen(
-//                onBack = onBack,
-//                onNavigateToScreen = {
-//                    onSetupComplete()
-//                }
-//            )
-//        }
+
             composable<CustomerProfileSetup> {
+                val setupViewModel = requireNotNull(customerSetupViewModel)
                 CustomerProfileSetupScreen(
-                    viewModel = customerSetupViewModel,
+                    viewModel = setupViewModel,
                     onBack = onBack,
                     onContinue = {
                         navController.navigate(CustomerIdUpload) {
@@ -207,9 +287,9 @@ fun HomeNavigation(
             }
 
             composable<CustomerIdUpload> {
+                val setupViewModel = requireNotNull(customerSetupViewModel)
 
-
-                val state by customerSetupViewModel.uiState
+                val state by setupViewModel.uiState
                     .collectAsStateWithLifecycle()
                 LaunchedEffect(state.verificationSubmitted) {
                     if (state.verificationSubmitted) {
@@ -217,20 +297,21 @@ fun HomeNavigation(
                     }
                 }
 
+                val documentSelectionError = stringResource(Res.string.navigation_unable_to_select_document)
                 val documentPicker = rememberFilePickerLauncher(
                     type = FileKitType.File(
                         "pdf", "jpg", "jpeg", "png"
                     ),
                     onError = { error ->
-                        customerSetupViewModel.onEvent(
+                        setupViewModel.onEvent(
                             CustomerProfileSetupUiEvent.ErrorOccurred(
-                                error.message ?: "Unable to select document."
+                                error.message ?: documentSelectionError
                             )
                         )
                     }
                 ) { file ->
                     if (file != null) {
-                        customerSetupViewModel.selectVerificationDocument(file)
+                        setupViewModel.selectVerificationDocument(file)
                     }
                 }
 
@@ -238,14 +319,14 @@ fun HomeNavigation(
                     selectedDocumentType = state.selectedDocumentType,
 
                     onDocumentTypeChange = {
-                        customerSetupViewModel.onEvent(
+                        setupViewModel.onEvent(
                             CustomerProfileSetupUiEvent.DocumentTypeChanged(it)
                         )
                     },
 
                     selectedFileName = state.selectedDocument?.name,
                     selectedFileSize = state.selectedDocumentSizeBytes?.let {
-                        "${it / 1024} KB"
+                        stringResource(Res.string.navigation_document_size_kb, it / 1024)
                     } ?: "",
 
                     onPickDocument = {
@@ -253,29 +334,29 @@ fun HomeNavigation(
                     },
 
                     onRemoveDocument = {
-                        customerSetupViewModel.onEvent(
+                        setupViewModel.onEvent(
                             CustomerProfileSetupUiEvent.DocumentChanged(null)
                         )
                     },
 
                     onBack = {
-                        customerSetupViewModel.skipIdUpload {
+                        setupViewModel.skipIdUpload {
                             onSetupComplete()
                         }
                     },
 
                     onSubmit = {
-                        customerSetupViewModel.submitVerification()
+                        setupViewModel.submitVerification()
                     },
 
                     onSkip = {
-                        customerSetupViewModel.skipIdUpload {
+                        setupViewModel.skipIdUpload {
                             onSetupComplete()
                         }
                     },
 
                     isSubmitting = state.isSubmittingVerification,
-                    errorMessage = state.verificationError,
+                    errorMessage = state.verificationError?.let { stringResource(it) },
                 )
             }
 
@@ -345,6 +426,51 @@ fun HomeNavigation(
                         }
                     )
                 }
+            }
+            composable<CustomerJobs> {
+                val model: JobsViewModel = koinViewModel(
+                    key = "customer-jobs-${user?.id}",
+                    parameters = { parametersOf(jobsRepository, JobsRole.CUSTOMER, user?.id.orEmpty()) }
+                )
+                JobsScreen(JobsRole.CUSTOMER, model, onJobClick = { jobId ->
+                    navController.navigate(JobRequestDetails(jobId))
+                })
+            }
+            composable<ProviderJobs> {
+                val model: JobsViewModel = koinViewModel(
+                    key = "provider-jobs-${user?.id}",
+                    parameters = { parametersOf(jobsRepository, JobsRole.PROVIDER, user?.id.orEmpty()) }
+                )
+                JobsScreen(JobsRole.PROVIDER, model, onJobClick = { jobId ->
+                    navController.navigate(JobRequestDetails(jobId, isProvider = true))
+                })
+            }
+            composable<JobRequestDetails> { entry ->
+                val route = entry.toRoute<JobRequestDetails>()
+                val role = if (route.isProvider) JobsRole.PROVIDER else JobsRole.CUSTOMER
+                val model: JobsViewModel = koinViewModel(
+                    key = "job-request-${user?.id}",
+                    parameters = { parametersOf(jobsRepository, role, user?.id.orEmpty()) }
+                )
+                JobRequestDetailsScreen(route.jobId, role, model, onBack = onBack)
+            }
+            composable<CustomerEditProfile> {
+                CustomerEditProfileScreen(
+                    onLogout = onLogout,
+                    onBack = onBack,
+                    onUnavailable = onProfileActionUnavailable,
+                    registerLeaveGuard = { profileLeaveHandler = it },
+                    onSaved = { snackbarHostState.showSnackbar(savedMessage) }
+                )
+            }
+            composable<ProviderEditProfile> {
+                ProviderEditProfileScreen(
+                    onLogout = onLogout,
+                    onBack = onBack,
+                    onUnavailable = onProfileActionUnavailable,
+                    registerLeaveGuard = { profileLeaveHandler = it },
+                    onSaved = { snackbarHostState.showSnackbar(savedMessage) }
+                )
             }
             composable<DescribeIssue> {
 
@@ -427,8 +553,13 @@ fun HomeNavigation(
                         navController.popBackStack()
                     },
                     onPostJob = {
-                        // TODO: Submit job and confirm publication.
-                        // Temporary navigation for UI testing.
+                        // Session-only capture until the posting backend is connected.
+                        val customer = user ?: return@PostJobDetailsScreen
+                        lastPostedJobId = jobsRepository.add(jobDraft.toJobRequest(
+                            kind = JobsTab.POSTED,
+                            customerId = customer.id,
+                            customerName = customer.fullName.orEmpty()
+                        ))
                         navController.navigate(JobPosted) {
                             popUpTo<CustomerHome> {
                                 inclusive = false
@@ -445,7 +576,7 @@ fun HomeNavigation(
                     category = jobDraft.category,
                     service = jobDraft.tags.firstOrNull().orEmpty(),
                     location = jobDraft.area,
-                    budget = "ETB ${jobDraft.budgetMin}Ã¢â‚¬â€œ${jobDraft.budgetMax}",
+                    budget = stringResource(Res.string.jobs_etb_value_value, jobDraft.budgetMin, jobDraft.budgetMax),
                     jobPhoto = Res.drawable.kitchen_work_image,
                     onBack = {
                         navController.popBackStack<CustomerHome>(
@@ -453,7 +584,7 @@ fun HomeNavigation(
                         )
                     },
                     onViewJob = {
-                        // TODO: Navigate to published job details
+                        navController.navigate(lastPostedJobId?.let { JobRequestDetails(it) } ?: CustomerJobs)
                     },
                     onBackHome = {
                         navController.popBackStack<CustomerHome>(
@@ -501,7 +632,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Provider not found")
+                    Text(stringResource(Res.string.navigation_provider_not_found))
                 }
             }
             composable<ReviewInvitation> { entry ->
@@ -522,9 +653,17 @@ fun HomeNavigation(
                         onBack = {
                             navController.popBackStack()
                         },
-                        onSend = {
-                            // TODO: Submit invitation to backend.
-                            // Temporary navigation for UI testing.
+                        onSend = { invitation ->
+                            // Preserve the edited message and the selected provider.
+                            val customer = user ?: return@ReviewServiceInvitationScreen
+                            lastInvitationId = jobsRepository.add(invitation.jobDraft.toJobRequest(
+                                kind = JobsTab.INVITED,
+                                customerId = customer.id,
+                                customerName = customer.fullName.orEmpty(),
+                                providerId = invitation.provider.id,
+                                providerName = invitation.provider.name,
+                                message = invitation.message
+                            ))
                             navController.navigate(InvitationSent) {
                                 popUpTo<CustomerHome> {
                                     inclusive = false
@@ -533,7 +672,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Provider not found")
+                    Text(stringResource(Res.string.navigation_provider_not_found))
                 }
             }
             composable<InvitationSent> {
@@ -541,7 +680,7 @@ fun HomeNavigation(
                     jobTitle = jobDraft.title,
                     isInvitation = true,
                     onTrackJob = {
-                        // TODO: Navigate to invitation tracking
+                        navController.navigate(lastInvitationId?.let { JobRequestDetails(it) } ?: CustomerJobs)
                     },
                     onPostAnother = {
                         jobDraft = JobDraft()
@@ -600,7 +739,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Proposal not found")
+                    Text(stringResource(Res.string.navigation_proposal_not_found))
                 }
             }
 
@@ -619,7 +758,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Accepted proposal not found")
+                    Text(stringResource(Res.string.navigation_accepted_proposal_not_found))
                 }
             }
             composable<CustomerConfirmedJob> { entry ->
@@ -638,7 +777,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Job not found")
+                    Text(stringResource(Res.string.navigation_job_not_found))
                 }
             }
 
@@ -658,7 +797,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Job not found")
+                    Text(stringResource(Res.string.navigation_job_not_found))
                 }
             }
 
@@ -692,7 +831,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Job not found")
+                    Text(stringResource(Res.string.navigation_job_not_found))
                 }
             }
 
@@ -712,7 +851,7 @@ fun HomeNavigation(
                         }
                     )
                 } else {
-                    Text("Job not found")
+                    Text(stringResource(Res.string.navigation_job_not_found))
                 }
             }
 
@@ -781,6 +920,21 @@ data object CustomerHome
 
 @Serializable
 data object ProviderHome
+
+@Serializable
+data object CustomerJobs
+
+@Serializable
+data object ProviderJobs
+
+@Serializable
+data class JobRequestDetails(val jobId: String, val isProvider: Boolean = false)
+
+@Serializable
+data object CustomerEditProfile
+
+@Serializable
+data object ProviderEditProfile
 
 @Serializable
 data object DescribeIssue

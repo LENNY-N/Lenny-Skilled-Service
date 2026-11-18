@@ -113,6 +113,7 @@ internal class CustomerSetupRepositoryImpl(
         }
         // This is a descriptor label, not a previously uploaded evidence ID.
         val identifier = "identity-front"
+        println("CustomerVerification: upload_started")
         val response = service.submitCustomerVerification(
             metadata = VerificationSubmissionRequest(listOf(
                 EvidenceDescriptorRequest(submission.documentType.trim(), identifier)
@@ -121,10 +122,11 @@ internal class CustomerSetupRepositoryImpl(
             fileName = "identity-document.$extension",
             mimeType = mimeType
         )
+        println("CustomerVerification: upload_http=${response.status.value}")
         when (response.status.value) {
             in 200..299 -> Unit
             400, 409, 413, 422 -> throw CustomerVerificationException(Reason.VALIDATION)
-            404, 405, 415, 501, 503 -> throw CustomerVerificationException(Reason.UNAVAILABLE)
+            404, 405, 415, 501, 502, 503, 504 -> throw CustomerVerificationException(Reason.UNAVAILABLE)
             else -> throw CustomerVerificationException(Reason.SERVER_FAILURE)
         }
         val confirmation = response.body<VerificationResponse>()
@@ -132,6 +134,7 @@ internal class CustomerSetupRepositoryImpl(
             item.id.isNotBlank() && item.submittedAt.isNotBlank() &&
                 item.evidence.any { it.id.isNotBlank() && it.identifier == identifier }
         }) throw CustomerVerificationException(Reason.INVALID_RESPONSE)
+        println("CustomerVerification: confirmation_validated")
     }
 
     private fun HttpResponse.requireSuccess() {

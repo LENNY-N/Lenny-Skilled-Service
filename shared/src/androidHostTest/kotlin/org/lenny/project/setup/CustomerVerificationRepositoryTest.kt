@@ -12,12 +12,21 @@ import io.ktor.serialization.kotlinx.json.json
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceUntilIdle
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.customer_verification_timeout
+import lenny.shared.generated.resources.customer_verification_finish_failed
 import kotlinx.serialization.json.Json
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
@@ -35,16 +44,68 @@ import kotlin.test.assertFalse
 class CustomerVerificationRepositoryTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun mockSubmissionSkipsUploadAndSignalsSuccessAfterClearingPending() = runTest {
+    fun submissionDeadlineReleasesButtonAndPreservesConfirmedUploadsOnCompletionRetry() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            for (uploadConfirmed in listOf(false, true)) {
+                withDocument { submission ->
+                    val client = HttpClient(MockEngine { error("No real upload is permitted in this test") })
+                    var uploads = 0
+                    var finishCanSucceed = false
+                    val repository = object : org.lenny.project.setup.data.repository.CustomerSetupRepository by
+                        CustomerSetupRepositoryImpl(Service(client, TestSession())) {
+                        override suspend fun getDistricts() = emptyList<org.lenny.project.auth.core.preferences.ServiceArea>()
+                        override suspend fun getProfile(): org.lenny.project.setup.domain.model.CustomerProfile = error("No saved profile")
+                        override suspend fun submitVerification(submission: CustomerVerificationSubmission) {
+                            uploads++
+                            if (!uploadConfirmed) awaitCancellation()
+                        }
+                        override suspend fun getOnboarding(): org.lenny.project.setup.domain.model.OnboardingStatus {
+                            if (!finishCanSucceed) awaitCancellation()
+                            return org.lenny.project.setup.domain.model.OnboardingStatus(true, true, true)
+                        }
+                    }
+                    val model = CustomerProfileSetupViewModel(repository, TestSession(), TestPreferences())
+                    try {
+                        advanceUntilIdle()
+                        model.onEvent(CustomerProfileSetupUiEvent.DocumentTypeChanged(submission.documentType))
+                        model.selectVerificationDocument(submission.document)
+                        model.submitVerification()
+                        runCurrent()
+                        assertTrue(model.uiState.value.isSubmittingVerification)
+                        advanceTimeBy(30_000)
+                        runCurrent()
+                        assertFalse(model.uiState.value.isSubmittingVerification)
+                        assertFalse(model.uiState.value.verificationSubmitted)
+                        assertEquals(if (uploadConfirmed) Res.string.customer_verification_finish_failed
+                            else Res.string.customer_verification_timeout, model.uiState.value.verificationError)
+                        assertEquals(1, uploads)
+                        if (uploadConfirmed) {
+                            finishCanSucceed = true
+                            model.submitVerification()
+                            advanceUntilIdle()
+                            assertTrue(model.uiState.value.verificationSubmitted)
+                            assertFalse(model.uiState.value.isSubmittingVerification)
+                            assertEquals(1, uploads)
+                        }
+                    } finally { model.viewModelScope.cancel(); client.close() }
+                }
+            }
+        } finally { Dispatchers.resetMain() }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun confirmedSubmissionRetriesCleanupWithoutUploadingAgain() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         var uploads = 0
         var isPending = true
+        var cleanupAttempts = 0
         val client = HttpClient(MockEngine { request ->
             if (request.url.encodedPath.endsWith("/districts")) {
                 respond("[]", headers = headersOf(HttpHeaders.ContentType, "application/json"))
             } else {
-                uploads++
-                respond(confirmation, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                respond("", HttpStatusCode.NotFound)
             }
         }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
         try {
@@ -52,17 +113,23 @@ class CustomerVerificationRepositoryTest {
                 lateinit var model: CustomerProfileSetupViewModel
                 val preferences = object : CustomerSetupPreferences by TestPreferences() {
                     override suspend fun setCustomerIdUploadPending(accountId: String, pending: Boolean) {
-                        assertEquals(0, uploads)
+                        assertEquals(1, uploads)
                         assertFalse(model.uiState.value.verificationSubmitted)
                         assertFalse(pending)
+                        cleanupAttempts++
+                        check(cleanupAttempts > 1) { "Local cleanup failed" }
                         isPending = pending
                     }
                 }
                 model = CustomerProfileSetupViewModel(
                     object : org.lenny.project.setup.data.repository.CustomerSetupRepository by
                         CustomerSetupRepositoryImpl(Service(client, TestSession())) {
+                        // The retry test uses virtual time; real file/network IO is covered below.
+                        override suspend fun submitVerification(submission: CustomerVerificationSubmission) {
+                            uploads++
+                        }
                         override suspend fun getOnboarding(): org.lenny.project.setup.domain.model.OnboardingStatus {
-                            assertEquals(0, uploads)
+                            assertEquals(1, uploads)
                             return org.lenny.project.setup.domain.model.OnboardingStatus(true, true, true)
                         }
                     }, TestSession(), preferences
@@ -73,9 +140,14 @@ class CustomerVerificationRepositoryTest {
                 model.submitVerification()
                 assertTrue(model.uiState.value.isSubmittingVerification)
                 model.submitVerification()
+                model.uiState.first { it.verificationError != null && !it.isSubmittingVerification }
+                assertTrue(isPending)
+                assertFalse(model.uiState.value.verificationSubmitted)
+                model.submitVerification()
                 model.uiState.first { it.verificationSubmitted && !it.isSubmittingVerification }
+                assertEquals(2, cleanupAttempts)
                 assertFalse(isPending)
-                assertEquals(0, uploads)
+                assertEquals(1, uploads)
             }
         } finally { client.close(); Dispatchers.resetMain() }
     }
@@ -98,9 +170,11 @@ class CustomerVerificationRepositoryTest {
                 val error = assertFailsWith<CustomerVerificationException> { it.submitVerification(submission) }
                 assertEquals(CustomerVerificationException.Reason.VALIDATION, error.reason)
             }
-            withRepository(HttpStatusCode.ServiceUnavailable, "{}") {
-                val error = assertFailsWith<CustomerVerificationException> { it.submitVerification(submission) }
-                assertEquals(CustomerVerificationException.Reason.UNAVAILABLE, error.reason)
+            for (status in listOf(HttpStatusCode.ServiceUnavailable, HttpStatusCode.BadGateway, HttpStatusCode.GatewayTimeout)) {
+                withRepository(status, "{}") {
+                    val error = assertFailsWith<CustomerVerificationException> { it.submitVerification(submission) }
+                    assertEquals(CustomerVerificationException.Reason.UNAVAILABLE, error.reason)
+                }
             }
         }
     }

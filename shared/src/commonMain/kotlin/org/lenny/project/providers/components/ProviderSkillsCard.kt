@@ -1,5 +1,7 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_skills_specializations
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +24,7 @@ fun ProviderSkillsCard(
 ) {
  ProviderInfoCard(modifier) {
         ProviderCardHeading(
-            title = "Skills & Specializations",
+            title = stringResource(Res.string.providers_skills_specializations),
             icon = Res.drawable.plumbing_icon
         )
 

@@ -1,5 +1,12 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_etb_value
+import lenny.shared.generated.resources.providers_base_diagnostic_inspection_and_initial_labor_rate
+import lenny.shared.generated.resources.providers_estimated_starting_rate
+import lenny.shared.generated.resources.providers_final_service_price_is_agreed_directly_with_the_provider_based_on_the_speci
+import lenny.shared.generated.resources.providers_general_pricing
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -20,13 +27,13 @@ import org.lenny.project.theme.*
 @Composable
 fun ProviderPricingCard(
     startingRate: Int,
-    description: String = "Base diagnostic inspection and initial labor rate.",
+    description: String = stringResource(Res.string.providers_base_diagnostic_inspection_and_initial_labor_rate),
     modifier: Modifier = Modifier,
     headerIcon: DrawableResource,
     rateIcon: DrawableResource,
     infoIcon: DrawableResource
 ) {ProviderDetailCard(
-        title = "General Pricing",
+        title = stringResource(Res.string.providers_general_pricing),
         icon = headerIcon,
         modifier = modifier
     ) {
@@ -44,14 +51,14 @@ fun ProviderPricingCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "ESTIMATED STARTING RATE",
+                    text = stringResource(Res.string.providers_estimated_starting_rate),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     color = secondaryText
                 )
 
                 Text(
-                    text = "ETB $startingRate",
+                    text = stringResource(Res.string.jobs_etb_value, startingRate),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = text
@@ -81,7 +88,7 @@ fun ProviderPricingCard(
             }
         }
 ProviderInfoNotice(
-            message = "Final service price is agreed directly with the provider based on the specific job requirements. This is not a guaranteed fixed total.",
+            message = stringResource(Res.string.providers_final_service_price_is_agreed_directly_with_the_provider_based_on_the_speci),
             icon = infoIcon
         )
     }

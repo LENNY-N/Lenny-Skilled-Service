@@ -1,5 +1,9 @@
 package org.lenny.project.setup.presentation.customerprofile
 
+import lenny.shared.generated.resources.setup_unable_to_save_your_profile
+import lenny.shared.generated.resources.setup_unable_to_load_your_profile
+import lenny.shared.generated.resources.setup_please_complete_the_required_fields
+import lenny.shared.generated.resources.setup_photo_upload_is_unavailable_remove_the_selected_photo_to_continue
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.customer_setup_finish_failed
 import lenny.shared.generated.resources.customer_verification_finish_failed
@@ -7,7 +11,9 @@ import lenny.shared.generated.resources.customer_verification_invalid
 import lenny.shared.generated.resources.customer_verification_validation
 import lenny.shared.generated.resources.customer_verification_unavailable
 import lenny.shared.generated.resources.customer_verification_failed
-import org.jetbrains.compose.resources.getString
+import lenny.shared.generated.resources.customer_verification_timeout
+import org.jetbrains.compose.resources.StringResource
+import lenny.shared.generated.resources.customer_verification_read_failed
 import org.lenny.project.setup.domain.model.CustomerVerificationSubmission
 import org.lenny.project.setup.domain.model.CustomerVerificationException
 import androidx.lifecycle.ViewModel
@@ -20,10 +26,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import org.lenny.project.auth.core.preferences.AppPreferences
 import org.lenny.project.auth.core.preferences.CustomerSetupDefaults
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.validation.isValidEmail
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 import org.lenny.project.setup.domain.model.CustomerProfileCreate
@@ -52,6 +63,7 @@ data class CustomerProfileSetupUiState(
     val isSubmitting: Boolean = false,
     val isProfileSaved: Boolean = false,
     val errorMessage: String? = null,
+    val errorResource: StringResource? = null,
     val emailEditable: Boolean = false,
     val phoneEditable: Boolean = true,
     val nameProvidedByAuth: Boolean = false,
@@ -61,7 +73,7 @@ data class CustomerProfileSetupUiState(
     val selectedDocumentType: String = "",
     val selectedDocument: PlatformFile? = null,
     val isSubmittingVerification: Boolean = false,
-    val verificationError: String? = null,
+    val verificationError: StringResource? = null,
     val selectedDocumentSizeBytes: Long? = null,
     val verificationSubmitted: Boolean = false,
 ) {
@@ -124,7 +136,8 @@ sealed interface CustomerProfileSetupUiEvent {
 class CustomerProfileSetupViewModel(
     private val setupRepository: CustomerSetupRepository,
     private val sessionManager: SessionManager,
-    private val preferences: CustomerSetupPreferences
+    private val preferences: CustomerSetupPreferences,
+    private val appPreferences: AppPreferences? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -145,7 +158,8 @@ class CustomerProfileSetupViewModel(
         _uiState.update {
             it.copy(
                 isLoading = true,
-                errorMessage = null
+                errorMessage = null,
+                errorResource = null
             )
         }
 
@@ -170,11 +184,14 @@ class CustomerProfileSetupViewModel(
 
                 _uiState.update {
                     it.copy(
-                        fullName = "",
+                        fullName = user.fullName?.trim().orEmpty(),
                         email = user.email.orEmpty(),
                         phone = user.phone,
 
-                        nameProvidedByAuth = false,
+                        emailVerified = user.contactVerification.emailVerified,
+                        phoneVerified = user.contactVerification.phoneVerified,
+
+                        nameProvidedByAuth = !user.fullName.isNullOrBlank(),
                         emailProvidedByAuth = hasEmail,
                         phoneProvidedByAuth = hasPhone,
 
@@ -187,8 +204,34 @@ class CustomerProfileSetupViewModel(
                         profilePhotoUrl = user.profilePhotoUrl,
 
                         isProfileSaved = false,
-                        errorMessage = null
+                        errorMessage = null,
+                        errorResource = null
                     )
+                }
+
+                val savedProfile = try {
+                    setupRepository.getProfile().takeIf { it.accountId == user.id }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+
+                if (savedProfile != null) {
+                    _uiState.update {
+                        it.copy(
+                            fullName = savedProfile.fullName?.trim()?.takeIf(String::isNotBlank) ?: it.fullName,
+                            email = if (hasEmail) user.email.orEmpty() else savedProfile.email.orEmpty(),
+                            phone = if (hasPhone) user.phone else savedProfile.phone,
+                            emailVerified = savedProfile.emailVerified,
+                            phoneVerified = savedProfile.phoneVerified,
+                            serviceArea = savedProfile.serviceArea ?: defaults.serviceArea,
+                            preferredLanguage = savedProfile.preferredLanguage?.trim()?.lowercase()
+                                ?.takeIf { code -> code in setOf("en", "am") }
+                                ?: defaults.preferredLanguage,
+                            profilePhotoUrl = savedProfile.profilePhotoUrl ?: user.profilePhotoUrl
+                        )
+                    }
                 }
                 loadDistricts()
 
@@ -199,7 +242,8 @@ class CustomerProfileSetupViewModel(
 
                 _uiState.update {
                     it.copy(
-                        errorMessage = "Unable to load your profile."
+                        errorMessage = null,
+                        errorResource = Res.string.setup_unable_to_load_your_profile
                     )
                 }
             } finally {
@@ -322,12 +366,13 @@ class CustomerProfileSetupViewModel(
 
                 is CustomerProfileSetupUiEvent.ErrorOccurred ->
                     return@update state.copy(
-                        errorMessage = event.message
+                        errorMessage = event.message,
+                        errorResource = null
                     )
                   else -> state
             }
 
-            updated.copy(errorMessage = null)
+            updated.copy(errorMessage = null, errorResource = null)
         }
     }
 
@@ -339,25 +384,25 @@ class CustomerProfileSetupViewModel(
                 state.isInteractionLocked -> state
 
                 !state.canContinue -> state.copy(
-                    errorMessage =
-                        "Please complete the required fields."
+                    errorMessage = null,
+                    errorResource = Res.string.setup_please_complete_the_required_fields
                 )
 
                 state.photo != null -> state.copy(
-                    errorMessage =
-                        "Photo upload is unavailable. " +
-                                "Remove the selected photo to continue."
+                    errorMessage = null,
+                    errorResource = Res.string.setup_photo_upload_is_unavailable_remove_the_selected_photo_to_continue
                 )
 
                 else -> state.copy(
                     isSubmitting = true,
                     errorMessage = null,
+                    errorResource = null,
 
                 )
             }
         }
 
-        if (!form.canContinue || form.photo != null) return
+        if (form.isInteractionLocked || !form.canContinue || form.photo != null) return
 
         viewModelScope.launch {
 
@@ -425,7 +470,8 @@ class CustomerProfileSetupViewModel(
                         profilePhotoUrl = profile.profilePhotoUrl,
                         emailEditable = profile.email.isNullOrBlank(),
                         isProfileSaved = true,
-                        errorMessage = null
+                        errorMessage = null,
+                        errorResource = null
                     )
                 }
 
@@ -434,7 +480,8 @@ class CustomerProfileSetupViewModel(
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
-                        errorMessage = "Unable to save your profile."
+                        errorMessage = null,
+                        errorResource = Res.string.setup_unable_to_save_your_profile
                     )
                 }
             } finally {
@@ -446,17 +493,11 @@ class CustomerProfileSetupViewModel(
 
     }
     private suspend fun confirmOnboardingComplete() {
-        // TEMPORARY MOCK: allow setup to finish while the backend is being completed.
-        // To reconnect, remove this mock update and uncomment the implementation below.
-        _uiState.update { it.copy(requiredContactVerified = true) }
-
-        /*
         val onboarding = setupRepository.getOnboarding()
         _uiState.update {
             it.copy(requiredContactVerified = onboarding.requiredContactVerified)
         }
         check(onboarding.setupComplete) { "Customer onboarding is incomplete" }
-        */
     }
 
     fun skipIdUpload(onFinished: () -> Unit) {
@@ -474,13 +515,14 @@ class CustomerProfileSetupViewModel(
                     accountId = user.id,
                     pending = false
                 )
+                appPreferences?.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
 
                 onFinished()
 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = getString(Res.string.customer_setup_finish_failed)
+                val message = Res.string.customer_setup_finish_failed
                 _uiState.update { it.copy(verificationError = message) }
             } finally {
                 _uiState.update { it.copy(isSubmittingVerification = false) }
@@ -500,7 +542,7 @@ class CustomerProfileSetupViewModel(
         ) {
             _uiState.update {
                 it.copy(
-                    verificationError = "Select a valid document and document type."
+                    verificationError = Res.string.customer_verification_invalid
                 )
             }
             return
@@ -512,24 +554,31 @@ class CustomerProfileSetupViewModel(
         viewModelScope.launch {
             try {
                 val user = requireNotNull(sessionManager.currentUser.value)
-                if (!verificationConfirmed) {
-                    // TEMPORARY MOCK: the upload endpoint is not available yet.
-                    // Uncomment this request when it is ready; remove the mock comment below.
-                    /*
-                    setupRepository.submitVerification(
-                        CustomerVerificationSubmission(state.selectedDocumentType, document)
-                    )
-                    */
-                    verificationConfirmed = true // Mock successful submission; no document is uploaded.
+                // Upload and completion share one deadline, including any silent token refresh.
+                withTimeout(30_000L) {
+                    if (!verificationConfirmed) {
+                        setupRepository.submitVerification(
+                            CustomerVerificationSubmission(state.selectedDocumentType, document)
+                        )
+                        verificationConfirmed = true
+                    }
+                    confirmOnboardingComplete()
+                    preferences.setCustomerIdUploadPending(user.id, false)
+                    appPreferences?.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
+                    _uiState.update { it.copy(verificationSubmitted = true) }
                 }
-                confirmOnboardingComplete()
-                preferences.setCustomerIdUploadPending(user.id, false)
-                _uiState.update { it.copy(verificationSubmitted = true) }
+            } catch (_: TimeoutCancellationException) {
+                println("CustomerVerification: operation_timeout; uploadConfirmed=$verificationConfirmed")
+                _uiState.update {
+                    it.copy(verificationError = if (verificationConfirmed) Res.string.customer_verification_finish_failed
+                        else Res.string.customer_verification_timeout)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = getString(when {
+                val message = when {
                     verificationConfirmed -> Res.string.customer_verification_finish_failed
+                    e is HttpRequestTimeoutException -> Res.string.customer_verification_timeout
                     e is CustomerVerificationException -> when (e.reason) {
                         CustomerVerificationException.Reason.INVALID_DOCUMENT -> Res.string.customer_verification_invalid
                         CustomerVerificationException.Reason.VALIDATION -> Res.string.customer_verification_validation
@@ -537,7 +586,10 @@ class CustomerProfileSetupViewModel(
                         else -> Res.string.customer_verification_failed
                     }
                     else -> Res.string.customer_verification_failed
-                })
+                }
+                // Never log exception messages: response conversion errors may contain private data.
+                println("CustomerVerification: failed; type=${e::class.simpleName}; " +
+                    "reason=${(e as? CustomerVerificationException)?.reason}; uploadConfirmed=$verificationConfirmed")
                 _uiState.update { it.copy(verificationError = message) }
             } finally {
                 _uiState.update { it.copy(isSubmittingVerification = false) }
@@ -561,7 +613,7 @@ class CustomerProfileSetupViewModel(
                 it.copy(
                     selectedDocument = null,
                     selectedDocumentSizeBytes = null,
-                    verificationError = "Only PDF, JPG and PNG files are allowed."
+                    verificationError = Res.string.customer_verification_invalid
                 )
             }
             return
@@ -572,7 +624,7 @@ class CustomerProfileSetupViewModel(
         } catch (e: Exception) {
             _uiState.update {
                 it.copy(
-                    verificationError = "Unable to read document size."
+                    verificationError = Res.string.customer_verification_read_failed
                 )
             }
             return
@@ -585,7 +637,7 @@ class CustomerProfileSetupViewModel(
                 it.copy(
                     selectedDocument = null,
                     selectedDocumentSizeBytes = null,
-                    verificationError = "Document must be smaller than 5 MB."
+                    verificationError = Res.string.customer_verification_invalid
                 )
             }
             return

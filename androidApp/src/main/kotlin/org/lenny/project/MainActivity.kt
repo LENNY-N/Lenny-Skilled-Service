@@ -14,9 +14,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.lenny.project.navigation.session.MainActivityViewModel
 
 class MainActivity : ComponentActivity() {
+    private val mainViewModel: MainActivityViewModel by viewModel()
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { !mainViewModel.isLocalCacheReady.value }
         val policy = NetworkSecurityPolicy.getInstance()
 
         val info = if (Build.VERSION.SDK_INT >= 33) {
@@ -41,7 +47,6 @@ class MainActivity : ComponentActivity() {
             "NETWORK_TEST",
             "Source APK: ${info.sourceDir}"
         )
-//        installSplashScreen()
         enableEdgeToEdge(  statusBarStyle = SystemBarStyle.light(
             Color.Transparent.toArgb(),
             Color.Transparent.toArgb()

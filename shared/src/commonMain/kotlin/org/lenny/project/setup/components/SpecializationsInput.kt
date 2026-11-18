@@ -1,5 +1,9 @@
 package org.lenny.project.setup.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.setup_add_specialization_e_g_sanitary_fixtures_pvc_welding
+import lenny.shared.generated.resources.setup_professional_specializations
+import lenny.shared.generated.resources.setup_remove_value
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +59,7 @@ fun SpecializationsInput(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Professional specializations",
+            text = stringResource(Res.string.setup_professional_specializations),
             style = MaterialTheme.typography.titleSmall,
             color = text,
             fontWeight = FontWeight.SemiBold
@@ -90,7 +94,7 @@ fun SpecializationsInput(
 
                         Icon(
                             painter = painterResource(Res.drawable.close_icon),
-                            contentDescription = "Remove $specialization",
+                            contentDescription = stringResource(Res.string.setup_remove_value, specialization),
                             tint = secondaryText,
                             modifier = Modifier
                                 .size(18.dp)
@@ -111,7 +115,7 @@ fun SpecializationsInput(
             modifier = Modifier.fillMaxWidth(),
             placeholder = {
                 Text(
-                    text = "Add specialization (e.g. Sanitary Fixtures, PVC welding)",
+                    text = stringResource(Res.string.setup_add_specialization_e_g_sanitary_fixtures_pvc_welding),
                     color = secondaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

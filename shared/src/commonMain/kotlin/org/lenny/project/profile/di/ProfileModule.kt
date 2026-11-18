@@ -1,0 +1,20 @@
+package org.lenny.project.profile.di
+
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.profile.data.*
+import org.lenny.project.profile.domain.*
+import org.lenny.project.profile.presentation.*
+
+val profileModule = module {
+    single<CustomerProfileRepository> { CustomerProfileRepositoryImpl(get(), get(), get()) }
+    single<ProviderProfileRepository> { ProviderProfileRepositoryImpl(get(), get(), get()) }
+    single<ProfileAccountRepository> {
+        ProfileAccountRepositoryImpl(get(), get(), get()) {
+            getKoin().getOrNull<MainSessionStore>()?.recordLocalPreferenceWrite()
+        }
+    }
+    viewModel { CustomerProfileViewModel(get(), get(), get(), get(), get()) }
+    viewModel { ProviderProfileViewModel(get(), get(), get(), get(), get()) }
+}

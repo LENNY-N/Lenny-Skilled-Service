@@ -49,6 +49,10 @@ android {
             .replace("\r", "\\r")
             .replace("\n", "\\n")
         buildConfigField("String", "LENNY_API_BASE_URL", "\"$baseUrl\"")
+        val googleWebClientId = providers.gradleProperty("GOOGLE_WEB_CLIENT_ID")
+            .orElse(providers.environmentVariable("GOOGLE_WEB_CLIENT_ID")).orElse("").get()
+        require(googleWebClientId.matches(Regex("[A-Za-z0-9._-]*"))) { "Invalid GOOGLE_WEB_CLIENT_ID" }
+        manifestPlaceholders["googleWebClientId"] = googleWebClientId
     }
     packaging {
         resources {

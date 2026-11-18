@@ -28,7 +28,8 @@ internal data class ProviderProfileResponse(
     val serviceArea: String,
     val pricingSummary: String,
     val professionalDescription: String,
-    val portfolioSummary: String? = null
+    val portfolioSummary: String? = null,
+    val profilePhotoUrl: String? = null
 )
 
 @Serializable

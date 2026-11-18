@@ -1,5 +1,12 @@
 package org.lenny.project.setup.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.edit_profile_replace
+import lenny.shared.generated.resources.profile_remove_range
+import lenny.shared.generated.resources.setup_change_document
+import lenny.shared.generated.resources.setup_delete_document
+import lenny.shared.generated.resources.setup_uploaded_document
+import lenny.shared.generated.resources.setup_uploaded_just_now
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +45,7 @@ import org.lenny.project.theme.text
 fun UploadedFileCard(
     fileName: String,
     fileSize: String,
-    uploadedAt: String = "Uploaded just now",
+    uploadedAt: String = stringResource(Res.string.setup_uploaded_just_now),
     onReplace: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
@@ -67,7 +74,7 @@ fun UploadedFileCard(
                 ) {
                     Icon(
                         painterResource(Res.drawable.id_icon),
-                        contentDescription = "Uploaded document",
+                        contentDescription = stringResource(Res.string.setup_uploaded_document),
                         tint = Color.Unspecified,
                         modifier = Modifier.size(30.dp)
                     )
@@ -113,13 +120,13 @@ fun UploadedFileCard(
                 ) {
                     Icon(
                         painter = painterResource(Res.drawable.replace_icon),
-                        contentDescription = "change document",
+                        contentDescription = stringResource(Res.string.setup_change_document),
                         tint = primary,
                         modifier = Modifier.size(18.dp)
                     )
 
                     Text(
-                        text = "Replace",
+                        text = stringResource(Res.string.edit_profile_replace),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = primary
@@ -135,13 +142,13 @@ fun UploadedFileCard(
                 ) {
                     Icon(
                         painterResource(Res.drawable.delete_icon),
-                        contentDescription = "delete document",
+                        contentDescription = stringResource(Res.string.setup_delete_document),
                         tint = errorRed,
                         modifier = Modifier.size(18.dp)
                     )
 
                     Text(
-                        text = "Remove",
+                        text = stringResource(Res.string.profile_remove_range),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = errorRed

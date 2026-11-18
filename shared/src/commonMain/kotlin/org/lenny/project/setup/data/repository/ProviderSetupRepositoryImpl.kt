@@ -10,6 +10,7 @@ import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.setup.data.dto.*
 import org.lenny.project.setup.domain.model.*
@@ -28,7 +29,7 @@ internal class ProviderSetupRepositoryImpl(
     override suspend fun getExperienceDraft() = preferences.getExperienceDraft(accountId())
     override suspend fun saveExperienceDraft(draft: ProviderExperienceDraft) = preferences.saveExperienceDraft(accountId(), draft)
     override suspend fun getProgress() = ProviderSetupProgress(
-        appPreferences.getProviderSetupStep(accountId()), preferences.isMockCompleted(accountId())
+        appPreferences.getProviderSetupStep(accountId())
     )
     override suspend fun saveProgress(step: ProviderSetupStep) = appPreferences.saveProviderSetupStep(accountId(), step)
 
@@ -36,12 +37,7 @@ internal class ProviderSetupRepositoryImpl(
         val status = service.getProviderOnboarding().requireSuccess().body<ProviderOnboardingStatusResponse>()
         check(status.setupComplete) { "Provider setup is incomplete" }
         appPreferences.clearProviderSetupStep(accountId())
-    }
-
-    override suspend fun finishMockSetup() {
-        // TEMPORARY MOCK: this records onboarding walkthrough completion, not verification approval.
-        preferences.setMockCompleted(accountId(), true)
-        appPreferences.clearProviderSetupStep(accountId())
+        appPreferences.setSetupComplete(accountId(), AccountRole.SERVICE_PROVIDER, true)
     }
 
     override suspend fun getDistricts(): List<ServiceArea> {
@@ -127,7 +123,7 @@ internal class ProviderSetupRepositoryImpl(
 
     private fun ProviderProfileResponse.toDomain() = ProviderProfessionalProfile(
         fullName.orEmpty(), email.orEmpty(), phone, experienceYears, skills, serviceArea,
-        pricingSummary, professionalDescription, portfolioSummary
+        pricingSummary, professionalDescription, portfolioSummary, profilePhotoUrl
     )
 
     private fun ProviderAvailabilityDto.toDomain() = ProviderWeeklyAvailability(

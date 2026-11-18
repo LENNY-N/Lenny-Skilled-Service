@@ -1,0 +1,51 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <plurals name="ui_review_count">
+        <item quantity="one">%1$d ግምገማ</item>
+        <item quantity="other">%1$d ግምገማዎች</item>
+    </plurals>
+    <plurals name="ui_review_count_parenthesized">
+        <item quantity="one">(%1$d ግምገማ)</item>
+        <item quantity="other">(%1$d ግምገማዎች)</item>
+    </plurals>
+    <plurals name="ui_rating_with_reviews">
+        <item quantity="one">%1$s (%2$d ግምገማ)</item>
+        <item quantity="other">%1$s (%2$d ግምገማዎች)</item>
+    </plurals>
+    <plurals name="ui_rating_reviews_experience">
+        <item quantity="one">%1$s (%2$d ግምገማ) · 6 ዓመት ልምድ</item>
+        <item quantity="other">%1$s (%2$d ግምገማዎች) · 6 ዓመት ልምድ</item>
+    </plurals>
+    <plurals name="ui_job_count">
+        <item quantity="one">%1$d ሥራ</item>
+        <item quantity="other">%1$d ሥራዎች</item>
+    </plurals>
+    <plurals name="ui_duration_hours">
+        <item quantity="one">%1$d ሰዓት</item>
+        <item quantity="other">%1$d ሰዓታት</item>
+    </plurals>
+    <plurals name="ui_experience_years">
+        <item quantity="one">%1$d ዓመት</item>
+        <item quantity="other">%1$d ዓመታት</item>
+    </plurals>
+    <plurals name="ui_invitation_experience">
+        <item quantity="one">• %1$d ዓመት ልምድ</item>
+        <item quantity="other">• %1$d ዓመታት ልምድ</item>
+    </plurals>
+    <plurals name="ui_photos_attached">
+        <item quantity="one">%1$d ፎቶ ተያይዟል</item>
+        <item quantity="other">%1$d ፎቶዎች ተያይዘዋል</item>
+    </plurals>
+    <plurals name="ui_apply_providers">
+        <item quantity="one">ይተግብሩ (%1$d አገልግሎት ሰጪ)</item>
+        <item quantity="other">ይተግብሩ (%1$d አገልግሎት ሰጪዎች)</item>
+    </plurals>
+    <plurals name="ui_view_all_reviews">
+        <item quantity="one">%1$d ግምገማ ይመልከቱ →</item>
+        <item quantity="other">ሁሉንም %1$d ግምገማዎች ይመልከቱ →</item>
+    </plurals>
+    <plurals name="ui_proposal_count">
+        <item quantity="one">የዋጋ ሀሳብ (%1$d)</item>
+        <item quantity="other">የዋጋ ሀሳቦች (%1$d)</item>
+    </plurals>
+</resources>

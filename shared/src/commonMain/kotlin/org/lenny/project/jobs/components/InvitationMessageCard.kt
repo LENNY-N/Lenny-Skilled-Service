@@ -1,5 +1,10 @@
 package org.lenny.project.jobs.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_add_anything_you_d_like_the_provider_to_know_before_responding
+import lenny.shared.generated.resources.jobs_e_g_please_bring_standard_1_5_inch_p_trap_fittings
+import lenny.shared.generated.resources.jobs_message_to_provider_optional
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -33,7 +38,7 @@ fun InvitationMessageCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Message to Provider — Optional",
+                    text = stringResource(Res.string.jobs_message_to_provider_optional),
                     modifier = Modifier.weight(1f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -61,7 +66,7 @@ fun InvitationMessageCard(
                 maxLines = 6,
                 placeholder = {
                     Text(
-                        text = "Add anything you'd like the provider to know before responding...",
+                        text = stringResource(Res.string.jobs_add_anything_you_d_like_the_provider_to_know_before_responding),
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
                         color = secondaryText
@@ -83,7 +88,7 @@ fun InvitationMessageCard(
             )
 
             Text(
-                text = "e.g. Please bring standard 1.5-inch P-trap fittings.",
+                text = stringResource(Res.string.jobs_e_g_please_bring_standard_1_5_inch_p_trap_fittings),
                 fontSize = 10.sp,
                 color = secondaryText
             )

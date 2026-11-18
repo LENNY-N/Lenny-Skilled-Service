@@ -1,0 +1,11 @@
+<resources>
+    <string name="language_select_title">App language</string>
+    <string name="language_select_description">Choose the language used throughout the app.</string>
+    <string name="language_english_native">English</string>
+    <string name="language_loading">Loading your language preference…</string>
+    <string name="language_saving">Saving language…</string>
+    <string name="language_load_failed">Unable to load your language preference. Your current language is still available. Please retry.</string>
+    <string name="language_save_failed">Unable to save the language. Your previous language has been kept. Please retry.</string>
+    <string name="language_cache_failed">Your account language was saved, but it could not be saved on this device. Please retry.</string>
+    <string name="language_change_description">Change app language. Current language: %1$s</string>
+</resources>

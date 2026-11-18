@@ -1,5 +1,10 @@
 package org.lenny.project.setup.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.setup_edit_qualification
+import lenny.shared.generated.resources.setup_issued_value
+import lenny.shared.generated.resources.setup_remove_qualification
+import lenny.shared.generated.resources.setup_view_document_pdf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +80,7 @@ fun QualificationCard(
                 )
 
                 Text(
-                    text = "Issued $issueYear",
+                    text = stringResource(Res.string.setup_issued_value, issueYear),
                     fontSize = 11.sp,
                     color = secondaryText
                 )
@@ -87,7 +92,7 @@ fun QualificationCard(
             ) {
                 Icon(
                     painter = painterResource(Res.drawable.edit_icon),
-                    contentDescription = "Edit qualification",
+                    contentDescription = stringResource(Res.string.setup_edit_qualification),
                     tint = secondaryText,
                     modifier = Modifier.size(17.dp)
                 )
@@ -99,7 +104,7 @@ fun QualificationCard(
             ) {
                 Icon(
                     painter = painterResource(Res.drawable.delete_icon),
-                    contentDescription = "Remove qualification",
+                    contentDescription = stringResource(Res.string.setup_remove_qualification),
                     tint = secondaryText,
                     modifier = Modifier.size(17.dp)
                 )
@@ -127,7 +132,7 @@ fun QualificationCard(
                 )
 
                 Text(
-                    text = "View Document (PDF)",
+                    text = stringResource(Res.string.setup_view_document_pdf),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = primary

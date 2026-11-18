@@ -1,0 +1,121 @@
+package org.lenny.project.jobs
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import lenny.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+import org.lenny.project.jobs.components.*
+import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.jobs.presentation.*
+import org.lenny.project.theme.*
+
+@Composable
+fun JobsScreen(
+    role: JobsRole,
+    viewModel: JobsViewModel,
+    onJobClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnJobClick by rememberUpdatedState(onJobClick)
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is JobsEffect.OpenJob -> currentOnJobClick(effect.jobId)
+            }
+        }
+    }
+    JobsContent(state, role, viewModel::onEvent, modifier)
+}
+
+@Composable
+fun JobsContent(
+    state: JobsUiState,
+    role: JobsRole,
+    onEvent: (JobsUiEvent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(modifier = modifier.fillMaxSize(), color = background) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.jobs_list_title), color = text, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Text(
+                    stringResource(if (role == JobsRole.CUSTOMER) Res.string.jobs_list_customer_intro else Res.string.jobs_list_provider_intro),
+                    color = secondaryText, fontSize = 13.sp
+                )
+                JobsTabRow(
+                    selectedTab = state.selectedTab,
+                    counts = state.jobs.groupingBy { it.kind }.eachCount(),
+                    onTabSelected = { onEvent(JobsUiEvent.TabSelected(it)) }
+                )
+            }
+            when {
+                state.isLoading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = primary)
+                }
+                state.loadFailed -> JobsLoadError({ onEvent(JobsUiEvent.Retry) }, Modifier.weight(1f))
+                state.visibleJobs.isEmpty() -> JobsEmptyState(role, state.selectedTab, Modifier.weight(1f))
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(state.visibleJobs, key = { it.id }) { job ->
+                        if (role == JobsRole.CUSTOMER) {
+                            CustomerJobRequestCard(job, onClick = { onEvent(JobsUiEvent.JobClicked(job.id)) })
+                        } else {
+                            ProviderJobRequestCard(job, onClick = { onEvent(JobsUiEvent.JobClicked(job.id)) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun JobsLoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(stringResource(Res.string.jobs_list_load_failed), color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = onRetry) { Text(stringResource(Res.string.jobs_list_retry)) }
+    }
+}
+
+@Composable
+private fun JobsEmptyState(role: JobsRole, tab: JobsTab, modifier: Modifier = Modifier) {
+    val title = when {
+        role == JobsRole.CUSTOMER && tab == JobsTab.INVITED -> Res.string.jobs_list_customer_invited_empty
+        role == JobsRole.CUSTOMER -> Res.string.jobs_list_customer_posted_empty
+        tab == JobsTab.INVITED -> Res.string.jobs_list_provider_invited_empty
+        else -> Res.string.jobs_list_provider_posted_empty
+    }
+    val hint = when {
+        role == JobsRole.CUSTOMER && tab == JobsTab.INVITED -> Res.string.jobs_list_customer_invited_hint
+        role == JobsRole.CUSTOMER -> Res.string.jobs_list_customer_posted_hint
+        tab == JobsTab.INVITED -> Res.string.jobs_list_provider_invited_hint
+        else -> Res.string.jobs_list_provider_posted_hint
+    }
+    Column(
+        modifier.fillMaxWidth().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(stringResource(title), color = text, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(hint), color = secondaryText, style = MaterialTheme.typography.bodyMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}

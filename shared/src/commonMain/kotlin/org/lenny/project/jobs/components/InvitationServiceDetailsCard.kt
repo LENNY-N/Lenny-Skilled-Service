@@ -1,5 +1,7 @@
 package org.lenny.project.jobs.components
 
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -44,7 +46,7 @@ fun InvitationServiceDetailsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Service Details",
+                    text = stringResource(Res.string.home_service_details),
                     modifier = Modifier.weight(1f),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -52,7 +54,7 @@ fun InvitationServiceDetailsCard(
                 )
                 IconText(
                     icon = Res.drawable.edit_icon,
-                    text = "Edit",
+                    text = stringResource(Res.string.jobs_edit),
                     fontSize = 11,
                     textColor = primary,
                     tint = primary,
@@ -86,7 +88,7 @@ fun InvitationServiceDetailsCard(
                 }
 
                 Text(
-                    text = draft.title.ifBlank { "Untitled Service" },
+                    text = draft.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = text
@@ -95,7 +97,7 @@ fun InvitationServiceDetailsCard(
 
             // Description
             if (draft.description.isNotBlank()) {
-                InvitationSectionLabel("DESCRIPTION")
+                InvitationSectionLabel(stringResource(Res.string.jobs_description))
                 InvitationValueBox {
                     Text(
                         text = draft.description,
@@ -110,8 +112,8 @@ fun InvitationServiceDetailsCard(
             InvitationValueBox {
                 InvitationDetailLine(
                     icon = Res.drawable.calendar_icon,
-                    label = "Preferred Schedule",
-                    value = "${draft.preferredDate} · ${draft.timeWindow}"
+                    label = stringResource(Res.string.jobs_preferred_schedule),
+                    value = "${localizedOptionLabel(draft.preferredDate)} · ${localizedOptionLabel(draft.timeWindow)}"
                 )
             }
 
@@ -119,10 +121,10 @@ fun InvitationServiceDetailsCard(
             InvitationValueBox {
                 InvitationDetailLine(
                     icon = Res.drawable.time_icon,
-                    label = "Urgency Level",
+                    label = stringResource(Res.string.home_urgency_level),
                     value = when (draft.urgency) {
-                        "Normal" -> "Normal (24–48 hrs)"
-                        "Urgent" -> "Urgent (< 24 hrs)"
+                        "Normal" -> stringResource(Res.string.jobs_normal_24_48_hrs)
+                        "Urgent" -> stringResource(Res.string.jobs_urgent_24_hrs)
                         else -> draft.urgency
                     }
                 )
@@ -132,9 +134,9 @@ fun InvitationServiceDetailsCard(
             InvitationValueBox {
                 InvitationDetailLine(
                     icon = Res.drawable.cash_icon,
-                    label = "Estimated Budget",
-                    value = "ETB ${draft.budgetMin} – ${draft.budgetMax}",
-                    detail = "Diagnostic & initial labor"
+                    label = stringResource(Res.string.jobs_estimated_budget),
+                    value = stringResource(Res.string.jobs_etb_value_value, draft.budgetMin, draft.budgetMax),
+                    detail = stringResource(Res.string.jobs_diagnostic_initial_labor)
                 )
             }
 
@@ -142,14 +144,14 @@ fun InvitationServiceDetailsCard(
             InvitationValueBox {
                 InvitationDetailLine(
                     icon = Res.drawable.main_location_icon,
-                    label = "Service Area",
+                    label = stringResource(Res.string.home_service_area),
                     value = draft.area
                 )
 
                 Spacer(Modifier.height(7.dp))
 
                 Text(
-                    text = "Exact street address and contact details are kept private and only shared once booking agreement is reached.",
+                    text = stringResource(Res.string.jobs_exact_street_address_and_contact_details_are_kept_private_and_only_shared_o),
                     fontSize = 10.sp,
                     lineHeight = 15.sp,
                     color = secondaryText

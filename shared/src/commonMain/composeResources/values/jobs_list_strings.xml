@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jobs_list_title">My jobs</string>
+    <string name="jobs_list_invited">Invited</string>
+    <string name="jobs_list_posted">Posted</string>
+    <string name="jobs_list_tab_count">%1$s (%2$d)</string>
+    <string name="jobs_list_customer_intro">Keep track of your direct invitations and posted requests.</string>
+    <string name="jobs_list_provider_intro">Review direct invitations and publicly posted requests.</string>
+    <string name="jobs_list_customer_invited_empty">No invitations sent yet</string>
+    <string name="jobs_list_customer_posted_empty">No jobs posted yet</string>
+    <string name="jobs_list_provider_invited_empty">No invitations received yet</string>
+    <string name="jobs_list_provider_posted_empty">No posted jobs available yet</string>
+    <string name="jobs_list_customer_invited_hint">Requests you send directly to a provider will appear here.</string>
+    <string name="jobs_list_customer_posted_hint">Your public job requests will appear here after you post them.</string>
+    <string name="jobs_list_provider_invited_hint">Requests addressed to you will appear here.</string>
+    <string name="jobs_list_provider_posted_hint">Public customer requests available to review will appear here.</string>
+    <string name="jobs_list_load_failed">Couldn’t load your jobs. Please try again.</string>
+    <string name="jobs_list_retry">Try again</string>
+    <string name="jobs_list_waiting">Awaiting response</string>
+    <string name="jobs_list_received">Invitation received</string>
+    <string name="jobs_list_open">Open for proposals</string>
+    <string name="jobs_list_to_provider">Invited provider: %1$s</string>
+    <string name="jobs_list_from_customer">Customer: %1$s</string>
+    <string name="jobs_list_your_budget">Your budget</string>
+    <string name="jobs_list_customer_budget">Customer budget</string>
+    <string name="jobs_list_budget_range">ETB %1$s–%2$s</string>
+    <string name="jobs_list_budget_from">From ETB %1$s</string>
+    <string name="jobs_list_budget_up_to">Up to ETB %1$s</string>
+    <string name="jobs_list_not_specified">Not specified</string>
+    <string name="jobs_list_provider_pending">Waiting for provider proposals</string>
+    <string name="jobs_list_details">Request details</string>
+    <string name="jobs_list_missing">This request is no longer available.</string>
+    <string name="jobs_list_back">Back</string>
+    <string name="jobs_list_schedule">Preferred schedule</string>
+    <string name="jobs_list_invitation_message">Invitation message</string>
+</resources>

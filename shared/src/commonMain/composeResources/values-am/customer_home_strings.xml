@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="customer_home_title">መነሻ</string>
+    <string name="customer_home_greeting">ሰላም</string>
+    <string name="customer_home_greeting_name">ሰላም፣ %1$s</string>
+    <string name="customer_home_location_missing">አካባቢ አልተመረጠም</string>
+    <string name="customer_home_location_description">አካባቢ</string>
+    <string name="customer_home_profile_failed">የግል ማህደርዎን መረጃ ማዘመን አልተቻለም።</string>
+    <string name="customer_home_categories_failed">ምድቦችን መጫን አልተቻለም።</string>
+    <string name="customer_home_categories_empty">በአሁኑ ጊዜ ምድቦች የሉም።</string>
+    <string name="customer_home_categories_loading">ምድቦች እየተጫኑ ናቸው…</string>
+    <string name="customer_home_retry">እንደገና ይሞክሩ</string>
+    <string name="customer_home_current_jobs">የአሁን ሥራዎች</string>
+    <string name="customer_home_see_all">ሁሉንም ይመልከቱ</string>
+    <string name="customer_home_help_title">በምን እንርዳዎ?</string>
+    <string name="customer_home_find_provider">አገልግሎት ሰጪ ያግኙ</string>
+    <string name="customer_home_find_description">በአካባቢዎ ያሉ የተረጋገጡ ባለሙያዎችን ያስሱ።</string>
+    <string name="customer_home_explore">ያስሱ →</string>
+    <string name="customer_home_post_job">ሥራ ያስተዋውቁ</string>
+    <string name="customer_home_post_description">ፍላጎትዎን ይግለጹና የዋጋ ሀሳቦችን በፍጥነት ያግኙ።</string>
+    <string name="customer_home_start_post">ማስተዋወቅ ይጀምሩ →</string>
+</resources>

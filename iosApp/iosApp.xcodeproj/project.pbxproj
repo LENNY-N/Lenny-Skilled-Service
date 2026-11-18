@@ -6,6 +6,19 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+        A10000000000000000000001 = {isa = PBXBuildFile; productRef = A10000000000000000000002; };
+/* End PBXBuildFile section */
+/* Begin XCRemoteSwiftPackageReference section */
+        A10000000000000000000003 = {
+            isa = XCRemoteSwiftPackageReference;
+            repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+            requirement = { kind = upToNextMajorVersion; minimumVersion = 10.1.0; };
+        };
+/* End XCRemoteSwiftPackageReference section */
+/* Begin XCSwiftPackageProductDependency section */
+        A10000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = A10000000000000000000003; productName = GoogleSignIn; };
+/* End XCSwiftPackageProductDependency section */
 /* Begin PBXFileReference section */
 		33470474DADE89DE6CDC4639 /* Lenny.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lenny.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -41,6 +54,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                A10000000000000000000001,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,6 +100,7 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+                A10000000000000000000002,
 			);
 			productName = iosApp;
 			productReference = 33470474DADE89DE6CDC4639 /* Lenny.app */;
@@ -117,7 +132,8 @@
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6FFD90CFC3AA4AAAB2DE7B45 /* Products */;
-			projectDirPath = "";
+			packageReferences = (A10000000000000000000003,);
+            projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				3ADDBB4FBDFA5C7DF41A5AC2 /* iosApp */,

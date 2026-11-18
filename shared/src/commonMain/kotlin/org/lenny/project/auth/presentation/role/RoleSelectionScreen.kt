@@ -1,5 +1,20 @@
 package org.lenny.project.auth.presentation.role
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.auth_back_arrow
+import lenny.shared.generated.resources.auth_choose_the_option_that_best_describes_you
+import lenny.shared.generated.resources.auth_customer
+import lenny.shared.generated.resources.auth_find_skilled_providers_or_post_a_job_and_receive_proposals
+import lenny.shared.generated.resources.auth_get_quotes_verified_trades
+import lenny.shared.generated.resources.auth_grow_your_professional_trade
+import lenny.shared.generated.resources.auth_how_would_you_like_to_use_the_app
+import lenny.shared.generated.resources.auth_i_need_a_service
+import lenny.shared.generated.resources.auth_i_provide_services
+import lenny.shared.generated.resources.auth_log_in
+import lenny.shared.generated.resources.auth_receive_service_requests_find_available_jobs_and_submit_proposals
+import lenny.shared.generated.resources.auth_service_provider
+import lenny.shared.generated.resources.auth_value_icon
+import lenny.shared.generated.resources.signup_have_account
 import org.lenny.project.auth.AuthFooter
 import org.lenny.project.theme.background
 
@@ -43,7 +58,7 @@ fun RoleSelectionScreen(
         Spacer(Modifier.height(90.dp))
 
         Text(
-            text = "How would you like to use the app?",
+            text = stringResource(Res.string.auth_how_would_you_like_to_use_the_app),
             fontSize = 22.sp,
             lineHeight = 26.sp,
             fontWeight = FontWeight.SemiBold,
@@ -53,7 +68,7 @@ fun RoleSelectionScreen(
         Spacer(Modifier.height(10.dp))
 
         Text(
-            text = "Choose the option that best describes you.",
+            text = stringResource(Res.string.auth_choose_the_option_that_best_describes_you),
             fontSize = 13.sp,
             color = secondaryText
         )
@@ -62,10 +77,10 @@ fun RoleSelectionScreen(
 
         RoleCard(
             symbol = Res.drawable.search_icon,
-            label = "Customer",
-            title = "I need a service",
-            description = "Find skilled providers or post a job and receive proposals.",
-            bottomText = "Get quotes & verified trades",
+            label = stringResource(Res.string.auth_customer),
+            title = stringResource(Res.string.auth_i_need_a_service),
+            description = stringResource(Res.string.auth_find_skilled_providers_or_post_a_job_and_receive_proposals),
+            bottomText = stringResource(Res.string.auth_get_quotes_verified_trades),
             onClick = onCustomerClick
         )
 
@@ -73,10 +88,10 @@ fun RoleSelectionScreen(
 
         RoleCard(
             symbol = Res.drawable.provider_icon,
-            label = "Service Provider",
-            title = "I provide services",
-            description = "Receive service requests, find available jobs and submit proposals.",
-            bottomText = "Grow your professional trade",
+            label = stringResource(Res.string.auth_service_provider),
+            title = stringResource(Res.string.auth_i_provide_services),
+            description = stringResource(Res.string.auth_receive_service_requests_find_available_jobs_and_submit_proposals),
+            bottomText = stringResource(Res.string.auth_grow_your_professional_trade),
             onClick = onProviderClick
         )
 
@@ -84,8 +99,8 @@ fun RoleSelectionScreen(
         Spacer(Modifier.height(30.dp))
 
         AuthFooter(
-            prefix = "Already have an account?",
-            action = "Log in",
+            prefix = stringResource(Res.string.signup_have_account),
+            action = stringResource(Res.string.auth_log_in),
             onClick = onLoginClick
         )
 
@@ -119,7 +134,7 @@ private fun RoleCard(
 
             Icon(
                 painter= painterResource(symbol),
-                "$label icon",
+                stringResource(Res.string.auth_value_icon, label),
                 modifier=Modifier.size(43.dp),
                 tint = Color.Unspecified
             )
@@ -173,7 +188,7 @@ private fun RoleCard(
 
             Icon(
                 painter = painterResource(Res.drawable.arrow),
-                "back arrow",
+                stringResource(Res.string.auth_back_arrow),
                 modifier = Modifier.size(12.dp),
                 tint = secondaryText
             )

@@ -1,5 +1,10 @@
 package org.lenny.project.jobs.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_active
+import lenny.shared.generated.resources.jobs_success
+import lenny.shared.generated.resources.Res
+
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,7 +23,6 @@ import androidx.compose.ui.unit.sp
 
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-
 import org.lenny.project.theme.*
 
 @Composable
@@ -54,7 +58,7 @@ fun ConfirmationSuccessIcon(
     ) {
         Icon(
             painter = painterResource(icon),
-            contentDescription = "Success",
+            contentDescription = stringResource(Res.string.jobs_success),
             modifier = Modifier.size((size * 0.52f).dp),
             tint = Color.White
         )
@@ -185,7 +189,7 @@ fun ConfirmationStepList(
                                 shape = RoundedCornerShape(4.dp)
                             ) {
                                 Text(
-                                    text = "ACTIVE",
+                                    text = stringResource(Res.string.jobs_active),
                                     modifier = Modifier.padding(
                                         horizontal = 6.dp,
                                         vertical = 3.dp

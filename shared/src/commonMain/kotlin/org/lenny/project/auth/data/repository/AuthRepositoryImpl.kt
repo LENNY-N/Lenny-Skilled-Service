@@ -1,11 +1,12 @@
 package org.lenny.project.auth.data.repository
 
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.ContentConvertException
+import kotlinx.coroutines.flow.first
+import org.lenny.project.auth.core.session.SessionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
@@ -13,11 +14,9 @@ import kotlinx.serialization.json.Json
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.dto.LoginRequest
 import org.lenny.project.auth.data.dto.LoginResponse
-import org.lenny.project.auth.data.dto.RefreshRequest
 import org.lenny.project.auth.data.dto.RegistrationProblem
 import org.lenny.project.auth.data.dto.SignUpRequest
 import org.lenny.project.auth.data.dto.SignUpResponse
-import org.lenny.project.auth.data.dto.UserDto
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.data.remote.toDomain
 import org.lenny.project.auth.domain.model.AuthSession
@@ -29,7 +28,8 @@ import org.lenny.project.auth.domain.repository.AuthRepository
 
 internal class AuthRepositoryImpl(
     private val service: Service,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val googleAuthDiagnostic: (String) -> Unit = { println(it) }
 ) : AuthRepository {
 
     private val json = Json {
@@ -92,6 +92,69 @@ internal class AuthRepositoryImpl(
     }
 
 
+    override suspend fun loginWithGoogle(
+        idToken: String,
+        requestedRole: org.lenny.project.auth.domain.model.AccountRole?
+    ): LoginResult {
+        if (idToken.isBlank() || idToken.length > 8192 ||
+            requestedRole == org.lenny.project.auth.domain.model.AccountRole.ADMIN
+        ) return LoginResult.Failure.INVALID_INPUT
+        var stage = "backend_request"
+        return try {
+            val response = service.authenticateWithGoogle(
+                org.lenny.project.auth.data.dto.GoogleAuthRequest(
+                    idToken = idToken,
+                    requestedRole = requestedRole?.name
+                )
+            )
+            googleAuthDiagnostic("GoogleAuth: HTTP ${response.status.value}")
+            if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created) {
+                stage = "response_decode"
+                val decoded = response.body<LoginResponse>()
+                stage = "user_mapping"
+                val result = decoded.toLoginSuccess()
+                if (result.user.status != org.lenny.project.auth.domain.model.AccountStatus.ACTIVE) {
+                    googleAuthDiagnostic("GoogleAuth: account_restricted")
+                    LoginResult.Failure.INVALID_CREDENTIALS
+                } else {
+                    stage = "session_save"
+                    sessionManager.saveSession(result.user, result.session)
+                    googleAuthDiagnostic("GoogleAuth: session_saved")
+                    result
+                }
+            } else {
+                stage = "backend_error_response"
+                // Never log response bodies, token claims, user fields, or exception messages.
+                // A UUID request ID can be correlated with server logs without exposing credentials.
+                val problem = try {
+                    json.decodeFromString<RegistrationProblem>(response.bodyAsText())
+                } catch (_: SerializationException) {
+                    null
+                }
+                val requestId = problem?.requestId?.takeIf {
+                    it.matches(Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))
+                }
+                googleAuthDiagnostic("GoogleAuth: backend_rejected" +
+                    (requestId?.let { "; requestId=$it" } ?: ""))
+                when {
+                    response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.NotFound ->
+                        LoginResult.Failure.INVALID_CREDENTIALS
+                    response.status == HttpStatusCode.BadRequest && problem?.code == "request.validation_failed" ->
+                        LoginResult.Failure.INVALID_INPUT
+                    else -> LoginResult.Failure.UNEXPECTED_ERROR
+                }
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: IOException) {
+            googleAuthDiagnostic("GoogleAuth: failed stage=$stage; type=${exception::class.simpleName}")
+            LoginResult.Failure.NETWORK_FAILURE
+        } catch (exception: Exception) {
+            googleAuthDiagnostic("GoogleAuth: failed stage=$stage; type=${exception::class.simpleName}")
+            LoginResult.Failure.UNEXPECTED_ERROR
+        }
+    }
+
     private suspend fun register(
         request: suspend () -> HttpResponse
     ): SignUpResult = try {
@@ -147,119 +210,9 @@ internal class AuthRepositoryImpl(
                 SignUpResult.Failure.UNEXPECTED_ERROR
         }
     }
-    override suspend fun restoreSession(): User? {
+    override suspend fun restoreSession(): User? =
+        (sessionManager.sessionState.first { it != SessionState.Loading } as? SessionState.Authenticated)?.user
 
-        val session = sessionManager.restoreSession()
-            ?: return null
-
-        // ── Fast path: access token is still valid ──────────────────────────
-        // Skip the network call entirely; return the user from local storage.
-        if (session.isAccessTokenValid()) {
-            val cachedUser = sessionManager.restoreUser()
-            if (cachedUser != null) {
-                // Warm up the in-memory user so the rest of the app can read it.
-                sessionManager.saveSession(cachedUser, session)
-                return cachedUser
-            }
-            // No cached user (e.g. first install after adding this feature):
-            // fall through to the network path below.
-        }
-
-        // ── Refresh path: access token expired but refresh token is still valid ─
-        // Go straight to /refresh — skip the doomed /me → 401 round-trip.
-        if (!session.isAccessTokenValid() && session.isRefreshTokenValid()) {
-            return refreshSession(session)
-        }
-
-        // ── Full network path: refresh token also expired or unknown format ──
-        // This is the original /me → (optional /refresh) path, kept as a
-        // safe fallback for edge cases (e.g. unparseable expiry strings).
-        val response = sessionRequest {
-            service.getMe()
-        }
-
-        return when (response.status) {
-
-            HttpStatusCode.OK -> {
-                val user = response.body<UserDto>().toDomain()
-                sessionManager.saveSession(user, session)
-                user
-            }
-
-            HttpStatusCode.Unauthorized -> {
-                refreshSession(session)
-            }
-
-            else -> {
-                error(
-                    "Session restoration failed: ${response.status}"
-                )
-            }
-        }
-    }
-
-    private suspend fun refreshSession(
-        session: AuthSession
-    ): User? {
-
-        val response = sessionRequest {
-            service.refresh(
-                RefreshRequest(
-                    refreshToken = session.refreshToken
-                )
-            )
-        }
-
-        return when (response.status) {
-
-            HttpStatusCode.OK -> {
-
-                val result = response.body<LoginResponse>()
-
-                val user = result.user.toDomain()
-
-                val updatedSession = AuthSession(
-                    tokenType = result.tokenType,
-                    accessToken = result.accessToken,
-                    accessTokenExpiresAt = result.accessTokenExpiresAt,
-                    refreshToken = result.refreshToken,
-                    refreshTokenExpiresAt = result.refreshTokenExpiresAt
-                )
-
-                sessionManager.saveSession(
-                    user = user,
-                    session = updatedSession
-                )
-
-                user
-            }
-
-            HttpStatusCode.Unauthorized -> {
-                sessionManager.clearSession()
-                null
-            }
-
-            else -> {
-                error(
-                    "Session refresh failed: ${response.status}"
-                )
-            }
-        }
-    }
-
-    private suspend fun sessionRequest(
-        request: suspend () -> HttpResponse
-    ): HttpResponse {
-        return try {
-            request()
-        } catch (exception: ClientRequestException) {
-            if (exception.response.status == HttpStatusCode.Unauthorized) {
-                exception.response
-            } else {
-                throw exception
-            }
-        }
-    }
     private fun SignUpResponse.toSuccess(): SignUpResult.Success =
         SignUpResult.Success(
             user = user.toDomain(),

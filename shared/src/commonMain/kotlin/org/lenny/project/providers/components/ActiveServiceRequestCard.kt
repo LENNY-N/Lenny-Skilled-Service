@@ -1,5 +1,12 @@
 package org.lenny.project.providers.components
 
+import lenny.shared.generated.resources.providers_default_request_title
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_active_service_request
+import lenny.shared.generated.resources.providers_edit_request
+import lenny.shared.generated.resources.providers_plumbing_service_inquiry
+import lenny.shared.generated.resources.providers_urgency_value
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +79,7 @@ fun ActiveServiceRequestCard(
             ) {
                 Column(Modifier.weight(0.6f)) {
                     Text(
-                        text = "ACTIVE SERVICE REQUEST",
+                        text = stringResource(Res.string.providers_active_service_request),
                         modifier = Modifier,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -81,8 +88,7 @@ fun ActiveServiceRequestCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = draft.title.ifBlank {
-                            "Kitchen Sink Leak \n" +
-                                    " Repair"
+                            stringResource(Res.string.providers_default_request_title)
                         },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -113,7 +119,7 @@ fun ActiveServiceRequestCard(
                     Spacer(modifier = Modifier.width(2.dp))
 
                     Text(
-                        "Edit Request",
+                        stringResource(Res.string.providers_edit_request),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary
@@ -123,7 +129,7 @@ fun ActiveServiceRequestCard(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = draft.description.ifBlank { "Plumbing Service inquiry" },
+                text = draft.description.ifBlank { stringResource(Res.string.providers_plumbing_service_inquiry) },
                 fontSize = 12.sp,
                 color = text
             )
@@ -189,7 +195,7 @@ fun ActiveServiceRequestCard(
                 )
 
                 Text(
-                    text = "Urgency: ${draft.urgency}",
+                    text = stringResource(Res.string.providers_urgency_value, localizedOptionLabel(draft.urgency)),
                     fontSize = 11.sp,
                     color = text
                 )

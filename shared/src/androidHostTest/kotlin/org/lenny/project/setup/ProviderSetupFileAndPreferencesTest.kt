@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.lifecycle.viewModelScope
@@ -14,6 +15,7 @@ import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.lenny.project.auth.core.preferences.*
+import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.setup.domain.model.*
 import org.lenny.project.setup.presentation.providerprofile.components.*
 import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
@@ -22,7 +24,7 @@ import kotlin.test.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProviderSetupFileAndPreferencesTest {
     @Test
-    fun selectedDocumentsAreValidatedReplacedAndMockSubmittedWithoutUpload() = runTest {
+    fun selectedDocumentsAreValidatedReplacedAndUploadedBeforeCompletion() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val file = File.createTempFile("provider-document-", ".pdf").apply { writeText("%PDF-test-document") }
         val invalid = File.createTempFile("provider-invalid-", ".exe").apply { writeText("invalid") }
@@ -50,13 +52,57 @@ class ProviderSetupFileAndPreferencesTest {
             assertEquals(ProviderDocumentKind.QUALIFICATION, model.uiState.value.verification.supportingDocuments.first().kind)
             model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
             model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
-            advanceUntilIdle()
-            assertEquals(1, repo.mockFinishes)
-            assertEquals(0, repo.uploads)
+            model.uiState.first { !it.verification.isSubmitting }
+            assertEquals(1, repo.finishes)
+            assertEquals(1, repo.uploads)
+            assertEquals(10, repo.uploadedEvidence.size)
+            assertEquals("application/pdf", repo.uploadedEvidence.first().mimeType)
+            assertEquals("%PDF-test-document", repo.uploadedEvidence.first().bytes.decodeToString())
             assertEquals(ProviderSetupNavigation.Finished, model.takeNavigation())
         } finally {
             model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain()
             file.delete(); invalid.delete()
+        }
+    }
+
+    @Test
+    fun failedUploadCannotFinishAndConfirmedUploadIsReusedWhenCompletionRetries() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val file = File.createTempFile("provider-retry-", ".pdf").apply { writeText("%PDF-test-document") }
+        val repo = ProviderSetupFakeRepository().apply {
+            profile = ProviderProfessionalProfile("Sara Tadesse", "provider@example.com", null, 4,
+                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.")
+            progress = ProviderSetupProgress(ProviderSetupStep.VERIFICATION)
+            failUpload = true
+            failCompletion = true
+        }
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+        try {
+            advanceUntilIdle()
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.IDENTITY, PlatformFile(file)))
+            model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
+            model.uiState.first { !it.verification.isSubmitting }
+            assertEquals(1, repo.uploads)
+            assertEquals(0, repo.finishes)
+            assertNull(model.takeNavigation())
+            assertFalse(model.uiState.value.verification.isSubmitting)
+            assertNotNull(model.uiState.value.verification.error)
+            repo.failUpload = false
+            model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
+            model.uiState.first { !it.verification.isSubmitting }
+            assertEquals(2, repo.uploads)
+            assertEquals(1, repo.finishes)
+            assertEquals(ProviderSetupStep.VERIFICATION, repo.progress.step)
+            assertNull(model.takeNavigation())
+            repo.failCompletion = false
+            model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
+            model.uiState.first { !it.verification.isSubmitting }
+            assertEquals(2, repo.uploads)
+            assertEquals(2, repo.finishes)
+            assertEquals(ProviderSetupNavigation.Finished, model.takeNavigation())
+        } finally {
+            model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain()
+            file.delete()
         }
     }
 
@@ -94,7 +140,7 @@ class ProviderSetupFileAndPreferencesTest {
     }
 
     @Test
-    fun providerDefaultsExperienceAndCompletionPersistPerAccountAndDoNotOverwriteCustomerKeys() = runTest {
+    fun providerDefaultsAndExperiencePersistPerAccountAndDoNotOverwriteCustomerKeys() = runTest {
         // The Android DataStore disk implementation relies on POSIX replacement renames,
         // which cannot be exercised by this Windows JVM host. Test the real preference
         // implementations against a snapshot-capable DataStore contract instead.
@@ -110,18 +156,22 @@ class ProviderSetupFileAndPreferencesTest {
             val draft = ProviderExperienceDraft("Portfolio", listOf(ProviderQualification("Certificate", "TVET")),
                 listOf(ProviderPreviousWork("Renovation", "Pipe installation")))
             provider.saveExperienceDraft("one", draft)
-            provider.setMockCompleted("one", true)
             app.saveProviderSetupStep("one", ProviderSetupStep.EXPERIENCE)
+            assertFalse(app.isSetupComplete("one", AccountRole.CUSTOMER))
+            assertFalse(app.isSetupComplete("one", AccountRole.SERVICE_PROVIDER))
+            app.setSetupComplete("one", AccountRole.CUSTOMER, true)
             val restoredStore = ProviderTestPreferencesStore(store.data.value)
             val reopened = ProviderSetupPreferencesImpl(restoredStore)
+            val reopenedApp = AppPreferencesImpl(restoredStore)
             assertEquals(providerDefaults, reopened.getDefaults("one"))
             assertEquals(draft, reopened.getExperienceDraft("one"))
-            assertTrue(reopened.isMockCompleted("one"))
-            assertEquals(ProviderSetupStep.EXPERIENCE, AppPreferencesImpl(restoredStore).getProviderSetupStep("one"))
+            assertEquals(ProviderSetupStep.EXPERIENCE, reopenedApp.getProviderSetupStep("one"))
+            assertTrue(reopenedApp.isSetupComplete("one", AccountRole.CUSTOMER))
+            assertFalse(reopenedApp.isSetupComplete("one", AccountRole.SERVICE_PROVIDER))
+            assertFalse(reopenedApp.isSetupComplete("two", AccountRole.CUSTOMER))
             assertEquals(CustomerSetupDefaults("en", ServiceArea("yeka", "Yeka")), customer.getDefaults("one"))
             assertEquals(ProviderSetupDefaults(), reopened.getDefaults("two"))
             assertEquals(ProviderExperienceDraft(), reopened.getExperienceDraft("two"))
-            assertFalse(reopened.isMockCompleted("two"))
             assertNull(app.getProviderSetupStep("two"))
         }
     }

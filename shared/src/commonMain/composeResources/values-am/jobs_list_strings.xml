@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jobs_list_title">የእኔ ሥራዎች</string>
+    <string name="jobs_list_invited">ግብዣዎች</string>
+    <string name="jobs_list_posted">የተለጠፉ</string>
+    <string name="jobs_list_tab_count">%1$s (%2$d)</string>
+    <string name="jobs_list_customer_intro">ቀጥታ ግብዣዎችዎን እና የለጠፏቸውን ጥያቄዎች ይከታተሉ።</string>
+    <string name="jobs_list_provider_intro">ቀጥታ ግብዣዎችን እና በይፋ የተለጠፉ ጥያቄዎችን ይመልከቱ።</string>
+    <string name="jobs_list_customer_invited_empty">እስካሁን ግብዣ አልላኩም</string>
+    <string name="jobs_list_customer_posted_empty">እስካሁን ሥራ አልለጠፉም</string>
+    <string name="jobs_list_provider_invited_empty">እስካሁን ግብዣ አልደረሰዎትም</string>
+    <string name="jobs_list_provider_posted_empty">እስካሁን የተለጠፈ ሥራ የለም</string>
+    <string name="jobs_list_customer_invited_hint">በቀጥታ ለአገልግሎት ሰጪ የሚልኳቸው ጥያቄዎች እዚህ ይታያሉ።</string>
+    <string name="jobs_list_customer_posted_hint">በይፋ የሚለጥፏቸው የሥራ ጥያቄዎች እዚህ ይታያሉ።</string>
+    <string name="jobs_list_provider_invited_hint">ለእርስዎ የተላኩ ጥያቄዎች እዚህ ይታያሉ።</string>
+    <string name="jobs_list_provider_posted_hint">ለመመልከት የሚገኙ ይፋዊ የደንበኛ ጥያቄዎች እዚህ ይታያሉ።</string>
+    <string name="jobs_list_load_failed">ሥራዎችዎን መጫን አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="jobs_list_retry">እንደገና ይሞክሩ</string>
+    <string name="jobs_list_waiting">ምላሽ በመጠባበቅ ላይ</string>
+    <string name="jobs_list_received">ግብዣ ደርሷል</string>
+    <string name="jobs_list_open">የዋጋ ሀሳቦችን እየተቀበለ ነው</string>
+    <string name="jobs_list_to_provider">የተጋበዘ አገልግሎት ሰጪ፦ %1$s</string>
+    <string name="jobs_list_from_customer">ደንበኛ፦ %1$s</string>
+    <string name="jobs_list_your_budget">የእርስዎ በጀት</string>
+    <string name="jobs_list_customer_budget">የደንበኛ በጀት</string>
+    <string name="jobs_list_budget_range">ብር %1$s–%2$s</string>
+    <string name="jobs_list_budget_from">ከብር %1$s ጀምሮ</string>
+    <string name="jobs_list_budget_up_to">እስከ ብር %1$s</string>
+    <string name="jobs_list_not_specified">አልተገለጸም</string>
+    <string name="jobs_list_provider_pending">የአገልግሎት ሰጪ የዋጋ ሀሳቦችን በመጠባበቅ ላይ</string>
+    <string name="jobs_list_details">የጥያቄ ዝርዝር</string>
+    <string name="jobs_list_missing">ይህ ጥያቄ ከእንግዲህ አይገኝም።</string>
+    <string name="jobs_list_back">ተመለስ</string>
+    <string name="jobs_list_schedule">የተመረጠ ቀጠሮ</string>
+    <string name="jobs_list_invitation_message">የግብዣ መልእክት</string>
+</resources>

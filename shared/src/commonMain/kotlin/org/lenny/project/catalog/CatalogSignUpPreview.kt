@@ -42,6 +42,9 @@ internal fun CatalogSignUpPreview(content: @Composable () -> Unit) {
 }
 
 private object CatalogAuthRepository : AuthRepository {
+    override suspend fun loginWithGoogle(idToken: String, requestedRole: AccountRole?): LoginResult =
+        LoginResult.Failure.UNEXPECTED_ERROR
+
     override suspend fun signUpCustomer(email: String, password: String): SignUpResult =
         previewRegistration(email, AccountRole.CUSTOMER)
     override suspend fun restoreSession(): User? = null

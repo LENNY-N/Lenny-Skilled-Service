@@ -1,5 +1,10 @@
 package org.lenny.project.jobs.components
 
+import lenny.shared.generated.resources.ui_photos_attached
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_attached_media
+import lenny.shared.generated.resources.jobs_tap_to_expand
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,7 +42,7 @@ fun InvitationAttachedMedia(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = "ATTACHED MEDIA",
+            text = stringResource(Res.string.jobs_attached_media),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.5.sp,
@@ -86,7 +91,7 @@ fun InvitationAttachedMedia(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "${photos.size} photo${if (photos.size == 1) "" else "s"} attached",
+                        text = pluralStringResource(Res.plurals.ui_photos_attached, photos.size, photos.size),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                         color = text
@@ -101,7 +106,7 @@ fun InvitationAttachedMedia(
                     )
 
                     Text(
-                        text = "Tap to expand",
+                        text = stringResource(Res.string.jobs_tap_to_expand),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary

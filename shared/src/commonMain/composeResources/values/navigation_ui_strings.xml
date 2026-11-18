@@ -1,0 +1,8 @@
+<resources>
+    <string name="navigation_provider_not_found">Provider not found</string>
+    <string name="navigation_proposal_not_found">Proposal not found</string>
+    <string name="navigation_accepted_proposal_not_found">Accepted proposal not found</string>
+    <string name="navigation_job_not_found">Job not found</string>
+    <string name="navigation_unable_to_select_document">Unable to select document.</string>
+    <string name="navigation_document_size_kb">%1$d KB</string>
+</resources>

@@ -1,5 +1,9 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_no_upcoming_availability_published
+import lenny.shared.generated.resources.providers_upcoming_availability
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
@@ -18,13 +22,13 @@ fun ProviderAvailabilityCard(
     clockIcon: DrawableResource
 ) {
 ProviderDetailCard(
-        title = "Upcoming Availability",
+        title = stringResource(Res.string.providers_upcoming_availability),
         icon = headerIcon,
         modifier = modifier
     ) {
         if (slots.isEmpty()) {
             Text(
-                text = "No upcoming availability published.",
+                text = stringResource(Res.string.providers_no_upcoming_availability_published),
                 fontSize = 12.sp,
                 color = secondaryText
             )

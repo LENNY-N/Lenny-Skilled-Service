@@ -1,5 +1,7 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_about
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -15,7 +17,7 @@ fun ProviderAboutCard(
 ) {
   ProviderInfoCard(modifier) {
     ProviderCardHeading(
-            title = "About",
+            title = stringResource(Res.string.providers_about),
             icon = Res.drawable.id_icon_2
         )
 

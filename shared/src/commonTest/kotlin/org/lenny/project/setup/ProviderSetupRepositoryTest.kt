@@ -7,6 +7,8 @@ import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import org.lenny.project.auth.core.preferences.*
@@ -103,16 +105,53 @@ class ProviderSetupRepositoryTest {
     }
 
     @Test
-    fun mockFinishPersistsLocalCompletionAndNeverCallsVerificationOrOnboarding() = runTest {
-        val client = HttpClient(MockEngine { error("Mock completion must not call backend") })
+    fun completionRequiresBackendConfirmationBeforeClearingProgress() = runTest {
+        var complete = false
+        var checks = 0
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/api/v1/providers/me/onboarding", request.url.encodedPath)
+            assertEquals("Bearer access-token", request.headers[HttpHeaders.Authorization])
+            checks++
+            respond("""{"accountStatus":"ACTIVE","role":"SERVICE_PROVIDER","setupComplete":$complete,"verificationStatus":"PENDING","marketplaceEligible":false}""", headers = jsonHeaders)
+        }) { install(ContentNegotiation) { json() } }
         try {
             val preferences = ProviderSetupMemoryPreferences()
             val appPreferences = ProviderSetupMemoryAppPreferences()
             val repository = repository(client, preferences, appPreferences)
             repository.saveProgress(ProviderSetupStep.VERIFICATION)
             assertEquals(ProviderSetupStep.VERIFICATION, repository.getProgress().step)
-            repository.finishMockSetup()
-            assertEquals(ProviderSetupProgress(mockCompleted = true), repository.getProgress())
+            assertFailsWith<IllegalStateException> { repository.finishSetup() }
+            assertEquals(ProviderSetupStep.VERIFICATION, repository.getProgress().step)
+            complete = true
+            repository.finishSetup()
+            assertNull(repository.getProgress().step)
+            assertEquals(2, checks)
+        } finally { client.close() }
+    }
+
+    @Test
+    fun verificationUsesMultipartFilesAndRequiresMatchingServerEvidence() = runTest {
+        var validConfirmation = true
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/api/v1/providers/me/verification/submissions", request.url.encodedPath)
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("Bearer access-token", request.headers[HttpHeaders.Authorization])
+            assertTrue(request.body.contentType.toString().startsWith("multipart/form-data"))
+            val body = request.body.toByteArray().decodeToString()
+            assertTrue(body.contains("application/json"))
+            assertTrue(body.contains("application/pdf"))
+            assertTrue(body.contains("%PDF-provider-test"))
+            assertTrue(body.contains("provider-evidence-0"))
+            val identifier = if (validConfirmation) "provider-evidence-0" else "unrelated"
+            respond("""{"id":"verification","subjectUserId":"provider","status":"PENDING","submissions":[{"id":"submission","submittedAt":"now","evidence":[{"id":"evidence","identifier":"$identifier"}]}]}""", headers = jsonHeaders)
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val repository = repository(client)
+            val files = listOf(ProviderEvidence("Government ID", "provider-evidence-0", "document.pdf", "application/pdf", "%PDF-provider-test".encodeToByteArray()))
+            repository.submitVerification(files)
+            validConfirmation = false
+            assertEquals(ProviderSetupException.Reason.INVALID_RESPONSE,
+                assertFailsWith<ProviderSetupException> { repository.submitVerification(files) }.reason)
         } finally { client.close() }
     }
 
@@ -132,22 +171,35 @@ class ProviderSetupRepositoryTest {
 internal class ProviderSetupMemoryPreferences : ProviderSetupPreferences {
     private val defaults = mutableMapOf<String, ProviderSetupDefaults>()
     private val drafts = mutableMapOf<String, ProviderExperienceDraft>()
-    private val completed = mutableMapOf<String, Boolean>()
     override suspend fun getDefaults(accountId: String) = defaults[accountId] ?: ProviderSetupDefaults()
     override suspend fun saveDefaults(accountId: String, defaults: ProviderSetupDefaults) { this.defaults[accountId] = defaults }
     override suspend fun getExperienceDraft(accountId: String) = drafts[accountId] ?: ProviderExperienceDraft()
     override suspend fun saveExperienceDraft(accountId: String, draft: ProviderExperienceDraft) { drafts[accountId] = draft }
-    override suspend fun isMockCompleted(accountId: String) = completed[accountId] == true
-    override suspend fun setMockCompleted(accountId: String, completed: Boolean) { this.completed[accountId] = completed }
 }
 
 internal class ProviderSetupMemoryAppPreferences : AppPreferences {
     private val steps = mutableMapOf<String, ProviderSetupStep>()
-    override suspend fun hasSeenOnboarding() = true
-    override suspend fun setOnboardingSeen(seen: Boolean) = Unit
-    override suspend fun getSelectedRole(accountId: String): AccountRole? = AccountRole.SERVICE_PROVIDER
-    override suspend fun saveSelectedRole(accountId: String, role: AccountRole) = Unit
+    private val setupComplete = mutableMapOf<Pair<String, AccountRole>, Boolean>()
+    private val roles = mutableMapOf<String, AccountRole>()
+    private var seen = true
+    private val revision = MutableStateFlow(0L)
+    override suspend fun hasSeenOnboarding() = seen
+    override suspend fun setOnboardingSeen(seen: Boolean) { this.seen = seen; revision.value++ }
+    override suspend fun getSelectedRole(accountId: String): AccountRole? = roles[accountId] ?: AccountRole.SERVICE_PROVIDER
+    override suspend fun saveSelectedRole(accountId: String, role: AccountRole) { roles[accountId] = role; revision.value++ }
     override suspend fun getProviderSetupStep(accountId: String) = steps[accountId]
-    override suspend fun saveProviderSetupStep(accountId: String, step: ProviderSetupStep) { steps[accountId] = step }
-    override suspend fun clearProviderSetupStep(accountId: String) { steps.remove(accountId) }
+    override suspend fun saveProviderSetupStep(accountId: String, step: ProviderSetupStep) { steps[accountId] = step; revision.value++ }
+    override suspend fun clearProviderSetupStep(accountId: String) { steps.remove(accountId); revision.value++ }
+    override suspend fun isSetupComplete(accountId: String, role: AccountRole) = setupComplete[accountId to role] == true
+    override suspend fun setSetupComplete(accountId: String, role: AccountRole, complete: Boolean) { setupComplete[accountId to role] = complete; revision.value++ }
+    override fun observeAccount(accountId: String?) = revision.map {
+        if (accountId == null) AppPreferencesSnapshot(onboardingSeen = seen)
+        else AppPreferencesSnapshot(
+            onboardingSeen = seen,
+            selectedRole = roles[accountId] ?: AccountRole.SERVICE_PROVIDER,
+            providerSetupStep = steps[accountId],
+            customerSetupComplete = setupComplete[accountId to AccountRole.CUSTOMER] == true,
+            providerSetupComplete = setupComplete[accountId to AccountRole.SERVICE_PROVIDER] == true
+        )
+    }
 }

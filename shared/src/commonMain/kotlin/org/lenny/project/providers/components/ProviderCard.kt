@@ -1,5 +1,12 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_view_profile
+import lenny.shared.generated.resources.providers_available
+import lenny.shared.generated.resources.providers_etb_value_hr
+import lenny.shared.generated.resources.providers_invite
+import lenny.shared.generated.resources.providers_value_km
+import lenny.shared.generated.resources.providers_verified
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -76,7 +83,7 @@ fun ProviderCard(
                         if (provider.isVerified) {
                             Icon(
                                 painter = painterResource(Res.drawable.verified_inline_status),
-                                contentDescription = "Verified",
+                                contentDescription = stringResource(Res.string.providers_verified),
                                 tint = primary,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -125,7 +132,7 @@ fun ProviderCard(
                                 modifier = Modifier.size(10.dp)
                             )
                             Text(
-                                text = "${provider.distanceKm} km",
+                                text = stringResource(Res.string.providers_value_km, provider.distanceKm),
                                 fontSize = 10.sp,
                                 color = secondaryText
                             )
@@ -135,7 +142,7 @@ fun ProviderCard(
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        text = "ETB ${provider.hourlyRate}/hr",
+                        text = stringResource(Res.string.providers_etb_value_hr, provider.hourlyRate),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary
@@ -181,7 +188,7 @@ fun ProviderCard(
                 )
                 if (provider.isAvailable) {
                     Text(
-                        text = "● Available",
+                        text = stringResource(Res.string.providers_available),
                         fontSize = 10.sp,
                         color = Color(0xFF27AE60)
                     )
@@ -203,7 +210,7 @@ fun ProviderCard(
                     border = androidx.compose.foundation.BorderStroke(1.dp, primary),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("View Profile", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(Res.string.jobs_view_profile), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 Button(
@@ -218,7 +225,7 @@ fun ProviderCard(
                     ),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Invite", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(Res.string.providers_invite), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

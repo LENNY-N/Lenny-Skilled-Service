@@ -5,9 +5,12 @@ package org.lenny.project.navigation.appNavigation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -27,6 +30,8 @@ import lenny.shared.generated.resources.loading_restoring_session
 import lenny.shared.generated.resources.logout_loading
 import lenny.shared.generated.resources.logout_failed
 import lenny.shared.generated.resources.navigation_retry
+import lenny.shared.generated.resources.session_setup_check_failed
+import lenny.shared.generated.resources.session_setup_retry
 
 @Composable
 fun AppNavigation(
@@ -68,12 +73,22 @@ fun AppNavigation(
             }
         }
         is AppNavigationUiState.Authenticated -> {
-            key(state.accountId, state.role) {
-                HomeNavigation(
-                    startDestination = state.startDestination,
-                    onLogout = viewModel::onLogout,
-                    onSetupComplete = viewModel::resolveDestination
-                )
+            Column(Modifier.fillMaxSize()) {
+                if (state.isCheckingSetup) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (state.setupCheckFailed) {
+                    Text(stringResource(Res.string.session_setup_check_failed), Modifier.padding(horizontal = 16.dp))
+                    TextButton(onClick = viewModel::retrySetupCheck) {
+                        Text(stringResource(Res.string.session_setup_retry))
+                    }
+                }
+                key(state.accountId, state.role, state.startDestination) {
+                    HomeNavigation(
+                        startDestination = state.startDestination,
+                        onLogout = viewModel::onLogout,
+                        onSetupComplete = viewModel::resolveDestination,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 

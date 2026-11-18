@@ -1,5 +1,20 @@
 package org.lenny.project.jobs
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_browse_more_providers
+import lenny.shared.generated.resources.jobs_done
+import lenny.shared.generated.resources.jobs_invitation_sent
+import lenny.shared.generated.resources.jobs_job_begins_and_you_release_payment_on_completion
+import lenny.shared.generated.resources.jobs_job_posted
+import lenny.shared.generated.resources.jobs_post_another_job
+import lenny.shared.generated.resources.jobs_provider_accepts_and_confirms_the_appointment
+import lenny.shared.generated.resources.jobs_provider_reviews_your_invitation_and_service_details
+import lenny.shared.generated.resources.jobs_providers_see_your_job_posting_and_submit_proposals
+import lenny.shared.generated.resources.jobs_review_proposals_and_select_your_preferred_provider
+import lenny.shared.generated.resources.jobs_track_job_status
+import lenny.shared.generated.resources.jobs_what_happens_next
+import lenny.shared.generated.resources.jobs_your_invitation_has_been_sent_to_the_provider_you_ll_be_notified_when_they
+import lenny.shared.generated.resources.jobs_your_job_has_been_posted_matching_providers_will_reach_out_with_proposals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -28,11 +43,11 @@ fun JobConfirmationScreen(
     onTrackJob: () -> Unit,
     onPostAnother: () -> Unit
 ) {
-    val heading = if (isInvitation) "Invitation Sent!" else "Job Posted!"
+    val heading = if (isInvitation) stringResource(Res.string.jobs_invitation_sent) else stringResource(Res.string.jobs_job_posted)
     val subHeading = if (isInvitation)
-        "Your invitation has been sent to the provider. You'll be notified when they respond."
+        stringResource(Res.string.jobs_your_invitation_has_been_sent_to_the_provider_you_ll_be_notified_when_they)
     else
-        "Your job has been posted. Matching providers will reach out with proposals."
+        stringResource(Res.string.jobs_your_job_has_been_posted_matching_providers_will_reach_out_with_proposals)
 
     Column(
         modifier = Modifier
@@ -56,7 +71,7 @@ fun JobConfirmationScreen(
         ) {
             Icon(
                 painter = painterResource(Res.drawable.right_main_icon),
-                "done",
+                stringResource(Res.string.jobs_done),
                 tint = primary,
                 modifier = Modifier.size(44.dp)
             )
@@ -111,7 +126,7 @@ fun JobConfirmationScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    "What Happens Next?",
+                    stringResource(Res.string.jobs_what_happens_next),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = text
@@ -119,15 +134,15 @@ fun JobConfirmationScreen(
 
                 val steps = if (isInvitation) {
                     listOf(
-                        "1" to "Provider reviews your invitation and service details",
-                        "2" to "Provider accepts and confirms the appointment",
-                        "3" to "Job begins and you release payment on completion"
+                        "1" to stringResource(Res.string.jobs_provider_reviews_your_invitation_and_service_details),
+                        "2" to stringResource(Res.string.jobs_provider_accepts_and_confirms_the_appointment),
+                        "3" to stringResource(Res.string.jobs_job_begins_and_you_release_payment_on_completion)
                     )
                 } else {
                     listOf(
-                        "1" to "Providers see your job posting and submit proposals",
-                        "2" to "Review proposals and select your preferred provider",
-                        "3" to "Job begins and you release payment on completion"
+                        "1" to stringResource(Res.string.jobs_providers_see_your_job_posting_and_submit_proposals),
+                        "2" to stringResource(Res.string.jobs_review_proposals_and_select_your_preferred_provider),
+                        "3" to stringResource(Res.string.jobs_job_begins_and_you_release_payment_on_completion)
                     )
                 }
 
@@ -166,7 +181,7 @@ fun JobConfirmationScreen(
 
         // Action buttons
         JobPrimaryButton(
-            title = "Track Job Status",
+            title = stringResource(Res.string.jobs_track_job_status),
             onClick = onTrackJob
         )
 
@@ -177,7 +192,7 @@ fun JobConfirmationScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = if (isInvitation) "Browse More Providers" else "Post Another Job",
+                text = if (isInvitation) stringResource(Res.string.jobs_browse_more_providers) else stringResource(Res.string.jobs_post_another_job),
                 fontSize = 14.sp,
                 color = primary,
                 fontWeight = FontWeight.SemiBold

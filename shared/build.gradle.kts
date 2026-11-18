@@ -33,6 +33,8 @@ kotlin {
        }
        withHostTest {
            isIncludeAndroidResources = true
+           // Headless Compose runtime tests call Android's no-op tracing API.
+           isReturnDefaultValues = true
        }
        withDeviceTestBuilder {
            sourceSetTreeName = "test"
@@ -52,6 +54,8 @@ kotlin {
             implementation(libs.android.firebase.auth)
             implementation(libs.android.firebase.analytics)
             implementation(libs.google.identity.googleid)
+            implementation(libs.androidx.credentials)
+            implementation(libs.androidx.credentials.play.services.auth)
             implementation(libs.koin.android)
         }
         iosMain.dependencies {
@@ -67,6 +71,7 @@ kotlin {
                 exclude(group = "org.jetbrains.compose.ui")
             }
             implementation(libs.compose.ui)
+            implementation(libs.compose.backhandler)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
@@ -74,6 +79,7 @@ kotlin {
 
             implementation(libs.kotlinx.serialization)
             implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.auth)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.client.serialization)
             implementation(libs.compose.navigation)

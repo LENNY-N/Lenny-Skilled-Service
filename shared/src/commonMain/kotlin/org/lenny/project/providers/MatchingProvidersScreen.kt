@@ -1,5 +1,16 @@
 package org.lenny.project.providers
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.customer_home_find_provider
+import lenny.shared.generated.resources.providers_filter
+import lenny.shared.generated.resources.providers_matching_providers
+import lenny.shared.generated.resources.providers_matching_verified_professionals_near_you
+import lenny.shared.generated.resources.providers_no_providers_found
+import lenny.shared.generated.resources.providers_providers_for_your_request
+import lenny.shared.generated.resources.providers_reset_filters
+import lenny.shared.generated.resources.providers_try_adjusting_your_filters
+import lenny.shared.generated.resources.providers_value_available
+import lenny.shared.generated.resources.providers_verified_trade_professionals_in_addis_ababa
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -258,7 +269,7 @@ fun MatchingProvidersScreen(
         containerColor = background,
         topBar = {
             TopBar(
-                title = "Matching Providers",
+                title = stringResource(Res.string.providers_matching_providers),
                 onBack = onBack
             )
         }
@@ -283,14 +294,14 @@ fun MatchingProvidersScreen(
                         Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Find a Provider",
+                        text = stringResource(Res.string.customer_home_find_provider),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
                     )
 
                     Text(
-                        text = "Verified trade professionals in Addis Ababa",
+                        text = stringResource(Res.string.providers_verified_trade_professionals_in_addis_ababa),
                         fontSize = 11.sp,
                         color = secondaryText
                     )
@@ -319,14 +330,14 @@ fun MatchingProvidersScreen(
                             Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Providers for your request",
+                            text = stringResource(Res.string.providers_providers_for_your_request),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = text
                         )
 
                         Text(
-                            text = "Matching verified professionals near you",
+                            text = stringResource(Res.string.providers_matching_verified_professionals_near_you),
                             fontSize = 11.sp,
                             color = secondaryText
                         )
@@ -351,7 +362,7 @@ fun MatchingProvidersScreen(
                         )
 
                         Text(
-                            text = "${filteredProviders.size} Available",
+                            text = stringResource(Res.string.providers_value_available, filteredProviders.size),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = primary
@@ -393,7 +404,7 @@ fun MatchingProvidersScreen(
                         )
 
                         Text(
-                            text = "Filter",
+                            text = stringResource(Res.string.providers_filter),
                             fontSize = 12.sp,
                             color = text
                         )
@@ -438,14 +449,14 @@ ExposedSortDropdown(
                             Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "No providers found",
+                            text = stringResource(Res.string.providers_no_providers_found),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = text
                         )
 
                         Text(
-                            text = "Try adjusting your filters.",
+                            text = stringResource(Res.string.providers_try_adjusting_your_filters),
                             fontSize = 12.sp,
                             color = secondaryText
                         )
@@ -456,7 +467,7 @@ ExposedSortDropdown(
                             }
                         ) {
                             Text(
-                                text = "Reset Filters",
+                                text = stringResource(Res.string.providers_reset_filters),
                                 color = primary
                             )
                         }

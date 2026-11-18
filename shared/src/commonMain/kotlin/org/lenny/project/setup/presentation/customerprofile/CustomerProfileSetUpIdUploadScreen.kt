@@ -1,5 +1,21 @@
 package org.lenny.project.setup.presentation.customerprofile
 
+import lenny.shared.generated.resources.setup_your_verification_documents_are_protected_and_are_not_displayed_publicly
+import lenny.shared.generated.resources.setup_supported_pdf_jpg_and_png_maximum_file_size_depends_on_server_limits
+import lenny.shared.generated.resources.setup_identity_verification_is_optional_you_can_submit_your_documents_now_or_comp
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.provider_setup_skip
+import lenny.shared.generated.resources.provider_setup_submit
+import lenny.shared.generated.resources.setup_customer_profile_setup
+import lenny.shared.generated.resources.setup_data_protection
+import lenny.shared.generated.resources.setup_data_protection_governance
+import lenny.shared.generated.resources.setup_replace_document
+import lenny.shared.generated.resources.setup_select_your_identification_document_and_upload_it_for_review
+import lenny.shared.generated.resources.setup_submitting
+import lenny.shared.generated.resources.setup_upload_document
+import lenny.shared.generated.resources.setup_upload_document_2
+import lenny.shared.generated.resources.setup_verification_documents
+import lenny.shared.generated.resources.setup_verify_your_profile_optional
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,13 +74,13 @@ fun CustomerProfileSetUpIdUploadScreen(
     val hasDocument = !selectedFileName.isNullOrBlank()
 
     ProfilePage(
-        title = "Customer Profile Setup",
-        subtitle = "Verify your profile (Optional)",
+        title = stringResource(Res.string.setup_customer_profile_setup),
+        subtitle = stringResource(Res.string.setup_verify_your_profile_optional),
         onBack = onBack,
         buttonText = if (isSubmitting) {
-            "Submitting..."
+            stringResource(Res.string.setup_submitting)
         } else {
-            "Submit for Review"
+            stringResource(Res.string.provider_setup_submit)
         },
         onContinue = onSubmit,
         continueEnabled = !isSubmitting &&
@@ -73,13 +89,12 @@ fun CustomerProfileSetUpIdUploadScreen(
     ) {
 
         Hint(
-            "Identity verification is optional. You can submit " +
-                    "your documents now or complete this step later."
+            stringResource(Res.string.setup_identity_verification_is_optional_you_can_submit_your_documents_now_or_comp)
         )
 
         Section(
-            "Verification Documents",
-            "Select your identification document and upload it for review."
+            stringResource(Res.string.setup_verification_documents),
+            stringResource(Res.string.setup_select_your_identification_document_and_upload_it_for_review)
         )
 
         SelectChips(
@@ -116,23 +131,22 @@ fun CustomerProfileSetUpIdUploadScreen(
                     painter = painterResource(
                         Res.drawable.upload_document_icon
                     ),
-                    contentDescription = "Upload document",
+                    contentDescription = stringResource(Res.string.setup_upload_document),
                     tint = Color.Unspecified
                 )
 
                 Text(
                     text = if (hasDocument) {
-                        "Replace Document"
+                        stringResource(Res.string.setup_replace_document)
                     } else {
-                        "Upload Document"
+                        stringResource(Res.string.setup_upload_document_2)
                     },
                     fontWeight = FontWeight.SemiBold,
                     color = primary
                 )
 
                 Hint(
-                    "Supported: PDF, JPG and PNG. " +
-                            "Maximum file size depends on server limits."
+                    stringResource(Res.string.setup_supported_pdf_jpg_and_png_maximum_file_size_depends_on_server_limits)
                 )
             }
         }
@@ -163,14 +177,14 @@ fun CustomerProfileSetUpIdUploadScreen(
                     painter = painterResource(
                         Res.drawable.password_icon
                     ),
-                    contentDescription = "Data protection",
+                    contentDescription = stringResource(Res.string.setup_data_protection),
                     tint = primary
                 )
 
                 Spacer(Modifier.width(5.dp))
 
                 Text(
-                    text = "Data Protection & Governance",
+                    text = stringResource(Res.string.setup_data_protection_governance),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
                     color = primary
@@ -178,8 +192,7 @@ fun CustomerProfileSetUpIdUploadScreen(
             }
 
             Hint(
-                "Your verification documents are protected " +
-                        "and are not displayed publicly."
+                stringResource(Res.string.setup_your_verification_documents_are_protected_and_are_not_displayed_publicly)
             )
         }
         errorMessage?.let { message ->
@@ -196,7 +209,7 @@ fun CustomerProfileSetUpIdUploadScreen(
             )
         ) {
             Text(
-                text = "Do This Later",
+                text = stringResource(Res.string.provider_setup_skip),
                 color = text
             )
         }

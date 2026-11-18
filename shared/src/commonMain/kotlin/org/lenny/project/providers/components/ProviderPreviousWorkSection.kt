@@ -1,5 +1,10 @@
 package org.lenny.project.providers.components
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.customer_home_see_all
+import lenny.shared.generated.resources.provider_setup_work
+import lenny.shared.generated.resources.providers_swipe_to_view_recent_verified_installations
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -35,7 +40,7 @@ fun ProviderPreviousWorkSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Previous Work",
+                text = stringResource(Res.string.provider_setup_work),
                 modifier = Modifier.weight(1f),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -43,7 +48,7 @@ fun ProviderPreviousWorkSection(
             )
 
             Text(
-                text = "See All",
+                text = stringResource(Res.string.customer_home_see_all),
                 modifier = Modifier.clickable(onClick = onSeeAll),
                 fontSize = 11.sp,
                 color = primary
@@ -51,7 +56,7 @@ fun ProviderPreviousWorkSection(
         }
 
         Text(
-            text = "Swipe to view recent verified installations",
+            text = stringResource(Res.string.providers_swipe_to_view_recent_verified_installations),
             modifier = Modifier.padding(horizontal = 16.dp),
             fontSize = 11.sp,
             color = secondaryText

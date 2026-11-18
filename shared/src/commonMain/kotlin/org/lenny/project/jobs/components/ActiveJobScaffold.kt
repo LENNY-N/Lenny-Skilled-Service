@@ -1,6 +1,44 @@
 
 package org.lenny.project.jobs.components
 
+import lenny.shared.generated.resources.ui_duration_hours
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.auth_customer
+import lenny.shared.generated.resources.home_completed
+import lenny.shared.generated.resources.home_confirmed
+import lenny.shared.generated.resources.home_in_progress
+import lenny.shared.generated.resources.home_scheduled
+import lenny.shared.generated.resources.jobs_agreed_date
+import lenny.shared.generated.resources.jobs_agreed_price
+import lenny.shared.generated.resources.jobs_agreed_service_details
+import lenny.shared.generated.resources.jobs_agreed_time
+import lenny.shared.generated.resources.jobs_customer
+import lenny.shared.generated.resources.jobs_customer_job_details
+import lenny.shared.generated.resources.jobs_direct_payment_upon_service_completion_no_upfront_deposit_required
+import lenny.shared.generated.resources.jobs_done
+import lenny.shared.generated.resources.jobs_duration
+import lenny.shared.generated.resources.jobs_etb_value
+import lenny.shared.generated.resources.jobs_expected_duration
+import lenny.shared.generated.resources.jobs_issue_description
+import lenny.shared.generated.resources.jobs_labor_covered_replacement_materials_will_be_discussed_with_customer_before
+import lenny.shared.generated.resources.jobs_landmark_value
+import lenny.shared.generated.resources.jobs_message_customer
+import lenny.shared.generated.resources.jobs_message_provider
+import lenny.shared.generated.resources.jobs_need_to_make_changes_cancel_job
+import lenny.shared.generated.resources.jobs_proposal_accepted_by_customer_ready_to_schedule_arrival
+import lenny.shared.generated.resources.jobs_provider_job_details
+import lenny.shared.generated.resources.jobs_provider_value_will_confirm_schedule_arrival
+import lenny.shared.generated.resources.jobs_scope_materials
+import lenny.shared.generated.resources.jobs_service_is_currently_in_progress
+import lenny.shared.generated.resources.jobs_service_location
+import lenny.shared.generated.resources.jobs_service_provider
+import lenny.shared.generated.resources.jobs_special_instructions
+import lenny.shared.generated.resources.jobs_the_appointment_has_been_scheduled
+import lenny.shared.generated.resources.jobs_the_service_has_been_completed
+import lenny.shared.generated.resources.jobs_this_location_is_only_shared_between_you_and_the_confirmed_service_provider
+import lenny.shared.generated.resources.jobs_unlocked
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,7 +60,6 @@ import androidx.compose.ui.unit.sp
 
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.location_icon
 import lenny.shared.generated.resources.message_icon
@@ -32,7 +69,6 @@ import lenny.shared.generated.resources.info_icon
 import lenny.shared.generated.resources.main_location_icon
 import lenny.shared.generated.resources.password_icon
 import lenny.shared.generated.resources.right_main_icon
-
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.JobStatus
 import org.lenny.project.home.components.ActiveJobCard
@@ -47,9 +83,9 @@ fun ActiveJobScaffold(
     isCustomer: Boolean,
     onPrimaryAction: () -> Unit,
     topAppBar: String = if (isCustomer)
-        "Customer Job Details" else "Provider Job Details",
+        stringResource(Res.string.jobs_customer_job_details) else stringResource(Res.string.jobs_provider_job_details),
     primaryLabel: String = if (isCustomer)
-        "Message Provider" else "Message Customer",
+        stringResource(Res.string.jobs_message_provider) else stringResource(Res.string.jobs_message_customer),
     onCancelJob: () -> Unit = {},
     modifier: Modifier = Modifier,
 
@@ -63,7 +99,7 @@ fun ActiveJobScaffold(
 
     // Optional photo and customer metadata
     personPhoto: Painter? = null,
-    customerSubtitle: String = "Customer",
+    customerSubtitle: String = stringResource(Res.string.auth_customer),
 
     // Bottom navigation callback
     onBottomNavigation: (String) -> Unit = {}
@@ -124,8 +160,8 @@ fun ActiveJobScaffold(
             item {
                 ActiveJobSectionTitle(
                     if (isCustomer)
-                        "SERVICE PROVIDER"
-                    else "CUSTOMER"
+                        stringResource(Res.string.jobs_service_provider)
+                    else stringResource(Res.string.jobs_customer)
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -146,7 +182,7 @@ fun ActiveJobScaffold(
             // Agreed service details
             item {
                 ActiveJobSectionTitle(
-                    "AGREED SERVICE DETAILS"
+                    stringResource(Res.string.jobs_agreed_service_details)
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -162,8 +198,8 @@ fun ActiveJobScaffold(
             // Service location
             item {
                 ActiveJobSectionTitle(
-                    "SERVICE LOCATION",
-                    trailing = if (!isCustomer) "Unlocked" else null
+                    stringResource(Res.string.jobs_service_location),
+                    trailing = if (!isCustomer) stringResource(Res.string.jobs_unlocked) else null
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -178,7 +214,7 @@ fun ActiveJobScaffold(
             if (job.notes.isNotBlank()) {
                 item {
                     ActiveJobSectionTitle(
-                        "SPECIAL INSTRUCTIONS"
+                        stringResource(Res.string.jobs_special_instructions)
                     )
 
                     Spacer(Modifier.height(6.dp))
@@ -282,10 +318,10 @@ private fun ActiveJobTitleCard(
             ) {
                 Text(
                     text = when (status) {
-                        JobStatus.CONFIRMED -> "Confirmed"
-                        JobStatus.SCHEDULED -> "Scheduled"
-                        JobStatus.IN_PROGRESS -> "In Progress"
-                        JobStatus.COMPLETED -> "Completed"
+                        JobStatus.CONFIRMED -> stringResource(Res.string.home_confirmed)
+                        JobStatus.SCHEDULED -> stringResource(Res.string.home_scheduled)
+                        JobStatus.IN_PROGRESS -> stringResource(Res.string.home_in_progress)
+                        JobStatus.COMPLETED -> stringResource(Res.string.home_completed)
                     },
                     modifier = Modifier.padding(
                         horizontal = 9.dp,
@@ -322,10 +358,10 @@ private fun ActiveJobProgressCard(
     )
 
     val labels = listOf(
-        "Confirmed",
-        "Scheduled",
-        "In Progress",
-        "Completed"
+        stringResource(Res.string.home_confirmed),
+        stringResource(Res.string.home_scheduled),
+        stringResource(Res.string.home_in_progress),
+        stringResource(Res.string.home_completed)
     )
 
     val currentIndex = statuses.indexOf(status)
@@ -356,7 +392,7 @@ private fun ActiveJobProgressCard(
                         if (index <= currentIndex) {
                          Icon(
                              painterResource(Res.drawable.right_main_icon),
-                             "done",
+                             stringResource(Res.string.jobs_done),
                              tint =surface,
                              modifier = Modifier.size(10.dp)
                          )
@@ -414,18 +450,18 @@ private fun ActiveJobProgressCard(
             val statusMessage = when (status) {
                 JobStatus.CONFIRMED ->
                     if (isCustomer)
-                        "Provider $providerName will confirm schedule arrival."
+                        stringResource(Res.string.jobs_provider_value_will_confirm_schedule_arrival, providerName)
                     else
-                        "Proposal accepted by customer. Ready to schedule arrival."
+                        stringResource(Res.string.jobs_proposal_accepted_by_customer_ready_to_schedule_arrival)
 
                 JobStatus.SCHEDULED ->
-                    "The appointment has been scheduled."
+                    stringResource(Res.string.jobs_the_appointment_has_been_scheduled)
 
                 JobStatus.IN_PROGRESS ->
-                    "Service is currently in progress."
+                    stringResource(Res.string.jobs_service_is_currently_in_progress)
 
                 JobStatus.COMPLETED ->
-                    "The service has been completed."
+                    stringResource(Res.string.jobs_the_service_has_been_completed)
             }
 
             Text(
@@ -506,7 +542,7 @@ private fun AgreedServiceDetailsCard(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    text = "Issue Description",
+                    text = stringResource(Res.string.jobs_issue_description),
                     fontSize = 11.sp,
                     color = secondaryText
                 )
@@ -525,14 +561,14 @@ private fun AgreedServiceDetailsCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ActiveJobDetailTile(
-                label = "Agreed Price",
-                value = "ETB ${job.agreedRate}",
+                label = stringResource(Res.string.jobs_agreed_price),
+                value = stringResource(Res.string.jobs_etb_value, job.agreedRate),
                 highlighted = true,
                 modifier = Modifier.weight(1f)
             )
 
             ActiveJobDetailTile(
-                label = "Agreed Date",
+                label = stringResource(Res.string.jobs_agreed_date),
                 value = job.scheduledDate,
                 modifier = Modifier.weight(1f)
             )
@@ -543,16 +579,16 @@ private fun AgreedServiceDetailsCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ActiveJobDetailTile(
-                label = "Agreed Time",
+                label = stringResource(Res.string.jobs_agreed_time),
                 value = job.scheduledTime,
                 modifier = Modifier.weight(1f)
             )
 
             ActiveJobDetailTile(
                 label = if (isCustomer)
-                    "Expected Duration"
-                else "Duration",
-                value = "${job.estimatedHours} hours",
+                    stringResource(Res.string.jobs_expected_duration)
+                else stringResource(Res.string.jobs_duration),
+                value = pluralStringResource(Res.plurals.ui_duration_hours, job.estimatedHours, job.estimatedHours),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -567,7 +603,7 @@ private fun AgreedServiceDetailsCard(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    text = "Scope & Materials",
+                    text = stringResource(Res.string.jobs_scope_materials),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = secondaryText
@@ -602,9 +638,9 @@ private fun AgreedServiceDetailsCard(
 
             Text(
                 text = if (isCustomer)
-                    "Direct payment upon service completion. No upfront deposit required."
+                    stringResource(Res.string.jobs_direct_payment_upon_service_completion_no_upfront_deposit_required)
                 else
-                    "Labor covered. Replacement materials will be discussed with customer before purchase if needed.",
+                    stringResource(Res.string.jobs_labor_covered_replacement_materials_will_be_discussed_with_customer_before),
                 fontSize = 10.sp,
                 lineHeight = 15.sp,
                 color = primary
@@ -692,7 +728,7 @@ private fun ActiveJobLocationCard(
 
         if (landmark.isNotBlank()) {
             Text(
-                text = "Landmark: $landmark",
+                text = stringResource(Res.string.jobs_landmark_value, landmark),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(6.dp))
@@ -713,7 +749,7 @@ private fun ActiveJobLocationCard(
                tint=secondaryText
            )
             Text(
-                text = "This location is only shared between you and the confirmed service provider.",
+                text = stringResource(Res.string.jobs_this_location_is_only_shared_between_you_and_the_confirmed_service_provider),
                 fontSize = 10.sp,
                 lineHeight = 15.sp,
                 color = secondaryText
@@ -776,7 +812,7 @@ private fun ActiveJobBottomBar(
                 onClick = onCancelJob
             ) {
                 Text(
-                    text = "Need to make changes? Cancel Job",
+                    text = stringResource(Res.string.jobs_need_to_make_changes_cancel_job),
                     fontSize = 11.sp,
                     color = secondaryText
                 )
@@ -818,7 +854,7 @@ private fun ActiveJobBottomBar(
                     )
 
                     Text(
-                        text = destination,
+                        text = localizedOptionLabel(destination),
                         fontSize = 10.sp,
                         color = if (destination == "Jobs")
                             primary else secondaryText

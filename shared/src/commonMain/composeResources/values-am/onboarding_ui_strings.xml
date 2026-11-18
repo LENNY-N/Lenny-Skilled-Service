@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="onboarding_next_arrow">ወደ ቀጣዩ ቀስት</string>
+    <string name="onboarding_get_started">ይጀምሩ</string>
+    <string name="onboarding_next">ቀጣይ</string>
+    <string name="onboarding_already_have_a_profile">የግል ማህደር አለዎት?</string>
+    <string name="onboarding_sign_in">  ይግቡ</string>
+    <string name="onboarding_lenny_skilled_services">ሌኒ የሙያ አገልግሎቶች</string>
+    <string name="onboarding_find_the_right_professional">ተስማሚውን ባለሙያ ያግኙ</string>
+    <string name="onboarding_browse_service_providers_and_compare_ratings_nexperience_availability_and_p">አገልግሎት ሰጪዎችን ያስሱና ደረጃ፣\nልምድ፣ የሥራ ጊዜና ዋጋ ያወዳድሩ።</string>
+    <string name="onboarding_choose_how_you_hire">የሚቀጥሩበትን መንገድ ይምረጡ</string>
+    <string name="onboarding_select_a_professional_directly_or_post_a_job_nand_receive_proposals">ባለሙያ በቀጥታ ይምረጡ ወይም ሥራ ያስተዋውቁና\nየዋጋ ሀሳቦችን ይቀበሉ።</string>
+    <string name="onboarding_stay_informed">መረጃ ያግኙ</string>
+    <string name="onboarding_track_your_bookings_and_receive_updates_nat_every_step">ቀጠሮዎችዎን ይከታተሉና በእያንዳንዱ\nደረጃ ማሳወቂያ ይቀበሉ።</string>
+</resources>

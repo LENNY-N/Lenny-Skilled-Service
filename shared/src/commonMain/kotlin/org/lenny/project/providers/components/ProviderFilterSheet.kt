@@ -1,5 +1,23 @@
 package org.lenny.project.providers.components
 
+import lenny.shared.generated.resources.ui_apply_providers
+import org.lenny.project.utils.localizedOptionLabel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_advanced_expertise
+import lenny.shared.generated.resources.providers_all_vetted_profiles
+import lenny.shared.generated.resources.providers_any
+import lenny.shared.generated.resources.providers_availability
+import lenny.shared.generated.resources.providers_clear_all
+import lenny.shared.generated.resources.providers_experience_level
+import lenny.shared.generated.resources.providers_filter_providers
+import lenny.shared.generated.resources.providers_master_tradesperson
+import lenny.shared.generated.resources.providers_minimum_rating
+import lenny.shared.generated.resources.providers_refine_results_for_addis_ababa
+import lenny.shared.generated.resources.providers_service_area_sub_city
+import lenny.shared.generated.resources.providers_standard_certified
+import lenny.shared.generated.resources.providers_starting_rate_range
+import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,14 +102,14 @@ fun ProviderFilterSheet(
                         Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
-                        text = "Filter Providers",
+                        text = stringResource(Res.string.providers_filter_providers),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
                     )
 
                     Text(
-                        text = "Refine results for Addis Ababa",
+                        text = stringResource(Res.string.providers_refine_results_for_addis_ababa),
                         fontSize = 11.sp,
                         color = secondaryText
                     )
@@ -130,7 +148,7 @@ fun ProviderFilterSheet(
                     verticalArrangement =
                         Arrangement.spacedBy(10.dp)
                 ) {FilterSectionTitle(
-                        "SERVICE AREA / SUB-CITY"
+                        stringResource(Res.string.providers_service_area_sub_city)
                     )
 
                     val areas = listOf(
@@ -149,7 +167,7 @@ fun ProviderFilterSheet(
                             Arrangement.spacedBy(7.dp)
                     ) {
                         areas.forEach { area ->FilterChipItem(
-                                label = area,
+                                label = localizedOptionLabel(area),
                                 selected =
                                     area in filters.selectedAreas,
                                 showCheck = true,
@@ -174,7 +192,7 @@ fun ProviderFilterSheet(
                 Column(
                     verticalArrangement =
                         Arrangement.spacedBy(10.dp)
-                ) {FilterSectionTitle("AVAILABILITY")
+                ) {FilterSectionTitle(stringResource(Res.string.providers_availability))
 
                     val availabilityOptions = listOf(
                         "Today (< 24h)",
@@ -190,7 +208,7 @@ fun ProviderFilterSheet(
                             Arrangement.spacedBy(7.dp)
                     ) {
                         availabilityOptions.forEach { option ->FilterChipItem(
-                                label = option,
+                                label = localizedOptionLabel(option),
                                 selected =
                                     filters.availability == option,
                                 onClick = {
@@ -211,10 +229,10 @@ fun ProviderFilterSheet(
                     verticalArrangement =
                         Arrangement.spacedBy(10.dp)
                 ) {
-                  FilterSectionTitle("MINIMUM RATING")
+                  FilterSectionTitle(stringResource(Res.string.providers_minimum_rating))
 
                     val ratingOptions = listOf(
-                        "Any" to 0f,
+                        stringResource(Res.string.providers_any) to 0f,
                         "4.0 ★" to 4f,
                         "4.5 ★" to 4.5f,
                         "4.8 ★" to 4.8f
@@ -271,13 +289,13 @@ fun ProviderFilterSheet(
                 Column(
                     verticalArrangement =
                         Arrangement.spacedBy(10.dp)
-                ) {FilterSectionTitle("EXPERIENCE LEVEL")
+                ) {FilterSectionTitle(stringResource(Res.string.providers_experience_level))
 
                     val experienceOptions = listOf(
-                        "Any experience" to "All vetted profiles",
-                        "2+ years" to "Standard certified",
-                        "5+ years" to "Advanced expertise",
-                        "10+ years" to "Master tradesperson"
+                        "Any experience" to stringResource(Res.string.providers_all_vetted_profiles),
+                        "2+ years" to stringResource(Res.string.providers_standard_certified),
+                        "5+ years" to stringResource(Res.string.providers_advanced_expertise),
+                        "10+ years" to stringResource(Res.string.providers_master_tradesperson)
                     )
 
                     Column(
@@ -291,7 +309,7 @@ fun ProviderFilterSheet(
                                     Arrangement.spacedBy(8.dp)
                             ) {
                                 row.forEach { (title, subtitle) ->ExperienceFilterCard(
-                                        title = title,
+                                        title = localizedOptionLabel(title),
                                         subtitle = subtitle,
                                         selected =
                                             filters.experienceLevel == title,
@@ -316,7 +334,7 @@ fun ProviderFilterSheet(
                     verticalArrangement =
                         Arrangement.spacedBy(10.dp)
                 ) {FilterSectionTitle(
-                        "STARTING RATE RANGE"
+                        stringResource(Res.string.providers_starting_rate_range)
                     )
 
                     val rateOptions = listOf(
@@ -337,7 +355,7 @@ fun ProviderFilterSheet(
                                     Arrangement.spacedBy(8.dp)
                             ) {
                                 row.forEach { rate ->RateFilterCard(
-                                        label = rate,
+                                        label = localizedOptionLabel(rate),
                                         selected =
                                             filters.startingRate == rate,
                                         onClick = {
@@ -381,7 +399,7 @@ fun ProviderFilterSheet(
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Text(
-                        text = "Clear All",
+                        text = stringResource(Res.string.providers_clear_all),
                         color = text,
                         fontSize = 12.sp
                     )
@@ -400,7 +418,7 @@ fun ProviderFilterSheet(
                     )
                 ) {
                     Text(
-                        text = "Apply ($matchingCount Providers)",
+                        text = pluralStringResource(Res.plurals.ui_apply_providers, matchingCount, matchingCount),
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold

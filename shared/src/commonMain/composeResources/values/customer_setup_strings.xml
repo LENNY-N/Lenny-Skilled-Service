@@ -7,6 +7,8 @@
     <string name="customer_verification_validation">The document could not be accepted. Check your selection and try again.</string>
     <string name="customer_verification_unavailable">Document submission is unavailable. Please try later or choose Do This Later.</string>
     <string name="customer_verification_failed">Unable to confirm verification submission. Please try again.</string>
+    <string name="customer_verification_timeout">The server is taking too long. We couldn’t confirm whether your document was received. Please try again later.</string>
     <string name="customer_verification_finish_failed">Your document was submitted, but setup could not finish. Tap Submit for Review to retry finishing setup.</string>
     <string name="customer_setup_finish_failed">Unable to finish setup. Please try again.</string>
+    <string name="customer_verification_read_failed">Unable to read the document. Please choose it again.</string>
 </resources>

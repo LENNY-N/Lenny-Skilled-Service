@@ -1,5 +1,22 @@
 package org.lenny.project.jobs
 
+import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.jobs_back_to_home
+import lenny.shared.generated.resources.jobs_compare_ratings_chat_securely_and_accept_the_provider_of_your_choice
+import lenny.shared.generated.resources.jobs_estimated_client_budget
+import lenny.shared.generated.resources.jobs_job_posted_2
+import lenny.shared.generated.resources.jobs_nearby_verified_providers_can_review_your_scope_and_requirements
+import lenny.shared.generated.resources.jobs_next_steps
+import lenny.shared.generated.resources.jobs_open_for_proposals
+import lenny.shared.generated.resources.jobs_photo
+import lenny.shared.generated.resources.jobs_posted_request_summary
+import lenny.shared.generated.resources.jobs_providers_review_job
+import lenny.shared.generated.resources.jobs_providers_send_their_proposed_price_timeline_and_conditions
+import lenny.shared.generated.resources.jobs_receive_proposals
+import lenny.shared.generated.resources.jobs_review_choose_provider
+import lenny.shared.generated.resources.jobs_view_job
+import lenny.shared.generated.resources.jobs_your_request_has_been_published_verified_providers_are_being_notified
+
 
 
 import androidx.compose.foundation.Image
@@ -89,12 +106,12 @@ fun JobPostedScreen(
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     ConfirmationPrimaryButton(
-                        title = "View Job",
+                        title = stringResource(Res.string.jobs_view_job),
                         onClick = onViewJob
                     )
 
                     ConfirmationSecondaryButton(
-                        title = "⌂  Back to Home",
+                        title = stringResource(Res.string.jobs_back_to_home),
                         onClick = onBackHome
                     )
                 }
@@ -136,7 +153,7 @@ fun JobPostedScreen(
             item {
                 ConfirmationCard {
                     Text(
-                        text = "Next Steps",
+                        text = stringResource(Res.string.jobs_next_steps),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = text
@@ -146,19 +163,19 @@ fun JobPostedScreen(
                         steps = listOf(
                             ConfirmationStep(
                                 number = 1,
-                                title = "Providers Review Job",
-                                description = "Nearby verified providers can review your scope and requirements.",
+                                title = stringResource(Res.string.jobs_providers_review_job),
+                                description = stringResource(Res.string.jobs_nearby_verified_providers_can_review_your_scope_and_requirements),
                                 isActive = true
                             ),
                             ConfirmationStep(
                                 number = 2,
-                                title = "Receive Proposals",
-                                description = "Providers send their proposed price, timeline, and conditions."
+                                title = stringResource(Res.string.jobs_receive_proposals),
+                                description = stringResource(Res.string.jobs_providers_send_their_proposed_price_timeline_and_conditions)
                             ),
                             ConfirmationStep(
                                 number = 3,
-                                title = "Review & Choose Provider",
-                                description = "Compare ratings, chat securely, and accept the provider of your choice."
+                                title = stringResource(Res.string.jobs_review_choose_provider),
+                                description = stringResource(Res.string.jobs_compare_ratings_chat_securely_and_accept_the_provider_of_your_choice)
                             )
                         )
                     )
@@ -209,7 +226,7 @@ private fun JobPostedSuccessCard(
                 shape = CircleShape
             ) {
                 Text(
-                    text = "● OPEN FOR PROPOSALS",
+                    text = stringResource(Res.string.jobs_open_for_proposals),
                     modifier = Modifier.padding(
                         horizontal = 11.dp,
                         vertical = 5.dp
@@ -221,14 +238,14 @@ private fun JobPostedSuccessCard(
             }
 
             Text(
-                text = "Job Posted",
+                text = stringResource(Res.string.jobs_job_posted_2),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = text
             )
 
             Text(
-                text = "Your request has been published. Verified providers are being notified.",
+                text = stringResource(Res.string.jobs_your_request_has_been_published_verified_providers_are_being_notified),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
                 color = secondaryText,
@@ -254,7 +271,7 @@ fun PostedRequestSummaryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "POSTED REQUEST SUMMARY",
+                text = stringResource(Res.string.jobs_posted_request_summary),
                 modifier = Modifier.weight(1f),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -298,7 +315,7 @@ fun PostedRequestSummaryCard(
                     )
                 } else {
                     Text(
-                        text = "Photo",
+                        text = stringResource(Res.string.jobs_photo),
                         color = secondaryText,
                         fontSize = 11.sp
                     )
@@ -336,7 +353,7 @@ fun PostedRequestSummaryCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Estimated Client Budget",
+                text = stringResource(Res.string.jobs_estimated_client_budget),
                 fontSize = 9.sp,
                 color = secondaryText
             )

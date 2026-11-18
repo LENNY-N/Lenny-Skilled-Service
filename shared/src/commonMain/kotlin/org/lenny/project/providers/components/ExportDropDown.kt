@@ -1,5 +1,6 @@
 package org.lenny.project.providers.components
 
+import org.lenny.project.utils.localizedOptionLabel
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -48,7 +49,7 @@ fun ExposedSortDropdown(
         modifier = modifier
     ) {
         OutlinedTextField(
-            value = value,
+            value = localizedOptionLabel(value),
             onValueChange = {},
             readOnly = true,
             modifier = Modifier
@@ -95,7 +96,7 @@ fun ExposedSortDropdown(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = option,
+                            text = localizedOptionLabel(option),
                             fontSize = 12.sp,
                             color = if (option == value)
                                 primary else text

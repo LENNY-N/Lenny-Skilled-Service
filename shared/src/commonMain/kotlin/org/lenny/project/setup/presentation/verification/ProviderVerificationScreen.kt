@@ -22,12 +22,12 @@ fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel
     ProfilePage(
         title = stringResource(Res.string.provider_setup_title), subtitle = stringResource(Res.string.provider_setup_verification),
         onBack = { onEvent(ProviderSetupUiEvent.BackClicked(ProviderSetupStep.VERIFICATION)) },
-        buttonText = stringResource(if (verification.isSubmitting) Res.string.provider_setup_saving else Res.string.provider_setup_submit_mock),
+        buttonText = stringResource(if (verification.isSubmitting) Res.string.provider_setup_saving else Res.string.provider_setup_submit),
         onContinue = { onEvent(ProviderSetupUiEvent.VerificationSubmitClicked) },
         continueEnabled = editable && verification.identity != null
     ) {
         ProviderSetupStatus(state, verification.error, onEvent)
-        Hint(stringResource(Res.string.provider_setup_mock_notice))
+        Hint(stringResource(Res.string.provider_setup_submission_notice))
         Section(stringResource(Res.string.provider_setup_document_type))
         listOf(
             "Government ID" to Res.string.provider_setup_government_id,
