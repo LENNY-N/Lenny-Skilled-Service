@@ -29,14 +29,16 @@ data class ProviderProfileState(
     val experienceRange: ProviderExperienceRange? = null,
     val photo: PlatformFile? = null,
     val photoError: ProviderSetupError? = null,
+    val phoneError: String? = null,
+    val emailError: String? = null,
     val skills: List<String> = emptyList(),
     val experienceYears: String = "",
     val pricingSummary: String = "",
     val bio: String = "",
-    val isLoading: Boolean = true,
+    val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
     val isSaving: Boolean = false,
-    val optionsLoading: Boolean = true,
+    val optionsLoading: Boolean = false,
     val optionsFailed: Boolean = false,
     val error: ProviderSetupError? = null
 )
@@ -51,7 +53,7 @@ data class ProviderDaySchedule(
 data class ProviderAvailabilityState(
     val available: Boolean = false,
     val days: List<ProviderDaySchedule> = ProviderWeekday.entries.map { ProviderDaySchedule(it) },
-    val isLoading: Boolean = true,
+    val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
     val isSaving: Boolean = false,
     val error: ProviderSetupError? = null
@@ -67,19 +69,33 @@ data class ProviderExperienceState(
     val editingQualificationIndex: Int? = null,
     val showWorkForm: Boolean = false,
     val editingWorkIndex: Int? = null,
+    val attachmentEditor: ProviderAttachmentEditor? = null,
     val isSaving: Boolean = false,
     val error: ProviderSetupError? = null
 )
 
 enum class ProviderDocumentKind { IDENTITY, CV, QUALIFICATION, WORK_PHOTO }
 
-data class ProviderFileRequest(val kind: ProviderDocumentKind, val replaceIndex: Int? = null)
+data class ProviderAttachmentEditor(
+    val id: Int,
+    val kind: ProviderDocumentKind,
+    val entryIndex: Int?,
+    val files: List<ProviderSelectedDocument>,
+    val error: ProviderSetupError? = null
+)
+
+data class ProviderFileRequest(
+    val kind: ProviderDocumentKind,
+    val replaceIndex: Int? = null,
+    val editorId: Int? = null
+)
 
 data class ProviderSelectedDocument(
     val kind: ProviderDocumentKind,
     val file: PlatformFile,
     val name: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val entryIndex: Int? = null
 )
 
 data class ProviderVerificationState(
@@ -153,8 +169,15 @@ sealed interface ProviderSetupUiEvent {
     data object ExperienceContinueClicked : ProviderSetupUiEvent
     data class DocumentTypeChanged(val value: String) : ProviderSetupUiEvent
     data class PickDocument(val kind: ProviderDocumentKind, val replaceIndex: Int? = null) : ProviderSetupUiEvent
-    data class DocumentSelected(val kind: ProviderDocumentKind, val file: PlatformFile, val replaceIndex: Int? = null) : ProviderSetupUiEvent
-    data class DocumentPickerFailed(val kind: ProviderDocumentKind) : ProviderSetupUiEvent
+    data object PickExperienceAttachment : ProviderSetupUiEvent
+    data class RemoveExperienceAttachment(val index: Int) : ProviderSetupUiEvent
+    data class DocumentSelected(
+        val kind: ProviderDocumentKind,
+        val file: PlatformFile,
+        val replaceIndex: Int? = null,
+        val editorId: Int? = null
+    ) : ProviderSetupUiEvent
+    data class DocumentPickerFailed(val kind: ProviderDocumentKind, val editorId: Int? = null) : ProviderSetupUiEvent
     data class RemoveDocument(val index: Int? = null) : ProviderSetupUiEvent
     data object VerificationSubmitClicked : ProviderSetupUiEvent
     data object VerificationSkipClicked : ProviderSetupUiEvent

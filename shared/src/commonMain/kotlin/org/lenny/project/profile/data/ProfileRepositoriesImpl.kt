@@ -1,7 +1,15 @@
 package org.lenny.project.profile.data
 
 import io.ktor.client.call.body
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import org.lenny.project.auth.core.preferences.CustomerSetupDefaults
@@ -12,6 +20,8 @@ import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.domain.model.ContactVerification
 import org.lenny.project.home.data.dto.CategoryResponse
+import org.lenny.project.core.db.DistrictDao
+import org.lenny.project.core.db.DistrictEntity
 import org.lenny.project.language.domain.AppLanguagePreferences
 import org.lenny.project.profile.domain.*
 import org.lenny.project.setup.data.dto.*
@@ -25,20 +35,55 @@ private fun HttpResponse.checked(): HttpResponse {
 internal class CustomerProfileRepositoryImpl(
     private val service: Service,
     private val session: SessionManager,
-    private val customerPreferences: CustomerSetupPreferences? = null
+    private val customerPreferences: CustomerSetupPreferences? = null,
+    private val districtDao: DistrictDao? = null
 ) : CustomerProfileRepository {
-    override suspend fun getDistricts() = service.getDistricts().checked().body<List<DistrictResponse>>()
-        .map { ServiceArea(it.id, it.name) }
+    override suspend fun getDistricts(): List<ServiceArea> {
+        val cached = districtDao?.getAll()
+        if (!cached.isNullOrEmpty()) {
+            return cached.map { ServiceArea(it.id, it.name) }
+        }
+        val list = service.getDistricts().checked().body<List<DistrictResponse>>()
+            .map { ServiceArea(it.id, it.name) }
+        districtDao?.upsertAll(list.map { DistrictEntity(it.id, it.name) })
+        return list
+    }
 
-    override suspend fun getProfile() = service.getCustomerProfile().checked().body<CustomerProfileResponse>().domain()
+    override suspend fun getProfile(): CustomerProfile {
+        val response = service.getCustomerProfile().checked()
+        val dto = response.body<CustomerProfileResponse>()
+        println(">>> [BACKEND CUSTOMER PROFILE]: accountId=${dto.accountId}, fullName=${dto.fullName}, email=${dto.email}, phone=${dto.phone}, resolvedBytes=${dto.resolvePhotoBytes()?.size}, resolvedUrl=${dto.resolvePhotoUrl()}")
+
+        var bytes = dto.resolvePhotoBytes()
+        val photoUrl = dto.resolvePhotoUrl()
+        if (bytes == null && !photoUrl.isNullOrBlank()) {
+            try {
+                val photoResp = service.downloadProfilePhoto(photoUrl)
+                if (photoResp.status.value in 200..299) {
+                    bytes = photoResp.body<ByteArray>()
+                    println(">>> [DOWNLOADED CUSTOMER PHOTO]: successfully fetched ${bytes.size} bytes from $photoUrl")
+                } else {
+                    println(">>> [DOWNLOAD CUSTOMER PHOTO ERROR]: status ${photoResp.status.value}")
+                }
+            } catch (e: Exception) {
+                println(">>> [DOWNLOAD CUSTOMER PHOTO EXCEPTION]: ${e::class.simpleName} - ${e.message}")
+            }
+        }
+
+        return dto.domain(bytes)
+    }
 
     override suspend fun saveProfile(profile: CustomerProfileUpdate): CustomerProfile {
+        println(">>> [BACKEND UPDATE CUSTOMER PROFILE REQUEST]: name='${profile.fullName}', email='${profile.email}', phone='${profile.phone}', locationId='${profile.serviceAreaId}'")
         val response = service.updateCustomerProfile(
             UpdateCustomerProfileRequest(profile.fullName, profile.email, profile.phone, profile.preferredLanguage, profile.serviceAreaId)
         ).checked().body<CustomerProfileResponse>()
+        println(">>> [BACKEND UPDATE CUSTOMER PROFILE RESPONSE]: $response")
         check(!response.fullName.isNullOrBlank() && !response.email.isNullOrBlank() &&
             !response.preferredLanguage.isNullOrBlank() && !response.serviceAreaId.isNullOrBlank()) { "Incomplete profile confirmation" }
-        val saved = response.domain()
+        val current = session.currentUser.value
+        val retainedBytes = response.resolvePhotoBytes() ?: current?.profilePhotoBytes
+        val saved = response.domain(retainedBytes)
         session.currentUser.value?.takeIf { it.id == saved.accountId }?.let { current ->
             try {
                 session.updateUser(
@@ -47,6 +92,7 @@ internal class CustomerProfileRepositoryImpl(
                         email = saved.email ?: current.email,
                         phone = saved.phone,
                         profilePhotoUrl = saved.profilePhotoUrl ?: current.profilePhotoUrl,
+                        profilePhotoBytes = saved.profilePhotoBytes ?: current.profilePhotoBytes,
                         contactVerification = ContactVerification(saved.emailVerified, saved.phoneVerified)
                     )
                 )
@@ -70,10 +116,20 @@ internal class CustomerProfileRepositoryImpl(
         return saved
     }
 
-    private fun CustomerProfileResponse.domain(): CustomerProfile {
+    private fun CustomerProfileResponse.domain(downloadedBytes: ByteArray? = null): CustomerProfile {
         check(accountId == session.currentUser.value?.id) { "Profile account mismatch" }
-        return CustomerProfile(accountId, fullName, email, phone, emailVerified, phoneVerified,
-            serviceAreaId?.let { ServiceArea(it, serviceAreaName ?: it) }, preferredLanguage, profilePhotoUrl)
+        return CustomerProfile(
+            accountId = accountId,
+            fullName = fullName,
+            email = email,
+            phone = phone,
+            emailVerified = emailVerified,
+            phoneVerified = phoneVerified,
+            serviceArea = serviceAreaId?.let { ServiceArea(it, serviceAreaName ?: it) },
+            preferredLanguage = preferredLanguage,
+            profilePhotoUrl = resolvePhotoUrl(),
+            profilePhotoBytes = downloadedBytes ?: resolvePhotoBytes()
+        )
     }
 }
 
@@ -82,23 +138,83 @@ internal class ProviderProfileRepositoryImpl(
     private val session: SessionManager,
     private val providerPreferences: ProviderSetupPreferences? = null
 ) : ProviderProfileRepository {
-    override suspend fun getProfile() = service.getProviderProfile().checked().body<ProviderProfileResponse>().domain()
+    override suspend fun getProfile(): ProviderProfessionalProfile {
+        val response = service.getProviderProfile().checked()
+        val dto = response.body<ProviderProfileResponse>()
+        val profile = dto.domain()
+        if (profile.profilePhotoBytes?.isNotEmpty() == true || dto.profilePhotoAvailable == false) {
+            return profile
+        }
+
+        val backendUrl = response.call.request.url
+        val photoPath = profile.profilePhotoUrl?.trim()?.takeIf { path ->
+            when {
+                path.startsWith("/") && !path.startsWith("//") && '\\' !in path -> true
+                path.startsWith("api/") && '\\' !in path -> true
+                else -> runCatching { Url(path) }.getOrNull()?.let { url ->
+                    url.protocol == backendUrl.protocol && url.host.equals(backendUrl.host, ignoreCase = true) &&
+                        url.port == backendUrl.port
+                } == true
+            }
+        }
+        val photoBytes = photoPath?.let { downloadPhoto(it) } ?: downloadPhoto()
+        check(dto.accountId == session.currentUser.value?.id) { "Profile account mismatch" }
+        return if (photoBytes == null) profile else profile.copy(profilePhotoBytes = photoBytes)
+    }
+
+    private suspend fun downloadPhoto(path: String? = null): ByteArray? =
+        try {
+            val photo = if (path == null) service.downloadProfilePhoto() else service.downloadProfilePhoto(path)
+            val type = photo.contentType()?.withoutParameters()
+            if (photo.status.isSuccess() &&
+                (type == null || type.contentType.equals("image", ignoreCase = true) ||
+                    type == ContentType.Application.OctetStream)
+            ) {
+                photo.body<ByteArray>().takeIf { it.isNotEmpty() }
+            } else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile {
-        val response = service.saveProviderProfile(
-            ProviderProfileRequest(profile.fullName, profile.email, profile.phone, profile.experienceYears,
-                profile.skills, profile.serviceArea, profile.pricingSummary, profile.professionalDescription, profile.portfolioSummary)
-        ).checked().body<ProviderProfileResponse>()
+        val accountId = requireNotNull(session.currentUser.value?.id)
+        val request = ProviderProfileRequest(
+            profile.fullName, profile.email, profile.phone, profile.experienceYears, profile.skills,
+            profile.serviceArea, profile.pricingSummary, profile.professionalDescription, profile.portfolioSummary
+        )
+        val response = try {
+            service.saveProviderProfile(request, requestTimeoutMillis = 30_000).checked().body<ProviderProfileResponse>()
+        } catch (e: Exception) {
+            if (e is CancellationException || !e.isProfileSaveTimeout()) throw e
+            check(session.currentUser.value?.id == accountId) { "Profile account mismatch" }
+            val confirmed = try {
+                service.getProviderProfile().checked().body<ProviderProfileResponse>()
+            } catch (readError: CancellationException) {
+                throw readError
+            } catch (_: Exception) {
+                throw ProfileSaveUnconfirmedException(e)
+            }
+            if (confirmed.accountId != accountId || !confirmed.matchesEdits(request)) {
+                throw ProfileSaveUnconfirmedException(e)
+            }
+            confirmed
+        }
+        check(response.accountId == accountId) { "Profile account mismatch" }
         check(!response.fullName.isNullOrBlank() && !response.email.isNullOrBlank()) { "Incomplete profile confirmation" }
-        val saved = response.domain()
-        session.currentUser.value?.let { current ->
+        val current = session.currentUser.value
+        val retainedBytes = response.resolvePhotoBytes() ?: current?.profilePhotoBytes
+        val saved = response.domain(retainedBytes)
+        session.currentUser.value?.takeIf { it.id == accountId }?.let { current ->
             try {
                 session.updateUser(
                     current.copy(
                         fullName = saved.fullName,
                         email = saved.email,
                         phone = saved.phone,
-                        profilePhotoUrl = saved.profilePhotoUrl ?: current.profilePhotoUrl
+                        profilePhotoUrl = saved.profilePhotoUrl ?: current.profilePhotoUrl,
+                        profilePhotoBytes = saved.profilePhotoBytes ?: current.profilePhotoBytes
                     )
                 )
             } catch (e: CancellationException) {
@@ -118,10 +234,35 @@ internal class ProviderProfileRepositoryImpl(
         return saved
     }
 
-    private fun ProviderProfileResponse.domain(): ProviderProfessionalProfile {
+    private fun Exception.isProfileSaveTimeout() = when (this) {
+        is HttpRequestTimeoutException, is ConnectTimeoutException, is SocketTimeoutException -> true
+        is ProfileRequestException -> status == HttpStatusCode.RequestTimeout.value ||
+            status == HttpStatusCode.GatewayTimeout.value
+        else -> false
+    }
+
+    private fun ProviderProfileResponse.matchesEdits(request: ProviderProfileRequest) =
+        fullName?.trim() == request.fullName.trim() &&
+            serviceArea.trim() == request.serviceArea.trim() &&
+            experienceYears == request.experienceYears &&
+            skills.toSet() == request.skills.toSet() &&
+            professionalDescription.trim() == request.professionalDescription.trim()
+
+    private fun ProviderProfileResponse.domain(downloadedBytes: ByteArray? = null): ProviderProfessionalProfile {
         check(accountId == session.currentUser.value?.id) { "Profile account mismatch" }
-        return ProviderProfessionalProfile(fullName.orEmpty(), email.orEmpty(), phone, experienceYears,
-            skills, serviceArea, pricingSummary, professionalDescription, portfolioSummary, profilePhotoUrl)
+        return ProviderProfessionalProfile(
+            fullName = fullName.orEmpty(),
+            email = email.orEmpty(),
+            phone = phone,
+            experienceYears = experienceYears,
+            skills = skills,
+            serviceArea = serviceArea,
+            pricingSummary = pricingSummary,
+            professionalDescription = professionalDescription,
+            portfolioSummary = portfolioSummary,
+            profilePhotoUrl = resolvePhotoUrl(),
+            profilePhotoBytes = downloadedBytes ?: resolvePhotoBytes()
+        )
     }
 }
 
@@ -192,10 +333,37 @@ internal class ProfileAccountRepositoryImpl(
         return service.downloadProfileEvidence(id).checked().body()
     }
 
+    override suspend fun updateProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String): ByteArray {
+        require(bytes.size in 1..5 * 1024 * 1024)
+        require(mimeType in setOf("image/jpeg", "image/png"))
+        service.uploadProfilePhoto(bytes, fileName, mimeType).checked()
+        val photoBytes = try {
+            val response = service.downloadProfilePhoto()
+            if (response.status == HttpStatusCode.OK) response.body<ByteArray>() else bytes
+        } catch (_: Exception) {
+            bytes
+        }
+        session.currentUser.value?.let { current ->
+            session.updateUser(current.copy(profilePhotoBytes = photoBytes))
+        }
+        return photoBytes
+    }
+
+    override suspend fun getProfilePhoto(): ByteArray? = try {
+        val response = service.downloadProfilePhoto()
+        if (response.status == HttpStatusCode.OK) response.body<ByteArray>() else null
+    } catch (_: Exception) {
+        null
+    }
+
     private fun ProfileVerificationDto.domain(): ProfileVerification {
         check(subjectUserId == session.currentUser.value?.id) { "Verification account mismatch" }
-        return ProfileVerification(status, submissions.maxByOrNull { it.submittedAt }?.evidence.orEmpty()
-            .map { ProfileEvidence(it.id, it.originalFilename, it.type) })
+        val allEvidence = submissions
+            .sortedByDescending { it.submittedAt }
+            .flatMap { it.evidence }
+            .distinctBy { it.id }
+            .map { ProfileEvidence(it.id, it.originalFilename, it.type) }
+        return ProfileVerification(status, allEvidence)
     }
 
     override suspend fun getCategories(): List<ProviderSetupCategory> {

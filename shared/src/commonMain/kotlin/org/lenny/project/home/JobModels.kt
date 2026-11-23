@@ -24,6 +24,7 @@ data class JobDraft(
     val description: String = "",
     val title: String = "",
     val category: String = "",
+    val service: String = "",
     val tags: List<String> = emptyList(),
 
     val preferredDate: String = "Tomorrow",
@@ -37,15 +38,37 @@ data class JobDraft(
     val instructions: String = "",
     val icon: DrawableResource= Res.drawable.plumbing_icon,
 
-    val photos: List<JobPhoto> = listOf(JobPhoto( id=1,label="sink photo",Res.drawable.sink_work_image)),
+    val photos: List<JobPhoto> = emptyList(),
     val aiPrefilled: Boolean = false
 )
 
 data class JobPhoto(
     val id: Int,
     val label: String,
-    val drawableResource: DrawableResource
-)
+    val drawableResource: DrawableResource? = null,
+    val bytes: ByteArray? = null
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is JobPhoto) return false
+        if (id != other.id) return false
+        if (label != other.label) return false
+        if (drawableResource != other.drawableResource) return false
+        if (bytes != null) {
+            if (other.bytes == null) return false
+            if (!bytes.contentEquals(other.bytes)) return false
+        } else if (other.bytes != null) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = id
+        result = 31 * result + label.hashCode()
+        result = 31 * result + (drawableResource?.hashCode() ?: 0)
+        result = 31 * result + (bytes?.contentHashCode() ?: 0)
+        return result
+    }
+}
 
 
 enum class JobFlowPage {

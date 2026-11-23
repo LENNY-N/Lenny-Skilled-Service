@@ -1,20 +1,23 @@
 package org.lenny.project.navigation.authNavigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
+import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.auth.UserRole
 import org.lenny.project.auth.presentation.login.LoginScreen
 import org.lenny.project.auth.presentation.method.GoogleAuthMethodScreen
@@ -24,6 +27,8 @@ import org.lenny.project.auth.presentation.role.RoleSelectionScreen
 import org.lenny.project.auth.presentation.signup.LocalSignUpNavigator
 import org.lenny.project.auth.presentation.signup.SignUpNavigation
 import org.lenny.project.auth.presentation.signup.SignUpScreen
+import org.lenny.project.auth.presentation.signup.SignUpViewModel
+import org.lenny.project.auth.presentation.verification.VerifyEmailCodeScreen
 import org.lenny.project.auth.presentation.welcome.WelcomeScreen
 
 @Composable
@@ -42,24 +47,28 @@ fun AuthNavigation(
         navController = navController,
         startDestination = RoleSelectionScreenNav,
         enterTransition = {
-            fadeIn(
-                animationSpec = tween(220, delayMillis = 90)
-            ) + scaleIn(initialScale = 0.92f)
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                animationSpec = tween(300, easing = FastOutSlowInEasing)
+            ) + fadeIn(animationSpec = tween(300))
         },
         exitTransition = {
-            fadeOut(
-                animationSpec = tween(220)
-            ) + scaleOut(targetScale = 1.08f)
+            slideOutOfContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                animationSpec = tween(300, easing = FastOutSlowInEasing)
+            ) + fadeOut(animationSpec = tween(300))
         },
         popEnterTransition = {
-            fadeIn(
-                animationSpec = tween(220, delayMillis = 90)
-            ) + scaleIn(initialScale = 1.08f)
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = tween(300, easing = FastOutSlowInEasing)
+            ) + fadeIn(animationSpec = tween(300))
         },
         popExitTransition = {
-            fadeOut(
-                animationSpec = tween(220)
-            ) + scaleOut(targetScale = 0.92f)
+            slideOutOfContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = tween(300, easing = FastOutSlowInEasing)
+            ) + fadeOut(animationSpec = tween(300))
         }
     ) {
 
@@ -217,6 +226,7 @@ fun AuthNavigation(
         composable<SignUpScreenNav> { entry ->
 
             val route = entry.toRoute<SignUpScreenNav>()
+            val model = koinViewModel<SignUpViewModel>(viewModelStoreOwner = entry)
 
             CompositionLocalProvider(
                 LocalSignUpNavigator provides { destination ->
@@ -228,16 +238,52 @@ fun AuthNavigation(
                         }
 
                         is SignUpNavigation.Registered -> {
-                            navigateOut()
+                            val verification = model.state.value.emailVerification
+                            if (verification == null) {
+                                navigateOut()
+                            } else {
+                                navController.navigate(
+                                    VerifyEmailScreenNav(email = verification.email, role = route.role)
+                                )
+                            }
                         }
                     }
                 }
             ) {
                 SignUpScreen(
                     userRole = UserRole.valueOf(route.role),
+                    viewModel = model,
                     onBackClicked = {
                         navController.popBackStack()
                     }
+                )
+            }
+        }
+
+        // Email Verification
+
+        composable<VerifyEmailScreenNav> { entry ->
+            val route = entry.toRoute<VerifyEmailScreenNav>()
+            val signUpEntry = remember(entry) {
+                runCatching { navController.getBackStackEntry(SignUpScreenNav(route.role)) }.getOrNull()
+            }
+            val returnToLogin: () -> Unit = {
+                navController.navigate(LoginScreenNav(route.role)) {
+                    popUpTo<VerifyEmailScreenNav> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            if (signUpEntry == null) {
+                LaunchedEffect(entry) { returnToLogin() }
+            } else {
+                val model = koinViewModel<SignUpViewModel>(viewModelStoreOwner = signUpEntry)
+                VerifyEmailCodeScreen(
+                    email = route.email,
+                    viewModel = model,
+                    onBack = { navController.popBackStack() },
+                    onChangeEmail = { navController.popBackStack() },
+                    onVerified = navigateOut,
+                    onMissingRegistration = returnToLogin
                 )
             }
         }
@@ -285,6 +331,12 @@ private data class LoginScreenNav(
 
 @Serializable
 private data class SignUpScreenNav(
+    val role: String
+)
+
+@Serializable
+private data class VerifyEmailScreenNav(
+    val email: String,
     val role: String
 )
 

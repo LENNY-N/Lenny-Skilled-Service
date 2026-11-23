@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.profile.domain.*
+import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import org.lenny.project.language.domain.AppLanguageRepository
 import org.lenny.project.navigation.session.MainSessionStore
 
@@ -16,83 +17,295 @@ class ProviderProfileViewModel(
     accountRepository: ProfileAccountRepository,
     private val session: SessionManager,
     languages: AppLanguageRepository? = null,
-    store: MainSessionStore? = null
+    private val store: MainSessionStore? = null
 ) : ViewModel() {
     private val accountId = session.currentUser.value?.id
-    private val state = MutableStateFlow(ProviderProfileUiState())
+    private val state = MutableStateFlow(buildInitialState())
     val uiState = combine(state, session.currentUser) { profile, user ->
         val photoUrl = if (user != null && user.id == accountId) {
             profile.original?.profilePhotoUrl?.trim()?.takeIf(String::isNotBlank)
                 ?: user.profilePhotoUrl?.trim()?.takeIf(String::isNotBlank)
         } else null
-        profile.copy(profilePhotoUrl = photoUrl)
+        val photoBytes = if (user != null && user.id == accountId) {
+            profile.original?.profilePhotoBytes ?: user.profilePhotoBytes
+        } else null
+        profile.copy(profilePhotoUrl = photoUrl, profilePhotoBytes = photoBytes)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), state.value)
     private val effectChannel = Channel<ProfileEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
     val account = ProfileAccountController(
-        accountRepository, ProfileRole.PROVIDER, viewModelScope, languages, accountId, store?.appPreferencesFlow
+        accountRepository,
+        ProfileRole.PROVIDER,
+        viewModelScope,
+        languages,
+        accountId,
+        store?.appPreferencesFlow
     )
 
-    init { load() }
+    init {
+        load()
+    }
+
+//    private fun buildInitialState(): ProviderProfileUiState {
+//        val user = session.currentUser.value ?: return ProviderProfileUiState()
+//        val prefs = store?.appPreferencesFlow?.value
+//        val profile = ProviderProfessionalProfile(
+//            fullName = user.fullName.orEmpty(),
+//            email = user.email.orEmpty(),
+//            phone = user.phone,
+//            experienceYears = 0,
+//            skills = emptyList(),
+//            serviceArea = prefs?.providerServiceAreaName.orEmpty(),
+//            pricingSummary = "",
+//            professionalDescription = "",
+//            profilePhotoUrl = user.profilePhotoUrl
+//        )
+//        return ProviderProfileUiState(
+//            original = profile,
+//            draft = profile.draft(),
+//            isLoading = false
+//        )
+//    }
+
+    private fun buildInitialState(): ProviderProfileUiState {
+        val user = session.currentUser.value
+            ?: return ProviderProfileUiState()
+
+        val prefs = store?.appPreferencesFlow?.value
+
+        ProviderProfileLogger.section(
+            stage = "01 - SESSION USER RECEIVED",
+            source = "SessionManager.currentUser.value",
+            destination = "ProviderProfileViewModel.buildInitialState",
+            fields = mapOf(
+                "userId" to "[REDACTED]",
+                "fullName" to user.fullName,
+                "email" to "[REDACTED]",
+                "phone" to "[REDACTED]",
+                "hasProfilePhoto" to
+                        !user.profilePhotoUrl.isNullOrBlank()
+            )
+        )
+
+        ProviderProfileLogger.section(
+            stage = "02 - PREFERENCES RECEIVED",
+            source = "MainSessionStore.appPreferencesFlow.value",
+            destination = "ProviderProfessionalProfile.serviceArea",
+            fields = mapOf(
+                "preferencesAvailable" to (prefs != null),
+                "providerServiceAreaName" to
+                        prefs?.providerServiceAreaName
+            )
+        )
+
+        val profile = ProviderProfessionalProfile(
+            fullName = user.fullName.orEmpty(),
+            email = user.email.orEmpty(),
+            phone = user.phone,
+            experienceYears = 0,
+            skills = emptyList(),
+            serviceArea = prefs?.providerServiceAreaName.orEmpty(),
+            pricingSummary = "",
+            professionalDescription = "",
+            profilePhotoUrl = user.profilePhotoUrl,
+            profilePhotoBytes = user.profilePhotoBytes
+        )
+
+        ProviderProfileLogger.profile(
+            stage = "03 - INITIAL PROFILE CREATED",
+            source = "SessionManager + MainSessionStore",
+            destination = "ProviderProfileUiState.original + draft",
+            profile = profile
+        )
+
+        return ProviderProfileUiState(
+            original = profile,
+            draft = profile.draft(),
+            isLoading = false
+        )
+    }
+
 
     fun onEvent(event: ProviderProfileUiEvent) {
         when (event) {
             is ProviderProfileUiEvent.DraftChanged -> if (!state.value.isLoading && !state.value.isSaving) {
+                println(">>> [PROVIDER PROFILE] Draft changed: name='${event.draft.fullName}', location='${event.draft.location}'")
                 val original = state.value.original ?: return
-                state.update { it.copy(draft = event.draft.copy(email = original.email, phone = original.phone.orEmpty(),
-                    serviceCategory = "", projectsServedPerYear = ""), error = null, fieldErrors = emptyMap()) }
+                state.update {
+                    it.copy(
+                        draft = event.draft.copy(
+                            email = original.email, phone = original.phone.orEmpty(),
+                            serviceCategory = "", projectsServedPerYear = ""
+                        ), error = null, fieldErrors = emptyMap()
+                    )
+                }
             }
-            ProviderProfileUiEvent.Save -> save()
+
+            ProviderProfileUiEvent.Save -> {
+                println(">>> [PROVIDER PROFILE] Save event received. hasUnsavedChanges=${state.value.hasUnsavedChanges}, isSaving=${state.value.isSaving}")
+                save()
+            }
+
             ProviderProfileUiEvent.Retry -> if (!state.value.isSaving && !state.value.hasUnsavedChanges) load()
-            ProviderProfileUiEvent.Discard -> state.value.original?.let { original -> state.update { it.copy(draft = original.draft(), fieldErrors = emptyMap(), error = null) } }
+            ProviderProfileUiEvent.Discard -> state.value.original?.let { original ->
+                state.update {
+                    it.copy(
+                        draft = original.draft(),
+                        fieldErrors = emptyMap(),
+                        error = null
+                    )
+                }
+            }
         }
     }
 
     private var loading = false
     private fun load() {
+
         if (loading) return
         loading = true
-        state.update { it.copy(isLoading = true, error = null) }
+        if (state.value.original == null) {
+            state.update { it.copy(isLoading = true, error = null) }
+        }
         viewModelScope.launch {
             try {
                 val profile = repository.getProfile()
+                ProviderProfileLogger.profile(
+                    stage = "04 - BACKEND PROFILE LOADED",
+                    source = "ProviderProfileRepository.getProfile()",
+                    destination = "ProviderProfileUiState.original",
+                    profile = profile
+                )
                 check(session.currentUser.value?.id == accountId)
-                state.value = ProviderProfileUiState(original = profile, draft = profile.draft(), isLoading = false)
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { state.update { it.copy(isLoading = false, error = e.profileError()) }
-            } finally { loading = false }
+                state.update { current ->
+                    val newDraft = if (current.hasUnsavedChanges) current.draft else profile.draft()
+                    current.copy(
+                        original = profile,
+                        draft = newDraft,
+                        isLoading = false,
+                        error = null
+                    )
+                }
+                ProviderProfileLogger.section(
+                    stage = "05 - UI DRAFT UPDATED",
+                    source = "ProviderProfileUiState",
+                    destination = "ProviderEditProfileScreen",
+                    fields = mapOf(
+                        "fullName" to state.value.draft.fullName,
+                        "location" to state.value.draft.location,
+                        "skills" to state.value.draft.skills,
+                        "yearsExperience" to state.value.draft.yearsExperience,
+                        "bioLength" to state.value.draft.bio.length,
+                        "hasUnsavedChanges" to state.value.hasUnsavedChanges
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (state.value.original == null) {
+                    state.update { it.copy(isLoading = false, error = e.profileError()) }
+                }
+            } finally {
+                loading = false
+            }
         }
     }
 
     private fun save() {
         val current = state.value
-        val original = current.original ?: return
-        if (current.isLoading || current.isSaving || !current.hasUnsavedChanges) return
-        val skills = if (current.draft.skills == original.draft().skills) original.skills else current.draft.skills.split(',').map(String::trim).filter(String::isNotEmpty).distinct()
+        val original = current.original
+        if (original == null) {
+            println(">>> [PROVIDER PROFILE SAVE ABORTED] original is null")
+            return
+        }
+        if (current.isLoading || current.isSaving) {
+            println(">>> [PROVIDER PROFILE SAVE ABORTED] busy: isLoading=${current.isLoading}, isSaving=${current.isSaving}")
+            return
+        }
+        if (!current.hasUnsavedChanges) {
+            println(">>> [PROVIDER PROFILE SAVE ABORTED] no unsaved changes (draft == original)")
+            return
+        }
+        val skills =
+            if (current.draft.skills == original.draft().skills) original.skills else current.draft.skills.split(
+                ','
+            ).map(String::trim).filter(String::isNotEmpty).distinct()
         val years = current.draft.yearsExperience.toIntOrNull()
         val errors = buildMap {
-            if (current.draft.fullName.trim().length !in 2..160) put("fullName", ProfileError.INVALID_NAME)
-            if (current.draft.location.trim().length !in 2..160) put("location", ProfileError.INVALID_AREA)
+            if (current.draft.fullName.trim().length !in 2..160) put(
+                "fullName",
+                ProfileError.INVALID_NAME
+            )
+            if (current.draft.location.trim().length !in 2..160) put(
+                "location",
+                ProfileError.INVALID_AREA
+            )
             if (current.draft.bio.trim().length !in 20..4000) put("bio", ProfileError.INVALID_BIO)
             if (years == null || years !in 0..80) put("yearsExperience", ProfileError.INVALID_YEARS)
             if (skills.size > 30) put("skills", ProfileError.INVALID_SKILLS)
         }
         state.update { it.copy(fieldErrors = errors) }
-        if (errors.isNotEmpty()) return
+        if (errors.isNotEmpty()) {
+            println(">>> [PROVIDER PROFILE SAVE VALIDATION FAILED] errors=$errors, draft=${current.draft}")
+            return
+        }
+        println(">>> [PROVIDER PROFILE SAVE EXECUTING]: sending update to backend for user $accountId...")
         state.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             try {
                 check(session.currentUser.value?.id == accountId)
-                val saved = repository.saveProfile(original.copy(
-                    fullName = if (current.draft.fullName == original.fullName) original.fullName else current.draft.fullName.trim(),
-                    serviceArea = if (current.draft.location == original.serviceArea) original.serviceArea else current.draft.location.trim(),
-                    experienceYears = requireNotNull(years), skills = skills,
-                    professionalDescription = if (current.draft.bio == original.professionalDescription) original.professionalDescription else current.draft.bio.trim()))
+                val updatedProfile = original.copy(
+                    fullName = if (current.draft.fullName == original.fullName)
+                        original.fullName
+                    else current.draft.fullName.trim(),
+
+                    serviceArea = if (current.draft.location == original.serviceArea)
+                        original.serviceArea
+                    else current.draft.location.trim(),
+
+                    experienceYears = requireNotNull(years),
+                    skills = skills,
+
+                    professionalDescription =
+                        if (current.draft.bio == original.professionalDescription)
+                            original.professionalDescription
+                        else current.draft.bio.trim()
+                )
+
+                ProviderProfileLogger.profile(
+                    stage = "06 - PROFILE SAVE REQUEST",
+                    source = "ProviderProfileViewModel.save()",
+                    destination = "ProviderProfileRepository.saveProfile()",
+                    profile = updatedProfile
+                )
+
+                val saved = repository.saveProfile(updatedProfile)
+
+                ProviderProfileLogger.profile(
+                    stage = "07 - PROFILE SAVE RESPONSE",
+                    source = "ProviderProfileRepository.saveProfile()",
+                    destination = "ProviderProfileUiState",
+                    profile = saved
+                )
                 check(session.currentUser.value?.id == accountId)
-                state.update { it.copy(original = saved, draft = saved.draft(), isSaving = false, fieldErrors = emptyMap()) }
+                val finalSaved = if (saved.profilePhotoBytes == null) {
+                    saved.copy(profilePhotoBytes = original.profilePhotoBytes)
+                } else saved
+                state.update {
+                    it.copy(
+                        original = finalSaved,
+                        draft = finalSaved.draft(),
+                        isSaving = false,
+                        fieldErrors = emptyMap()
+                    )
+                }
                 effectChannel.send(ProfileEffect.Saved)
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { state.update { it.copy(isSaving = false, error = e.profileError(saving = true)) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println(">>> [PROVIDER PROFILE SAVE ERROR]: ${e.message}")
+                state.update { it.copy(isSaving = false, error = e.profileError(saving = true)) }
+            }
         }
     }
 }

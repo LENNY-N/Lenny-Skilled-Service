@@ -19,8 +19,8 @@ fun ServiceFormCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(surface)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content
     )
 }

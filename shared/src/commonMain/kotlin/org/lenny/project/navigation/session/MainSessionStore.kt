@@ -1,5 +1,7 @@
 package org.lenny.project.navigation.session
 
+import io.ktor.client.call.body
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,10 +26,17 @@ import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.core.session.SessionState
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.User
+import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.core.db.CategoryDao
+import org.lenny.project.core.db.CategoryEntity
+import org.lenny.project.core.db.DistrictDao
+import org.lenny.project.core.db.DistrictEntity
+import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.language.domain.AppLanguage
 import org.lenny.project.language.domain.AppLanguagePreferences
 import org.lenny.project.language.domain.AppLanguageRepository
 import org.lenny.project.profile.domain.ProfileAccountRepository
+import org.lenny.project.setup.data.dto.DistrictResponse
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainSessionStore(
@@ -38,6 +47,9 @@ class MainSessionStore(
     private val providerSetupPreferences: ProviderSetupPreferences,
     private val profileAccountRepository: ProfileAccountRepository,
     private val languageRepository: AppLanguageRepository,
+    private val service: Service,
+    private val categoryDao: CategoryDao,
+    private val districtDao: DistrictDao,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 ) {
     private val _authUser = MutableStateFlow<User?>(null)
@@ -121,6 +133,36 @@ class MainSessionStore(
                             throw e
                         } catch (_: Exception) {
                             // Never restrict UI or overwrite local cache on transient failures.
+                        }
+
+                        // Background sync categories to Room DB (cache-first)
+                        try {
+                            val response = service.getCategories()
+                            if (response.status.isSuccess()) {
+                                val categories = response.body<List<CategoryResponse>>()
+                                    .filter { it.active && it.parentId == null }
+                                    .map { CategoryEntity(id = it.id, nameEn = it.name.en.trim(), nameAm = it.name.am.trim()) }
+                                categoryDao.upsertAll(categories)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Non-fatal background sync failure
+                        }
+
+                        // Background sync districts to Room DB (cache-first)
+                        try {
+                            val response = service.getDistricts()
+                            if (response.status.isSuccess()) {
+                                val districts = response.body<List<DistrictResponse>>()
+                                    .map { DistrictEntity(id = it.id, name = it.name.trim()) }
+                                districtDao.upsertAll(districts)
+                            }
+                            println(response)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Non-fatal background sync failure
                         }
                     }
                 }

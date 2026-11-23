@@ -54,23 +54,40 @@ class SessionManagerImpl(
 
     override suspend fun restoreSession(): AuthSession? =
         mutex.withLock {
-            tokenStorage.getSession()
+            val session = tokenStorage.getSession()
+            println(">>> [SESSION MANAGER: RESTORE] Session token: ${if (session != null) "${session.accessToken.take(15)}..." else "NULL (none)"}")
+            session
         }
 
     /** Returns the last user written to persistent storage, if any. */
     override suspend fun restoreUser(): User? =
         mutex.withLock {
-            tokenStorage.getUser()
+            val user = tokenStorage.getUser()
+            println(">>> [SESSION MANAGER: RESTORE] User: ${if (user != null) "${user.fullName} (${user.id})" else "NULL (none)"}")
+            user
         }
 
     override suspend fun saveSession(
         user: User,
         session: AuthSession
     ) {
+        println("=================== [SESSION MANAGER: SAVE] ===================")
+        println(">>> Saving new session:")
+        println("    - User ID:       ${user.id}")
+        println("    - Full Name:     ${user.fullName}")
+        println("    - Email:         ${user.email}")
+        println("    - Phone:         ${user.phone}")
+        println("    - Roles:         ${user.roles}")
+        println("    - Status:        ${user.status}")
+        println("    - Token Type:    ${session.tokenType}")
+        println("    - Expires In:    ${session.accessTokenExpiresAt}s")
+        println("    - Token Preview: ${session.accessToken.take(15)}...")
+        println("================================================================")
         mutex.withLock {
             tokenStorage.saveSession(session, user)
             revision++
             _currentUser.value = user
+            println(">>> [SESSION MANAGER] Successfully persisted to SecureTokenStorage (revision=$revision)")
         }
     }
 
@@ -82,15 +99,26 @@ class SessionManagerImpl(
         }
 
     override suspend fun updateUser(user: User) {
+        println("================== [SESSION MANAGER: UPDATE] ==================")
+        println(">>> Updating cached user fields:")
+        println("    - User ID:   ${user.id}")
+        println("    - Full Name: ${user.fullName}")
+        println("    - Email:     ${user.email}")
+        println("    - Phone:     ${user.phone}")
+        println("================================================================")
         mutex.withLock {
             val session = tokenStorage.getSession() ?: error("No authenticated session")
             check(tokenStorage.getUser()?.id == user.id) { "Updated account mismatch" }
             tokenStorage.saveSession(session, user)
             _currentUser.value = user
+            println(">>> [SESSION MANAGER] User updated in storage and StateFlow emitted.")
         }
     }
 
     override suspend fun clearSession() {
+        println("================== [SESSION MANAGER: CLEAR] ===================")
+        println(">>> Wiping session tokens and setting currentUser = null")
+        println("================================================================")
         mutex.withLock {
             revision++
             tokenStorage.clearSession()

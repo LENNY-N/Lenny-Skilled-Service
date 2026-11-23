@@ -43,6 +43,7 @@ import lenny.shared.generated.resources.edit_profile_professional_information
 import lenny.shared.generated.resources.edit_profile_projects_served_year
 import lenny.shared.generated.resources.edit_profile_replace
 import lenny.shared.generated.resources.edit_profile_skills_expertise
+import lenny.shared.generated.resources.edit_profile_upload_document
 import lenny.shared.generated.resources.edit_profile_verified
 import lenny.shared.generated.resources.edit_profile_weekly_working_hours
 import lenny.shared.generated.resources.edit_profile_years_of_experience
@@ -71,6 +72,9 @@ fun ProviderEditProfileContent(
     onWorkingHoursClick: () -> Unit,
     onReplaceCv: () -> Unit,
     onManagePortfolio: () -> Unit,
+    onManageCertificate: (() -> Unit)? = null,
+    onViewCv: (() -> Unit)? = null,
+    onViewCertificate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     avatar: Painter? = null,
     completedJobs: String? = null,
@@ -101,22 +105,43 @@ fun ProviderEditProfileContent(
             rating = rating
         )
         Section(stringResource(Res.string.edit_profile_personal_information)) {
-            EditField(stringResource(Res.string.edit_profile_full_name), draft.fullName, { onDraftChanged(draft.copy(fullName = it)) }, editable = !isSaving)
+            EditField(
+                stringResource(Res.string.edit_profile_full_name),
+                draft.fullName,
+                { onDraftChanged(draft.copy(fullName = it)) },
+                editable = !isSaving
+            )
             fieldErrors["fullName"]?.let { ProfileFieldError(it) }
             EditField(
-                stringResource(Res.string.edit_profile_phone_number), draft.phone, { onDraftChanged(draft.copy(phone = it)) },
-                keyboardType = KeyboardType.Phone, editable = phoneEditable
+                stringResource(Res.string.edit_profile_phone_number),
+                draft.phone,
+                { onDraftChanged(draft.copy(phone = it)) },
+                keyboardType = KeyboardType.Phone,
+                editable = phoneEditable
             )
             EditField(
-                stringResource(Res.string.edit_profile_email_address), draft.email, { onDraftChanged(draft.copy(email = it)) },
-                keyboardType = KeyboardType.Email, editable = emailEditable
+                stringResource(Res.string.edit_profile_email_address),
+                draft.email,
+                { onDraftChanged(draft.copy(email = it)) },
+                keyboardType = KeyboardType.Email,
+                editable = emailEditable
             )
-            EditField(stringResource(Res.string.edit_profile_location), draft.location, { onDraftChanged(draft.copy(location = it)) }, editable = !isSaving)
+            EditField(
+                stringResource(Res.string.edit_profile_location),
+                draft.location,
+                { onDraftChanged(draft.copy(location = it)) },
+                editable = !isSaving
+            )
             fieldErrors["location"]?.let { ProfileFieldError(it) }
         }
         Section(stringResource(Res.string.edit_profile_professional_information)) {
             categoryContent()
-            EditField(stringResource(Res.string.edit_profile_skills_expertise), draft.skills, { onDraftChanged(draft.copy(skills = it)) }, editable = !isSaving)
+            EditField(
+                stringResource(Res.string.edit_profile_skills_expertise),
+                draft.skills,
+                { onDraftChanged(draft.copy(skills = it)) },
+                editable = !isSaving
+            )
             fieldErrors["skills"]?.let { ProfileFieldError(it) }
             EditField(
                 stringResource(Res.string.edit_profile_years_of_experience), draft.yearsExperience,
@@ -124,13 +149,26 @@ fun ProviderEditProfileContent(
                 keyboardType = KeyboardType.Number, editable = !isSaving
             )
             fieldErrors["yearsExperience"]?.let { ProfileFieldError(it) }
-            EditField(stringResource(Res.string.edit_profile_professional_bio), draft.bio, { onDraftChanged(draft.copy(bio = it)) }, minLines = 4, editable = !isSaving)
+            EditField(
+                stringResource(Res.string.edit_profile_professional_bio),
+                draft.bio,
+                { onDraftChanged(draft.copy(bio = it)) },
+                minLines = 4,
+                editable = !isSaving
+            )
             fieldErrors["bio"]?.let { ProfileFieldError(it) }
             EditField(
-                stringResource(Res.string.edit_profile_projects_served_year), draft.projectsServedPerYear,
-                {}, keyboardType = KeyboardType.Number, editable = false
+                stringResource(Res.string.edit_profile_projects_served_year),
+                draft.projectsServedPerYear,
+                {},
+                keyboardType = KeyboardType.Number,
+                editable = false
             )
-            Text(stringResource(Res.string.profile_projects_unavailable), fontSize = 9.sp, color = profileSecondary)
+            Text(
+                stringResource(Res.string.profile_projects_unavailable),
+                fontSize = 9.sp,
+                color = profileSecondary
+            )
             SmallLabel(stringResource(Res.string.edit_profile_weekly_working_hours))
             Row(
                 modifier = Modifier.fillMaxWidth()
@@ -140,26 +178,65 @@ fun ProviderEditProfileContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(stringResource(Res.string.edit_profile_hours_symbol), color = profilePrimary, fontSize = 19.sp)
+                Text(
+                    stringResource(Res.string.edit_profile_hours_symbol),
+                    color = profilePrimary,
+                    fontSize = 19.sp
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(Res.string.edit_profile_available_working_hours), fontSize = 9.sp, color = profileSecondary, fontWeight = FontWeight.SemiBold)
-                    Text(workingHours, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = profileText)
+                    Text(
+                        stringResource(Res.string.edit_profile_available_working_hours),
+                        fontSize = 9.sp,
+                        color = profileSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        workingHours,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = profileText
+                    )
                     if (activeService) {
-                        Text(stringResource(Res.string.edit_profile_active_service), fontSize = 9.sp, color = profilePrimary,
-                            modifier = Modifier.background(profileTealTint, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                        Text(
+                            stringResource(Res.string.edit_profile_active_service),
+                            fontSize = 9.sp,
+                            color = profilePrimary,
+                            modifier = Modifier.background(
+                                profileTealTint,
+                                RoundedCornerShape(4.dp)
+                            ).padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                 }
-                Text(stringResource(Res.string.edit_profile_expand_symbol), color = profilePrimary, fontSize = 19.sp)
+
             }
         }
         accountContent()
         Section(stringResource(Res.string.edit_profile_documents_portfolio)) {
-            DocumentDetailRow(stringResource(Res.string.edit_profile_cv_resume), cvFileName ?: stringResource(Res.string.edit_profile_not_provided), stringResource(Res.string.edit_profile_replace), onReplaceCv)
+            DocumentDetailRow(
+                stringResource(Res.string.edit_profile_cv_resume),
+                cvFileName ?: stringResource(Res.string.edit_profile_not_provided),
+                stringResource(Res.string.edit_profile_replace),
+                onReplaceCv,
+                onView = onViewCv
+            )
             HorizontalDivider(color = profileBorder)
-            DocumentDetailRow(stringResource(Res.string.edit_profile_certificate_qualification), certificateName ?: stringResource(Res.string.edit_profile_not_provided),
-                if (certificateVerified) stringResource(Res.string.edit_profile_verified) else null, null)
+            DocumentDetailRow(
+                stringResource(Res.string.edit_profile_certificate_qualification),
+                certificateName ?: stringResource(Res.string.edit_profile_not_provided),
+                if (certificateVerified) stringResource(Res.string.edit_profile_verified)
+                else if (certificateName != null) stringResource(Res.string.edit_profile_replace)
+                else stringResource(Res.string.edit_profile_upload_document),
+                onManageCertificate,
+                onView = onViewCertificate
+            )
             HorizontalDivider(color = profileBorder)
-            DocumentDetailRow(stringResource(Res.string.edit_profile_portfolio_projects), portfolioCount?.let { stringResource(Res.string.edit_profile_portfolio_count, it) } ?: stringResource(Res.string.edit_profile_not_provided), stringResource(Res.string.edit_profile_manage), onManagePortfolio)
+            DocumentDetailRow(
+                stringResource(Res.string.edit_profile_portfolio_projects),
+                portfolioCount?.let { stringResource(Res.string.edit_profile_portfolio_count, it) }
+                    ?: stringResource(Res.string.edit_profile_not_provided),
+                stringResource(Res.string.edit_profile_manage),
+                onManagePortfolio)
         }
         SaveButton(
             isSaving = isSaving,

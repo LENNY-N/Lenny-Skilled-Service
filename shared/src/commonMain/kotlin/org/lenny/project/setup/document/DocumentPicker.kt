@@ -1,4 +1,4 @@
-package org.lenny.project.setup.document
+package org.lenny.project.setup.components.document
 
 import androidx.compose.runtime.Composable
 

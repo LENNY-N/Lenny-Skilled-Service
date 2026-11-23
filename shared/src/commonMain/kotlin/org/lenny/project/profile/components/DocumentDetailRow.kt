@@ -2,6 +2,7 @@ package org.lenny.project.profile.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,11 +26,15 @@ internal fun DocumentDetailRow(
     label: String,
     value: String,
     action: String?,
-    onAction: (() -> Unit)?
+    onAction: (() -> Unit)?,
+    onView: (() -> Unit)? = null
 ) {
     Row(verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            Modifier.weight(1f).let { if (onView != null) it.clickable(onClick = onView) else it },
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             SmallLabel(label)
             Text(value, color = profileText, fontSize = 10.sp)
         }

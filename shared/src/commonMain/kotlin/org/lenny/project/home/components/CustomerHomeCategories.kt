@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.*
@@ -57,7 +58,7 @@ fun CustomerHomeCategories(
                         ) {
                             JobIcon(categoryIcon(category.englishName), size = 19)
                         }
-                        Text(category.name, fontSize = 10.sp, color = text)
+                        Text(category.name, fontSize = 10.sp, color = text, textAlign = TextAlign.Center)
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

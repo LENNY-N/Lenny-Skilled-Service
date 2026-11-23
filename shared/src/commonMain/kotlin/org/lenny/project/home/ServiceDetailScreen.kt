@@ -1,53 +1,12 @@
 package org.lenny.project.home
 
-import lenny.shared.generated.resources.home_kitchen_sink_leak_repair
-import org.lenny.project.utils.localizedOptionLabel
-import org.jetbrains.compose.resources.stringResource
-import lenny.shared.generated.resources.auth_change
-import lenny.shared.generated.resources.home_add_photo
-import lenny.shared.generated.resources.home_add_the_details_verified_technicians_need_to_accurately_scope_and_accept_yo
-import lenny.shared.generated.resources.home_ai_icon
-import lenny.shared.generated.resources.home_ai_prefilled
-import lenny.shared.generated.resources.home_available_after_2_00_pm_please_bring_necessary_tools
-import lenny.shared.generated.resources.home_back
-import lenny.shared.generated.resources.home_classification
-import lenny.shared.generated.resources.home_clear_problem_context_improves_quote_accuracy
-import lenny.shared.generated.resources.home_constraints_or_special_instructions
-import lenny.shared.generated.resources.home_describe_the_issue_2
-import lenny.shared.generated.resources.home_describe_the_service
-import lenny.shared.generated.resources.home_describe_the_service_you_need
-import lenny.shared.generated.resources.home_etb
-import lenny.shared.generated.resources.home_expected_budget
-import lenny.shared.generated.resources.home_find_providers
-import lenny.shared.generated.resources.home_general_area_only_specific_street_address_and_compound_details_are_shared_o
-import lenny.shared.generated.resources.home_helps_plumbers_bring_proper_fixtures
-import lenny.shared.generated.resources.home_max
-import lenny.shared.generated.resources.home_min
-import lenny.shared.generated.resources.home_normal_flexible
-import lenny.shared.generated.resources.home_optional
-import lenny.shared.generated.resources.home_photos_attachments
-import lenny.shared.generated.resources.home_post_job
-import lenny.shared.generated.resources.home_preferred_date
-import lenny.shared.generated.resources.home_preferred_time_window
-import lenny.shared.generated.resources.home_request_title
-import lenny.shared.generated.resources.home_service_area
-import lenny.shared.generated.resources.home_service_category
-import lenny.shared.generated.resources.home_service_details
-import lenny.shared.generated.resources.home_standard_rates
-import lenny.shared.generated.resources.home_this_is_your_expected_budget_the_final_price_can_be_confirmed_directly_with
-import lenny.shared.generated.resources.home_urgency_level
-import lenny.shared.generated.resources.home_urgent_24h
-import lenny.shared.generated.resources.home_value_of_4_uploaded
-import lenny.shared.generated.resources.home_when_do_you_need_it
-
-
-
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,48 +14,115 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.ai_icon_2
-import lenny.shared.generated.resources.calendar_icon
-import lenny.shared.generated.resources.calendar_icon_2
-import lenny.shared.generated.resources.camera_icon
-import lenny.shared.generated.resources.electrician_icon
-import lenny.shared.generated.resources.main_location_icon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
+import kotlin.time.Clock
+import kotlinx.coroutines.launch
+import lenny.shared.generated.resources.*
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import org.lenny.project.home.components.JobHeader
-import org.lenny.project.home.components.JobIcon
-import org.lenny.project.home.components.JobPhotoTile
-import org.lenny.project.home.components.JobPostingFeeCard
-import org.lenny.project.home.components.JobPrimaryButton
-import org.lenny.project.home.components.ServiceChoiceButton
-import org.lenny.project.home.components.ServiceDropdown
-import org.lenny.project.home.components.ServiceFormCard
-import org.lenny.project.home.components.ServiceFormLabel
-import org.lenny.project.home.components.ServiceTags
-import org.lenny.project.home.components.ServiceTextField
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.home.components.*
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiState
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.localizedOptionLabel
 
 @Composable
 fun ServiceDetailsScreen(
-    draft: JobDraft,
-    onDraftChange: (JobDraft) -> Unit,
-    onBack: () -> Unit,
-    onFindProviders: () -> Unit,
-    onPickPhoto: () -> Unit,
-    onChangeArea: () -> Unit = {},
-    isPostJob: Boolean = false,
-    onPostJob: (() -> Unit)? = null,
-    postingFee: Int = 100,
+    viewModel: ServiceDetailsViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+
+    val photoPickerLauncher = rememberFilePickerLauncher(
+        type = FileKitType.Image
+    ) { file ->
+        file?.let {
+            coroutineScope.launch {
+                val bytes = it.readBytes()
+                val nextId = (state.photos.maxOfOrNull { p -> p.id } ?: 0) + 1
+                viewModel.onEvent(
+                    ServiceDetailsUiEvent.PhotoAdded(
+                        JobPhoto(
+                            id = nextId,
+                            label = it.name,
+                            bytes = bytes
+                        )
+                    )
+                )
+            }
+        }
+    }
+
+    ServiceDetailsContent(
+        state = state,
+        onEvent = viewModel::onEvent,
+        onPickPhoto = { photoPickerLauncher.launch() },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun ServiceDetailsContent(
+    state: ServiceDetailsUiState,
+    onEvent: (ServiceDetailsUiEvent) -> Unit,
+    onPickPhoto: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (state.showDatePicker) {
+        AppDatePickerDialog(
+            initialDate = state.preferredDate,
+            onDateSelected = { selectedDate ->
+                onEvent(ServiceDetailsUiEvent.DateChanged(selectedDate))
+                onEvent(ServiceDetailsUiEvent.SetDatePickerVisible(false))
+            },
+            onDismiss = {
+                onEvent(ServiceDetailsUiEvent.SetDatePickerVisible(false))
+            }
+        )
+    }
+
+    if (state.showTimePicker) {
+        AppTimePickerDialog(
+            initialTimeWindow = state.timeWindow,
+            onTimeWindowSelected = { selectedWindow ->
+                onEvent(ServiceDetailsUiEvent.TimeWindowChanged(selectedWindow))
+                onEvent(ServiceDetailsUiEvent.SetTimePickerVisible(false))
+            },
+            onDismiss = {
+                onEvent(ServiceDetailsUiEvent.SetTimePickerVisible(false))
+            }
+        )
+    }
+
+    if (state.showAreaPicker) {
+        DistrictSelectionDialog(
+            districts = state.availableDistricts,
+            selectedArea = state.area,
+            onDistrictSelected = { selectedDistrict ->
+                onEvent(ServiceDetailsUiEvent.AreaChanged(selectedDistrict))
+            },
+            onDismiss = {
+                onEvent(ServiceDetailsUiEvent.SetAreaPickerVisible(false))
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier.statusBarsPadding(),
         containerColor = background,
         topBar = {
             TopBar(
                 title = stringResource(Res.string.home_describe_the_issue_2),
-                onBack = onBack
+                onBack = { onEvent(ServiceDetailsUiEvent.BackClicked) }
             )
         },
         bottomBar = {
@@ -108,12 +134,11 @@ fun ServiceDetailsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp),
-                    horizontalArrangement =
-                        Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
-                        onClick = onBack,
+                        onClick = { onEvent(ServiceDetailsUiEvent.BackClicked) },
                         modifier = Modifier
                             .weight(0.27f)
                             .height(48.dp),
@@ -129,18 +154,18 @@ fun ServiceDetailsScreen(
                     }
 
                     JobPrimaryButton(
-                        title = if (isPostJob) stringResource(Res.string.home_post_job) else stringResource(Res.string.home_find_providers),
+                        title = if (state.isPostJob) stringResource(Res.string.home_post_job) else stringResource(Res.string.home_find_providers),
                         modifier = Modifier.weight(0.73f),
                         onClick = {
-                            if (isPostJob) {
-                                (onPostJob ?: onFindProviders)()
+                            if (state.isPostJob) {
+                                onEvent(ServiceDetailsUiEvent.PostJobClicked)
                             } else {
-                                onFindProviders()
+                                onEvent(ServiceDetailsUiEvent.FindProvidersClicked)
                             }
                         },
-                        enabled = draft.title.isNotBlank() &&
-                                draft.category.isNotBlank() &&
-                                draft.description.isNotBlank()
+                        enabled = state.title.isNotBlank() &&
+                                state.category.isNotBlank() &&
+                                state.description.isNotBlank()
                     )
                 }
             }
@@ -174,99 +199,74 @@ fun ServiceDetailsScreen(
                         color = secondaryText
                     )
 
-                    if (draft.aiPrefilled) {
+                    if (state.aiPrefilled) {
                         Surface(
                             color = tealTint,
                             shape = RoundedCornerShape(6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically)
-                            {
-                                Icon(painter = painterResource(Res.drawable.ai_icon_2),stringResource(Res.string.home_ai_icon))
-                                Spacer(modifier=Modifier.width(5.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ai_icon_2),
+                                    contentDescription = stringResource(Res.string.home_ai_icon)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     stringResource(Res.string.home_ai_prefilled),
-                                    modifier = Modifier.padding(
-                                        horizontal = 8.dp,
-                                        vertical = 5.dp
-                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                     fontSize = 10.sp,
                                     color = primary
                                 )
                             }
-
                         }
                     }
                 }
 
-                ServiceFormLabel(stringResource(Res.string.home_request_title))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ServiceFormLabel(stringResource(Res.string.home_request_title))
+                    ServiceTextField(
+                        value = state.title,
+                        onValueChange = { onEvent(ServiceDetailsUiEvent.TitleChanged(it)) },
+                        placeholder = stringResource(Res.string.home_kitchen_sink_leak_repair),
+                        hasTrailingIcon = true
+                    )
+                }
 
-                ServiceTextField(
-                    value = draft.title,
-                    onValueChange = {
-                        onDraftChange(
-                            draft.copy(title = it)
-                        )
-                    },
-                    placeholder = stringResource(Res.string.home_kitchen_sink_leak_repair),
-                    hasTrailingIcon = true
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ServiceFormLabel(stringResource(Res.string.home_service_category))
+                    val categoryOptions = state.categories.map { it.name }.ifEmpty {
+                        listOf("Plumbing", "Electrical", "Cleaning", "Appliances", "Painting", "Carpentry")
+                    }
+                    ServiceDropdown(
+                        value = state.category.ifBlank { categoryOptions.firstOrNull().orEmpty() },
+                        options = categoryOptions,
+                        optionLabel = { localizedOptionLabel(it) },
+                        onChange = { selectedCategory ->
+                            onEvent(ServiceDetailsUiEvent.CategoryChanged(selectedCategory))
+                        }
+                    )
+                }
 
-                ServiceFormLabel(stringResource(Res.string.home_service_category))
-//
-//                ServiceDropdown(
-//                    value = draft.category,
-//                    options = listOf(
-//                        "Plumbing",
-//                        "Electrical",
-//                        "Cleaning",
-//                        "Appliances",
-//                        "Painting",
-//                        "Carpentry"
-//                    ),
-//                    onChange = {
-//                        onDraftChange(
-//                            draft.copy(
-//                                category = it,
-//                                tags = emptyList(),
-//                                aiPrefilled = false
-//                            )
-//                        )
-//                    }
-//                )
-//
-//                ServiceTags(
-//                    tags = draft.tags,
-//                    onRemove = { tag ->
-//                        onDraftChange(
-//                            draft.copy(
-//                                tags = draft.tags - tag
-//                            )
-//                        )
-//                    },
-//                    onAdd = { tag ->
-//                        onDraftChange(
-//                            draft.copy(
-//                                tags = draft.tags + tag
-//                            )
-//                        )
-//                    }
-//                )
+
+
+                if (state.tags.isNotEmpty()) {
+                    ServiceTags(
+                        tags = state.tags,
+                        onRemove = { onEvent(ServiceDetailsUiEvent.TagRemoved(it)) },
+                        onAdd = { onEvent(ServiceDetailsUiEvent.TagAdded(it)) }
+                    )
+                }
             }
 
             // 2. Description
             ServiceFormCard {
                 ServiceFormLabel(
                     title = stringResource(Res.string.home_describe_the_service),
-                    trailing = "${draft.description.length}/500"
+                    trailing = "${state.description.length}/500"
                 )
 
                 ServiceTextField(
-                    value = draft.description,
-                    onValueChange = {
-                        onDraftChange(
-                            draft.copy(description = it)
-                        )
-                    },
+                    value = state.description,
+                    onValueChange = { onEvent(ServiceDetailsUiEvent.DescriptionChanged(it)) },
                     multiline = true,
                     maxCharacters = 500,
                     placeholder = stringResource(Res.string.home_describe_the_service_you_need)
@@ -283,72 +283,77 @@ fun ServiceDetailsScreen(
             ServiceFormCard {
                 ServiceFormLabel(stringResource(Res.string.home_when_do_you_need_it))
 
-                ServiceFormLabel(stringResource(Res.string.home_preferred_date))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ServiceFormLabel(stringResource(Res.string.home_urgency_level))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        ServiceChoiceButton(
+                            label = stringResource(Res.string.home_normal_flexible),
+                            selected = state.urgency == "Normal",
+                            onClick = { onEvent(ServiceDetailsUiEvent.UrgencyChanged("Normal")) },
+                            modifier = Modifier.weight(1f),
+                            icon = Res.drawable.calendar_icon_2
+                        )
 
-                ServiceDropdown(
-                    value = draft.preferredDate,
-                    optionLabel = { localizedOptionLabel(it) },
-                    options = listOf(
-                        "Today",
-                        "Tomorrow",
-                        "This Weekend",
-                        "Next Week",
-                        "Flexible"
-                    ),
-                    onChange = {
-                        onDraftChange(
-                            draft.copy(preferredDate = it)
+                        ServiceChoiceButton(
+                            label = stringResource(Res.string.home_urgent_24h),
+                            selected = state.urgency == "Urgent",
+                            onClick = { onEvent(ServiceDetailsUiEvent.UrgencyChanged("Urgent")) },
+                            modifier = Modifier.weight(1f),
+                            icon = Res.drawable.electrician_icon
                         )
                     }
-                )
+                }
 
-                ServiceFormLabel(stringResource(Res.string.home_preferred_time_window))
-
-                ServiceDropdown(
-                    value = draft.timeWindow,
-                    optionLabel = { localizedOptionLabel(it) },
-                    options = listOf(
-                        "8:00 AM – 11:00 AM",
-                        "11:00 AM – 2:00 PM",
-                        "2:00 PM – 5:00 PM",
-                        "5:00 PM – 8:00 PM",
-                        "Flexible"
-                    ),
-                    onChange = {
-                        onDraftChange(
-                            draft.copy(timeWindow = it)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ServiceFormLabel(stringResource(Res.string.home_preferred_date))
+                    if (state.urgency == "Urgent") {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            color = tealTint,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, primary.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.calendar_icon_2),
+                                    contentDescription = null,
+                                    tint = primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = localizedOptionLabel("Today"),
+                                    fontSize = 13.sp,
+                                    color = primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    } else {
+                        ServiceClickableField(
+                            value = localizedOptionLabel(state.preferredDate.ifBlank { "Select Date" }),
+                            icon = Res.drawable.calendar_icon_2,
+                            onClick = { onEvent(ServiceDetailsUiEvent.SetDatePickerVisible(true)) }
                         )
                     }
-                )
+                }
 
-                ServiceFormLabel(stringResource(Res.string.home_urgency_level))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    ServiceChoiceButton(
-                        label = stringResource(Res.string.home_normal_flexible),
-                        selected = draft.urgency == "Normal",
-                        onClick = {
-                            onDraftChange(
-                                draft.copy(urgency = "Normal")
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                        icon = Res.drawable.calendar_icon_2
-                    )
-
-                    ServiceChoiceButton(
-                        label = stringResource(Res.string.home_urgent_24h),
-                        selected = draft.urgency == "Urgent",
-                        onClick = {
-                            onDraftChange(
-                                draft.copy(urgency = "Urgent")
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                        icon = Res.drawable.electrician_icon
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ServiceFormLabel(stringResource(Res.string.home_preferred_time_window))
+                    ServiceClickableField(
+                        value = state.timeWindow.ifBlank { "Select Time Window" },
+                        icon = Res.drawable.time_icon,
+                        onClick = { onEvent(ServiceDetailsUiEvent.SetTimePickerVisible(true)) }
                     )
                 }
             }
@@ -362,8 +367,7 @@ fun ServiceDetailsScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement =
-                        Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -374,12 +378,10 @@ fun ServiceDetailsScreen(
                     )
 
                     ServiceTextField(
-                        value = draft.budgetMin,
+                        value = state.budgetMin,
                         onValueChange = {
                             if (it.all(Char::isDigit)) {
-                                onDraftChange(
-                                    draft.copy(budgetMin = it)
-                                )
+                                onEvent(ServiceDetailsUiEvent.BudgetMinChanged(it))
                             }
                         },
                         numeric = true,
@@ -393,17 +395,26 @@ fun ServiceDetailsScreen(
                     )
 
                     ServiceTextField(
-                        value = draft.budgetMax,
+                        value = state.budgetMax,
                         onValueChange = {
                             if (it.all(Char::isDigit)) {
-                                onDraftChange(
-                                    draft.copy(budgetMax = it)
-                                )
+                                onEvent(ServiceDetailsUiEvent.BudgetMaxChanged(it))
                             }
                         },
                         numeric = true,
                         modifier = Modifier.weight(1f),
                         placeholder = stringResource(Res.string.home_max)
+                    )
+                }
+
+                val minVal = state.budgetMin.toLongOrNull()
+                val maxVal = state.budgetMax.toLongOrNull()
+                if (minVal != null && maxVal != null && minVal > maxVal) {
+                    Text(
+                        text = "Range will be formatted as: $maxVal – $minVal ETB (min to max)",
+                        fontSize = 11.sp,
+                        color = primary,
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
@@ -430,14 +441,14 @@ fun ServiceDetailsScreen(
                     )
 
                     Text(
-                        text = draft.area,
+                        text = state.area,
                         modifier = Modifier.weight(1f),
                         fontSize = 12.sp,
                         color = text
                     )
 
                     TextButton(
-                        onClick = onChangeArea,
+                        onClick = { onEvent(ServiceDetailsUiEvent.SetAreaPickerVisible(true)) },
                         contentPadding = PaddingValues(0.dp)
                     ) {
                         Text(
@@ -466,72 +477,596 @@ fun ServiceDetailsScreen(
                 )
 
                 ServiceTextField(
-                    value = draft.instructions,
-                    onValueChange = {
-                        onDraftChange(
-                            draft.copy(instructions = it)
-                        )
-                    },
+                    value = state.instructions,
+                    onValueChange = { onEvent(ServiceDetailsUiEvent.InstructionsChanged(it)) },
                     placeholder = stringResource(Res.string.home_available_after_2_00_pm_please_bring_necessary_tools),
                     multiline = true,
                     maxCharacters = 500
                 )
             }
 
+            // 7. Attachments
             ServiceFormCard {
-                ServiceFormCard {
-                    ServiceFormLabel(
-                        title = stringResource(Res.string.home_photos_attachments),
-                        subtitle = stringResource(Res.string.home_helps_plumbers_bring_proper_fixtures),
-                        trailing = stringResource(Res.string.home_value_of_4_uploaded, draft.photos.size)
-                    )
+                ServiceFormLabel(
+                    title = stringResource(Res.string.home_photos_attachments),
+                    subtitle = stringResource(Res.string.home_helps_plumbers_bring_proper_fixtures),
+                    trailing = stringResource(Res.string.home_value_of_4_uploaded, state.photos.size)
+                )
 
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp)
-                    ) {
-                        items(
-                            count = draft.photos.size,
-                            key = { index -> draft.photos[index].id }
-                        ) { index ->
-                            val photo = draft.photos[index]
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(
+                        count = state.photos.size,
+                        key = { index -> state.photos[index].id }
+                    ) { index ->
+                        val photo = state.photos[index]
 
+                        JobPhotoTile(
+                            label = photo.label,
+                            painter = photo.drawableResource,
+                            imageBytes = photo.bytes,
+                            onClick = {},
+                            onRemove = { onEvent(ServiceDetailsUiEvent.PhotoRemoved(photo.id)) }
+                        )
+                    }
+
+                    if (state.photos.size < 4) {
+                        item(key = "add_photo") {
                             JobPhotoTile(
-                                label = photo.label,
-                                painter = photo.drawableResource,
-                                onClick = {
-                                    // Open image preview
-                                },
-                                onRemove = {
-                                    onDraftChange(
-                                        draft.copy(
-                                            photos = draft.photos.filterNot {
-                                                it.id == photo.id
-                                            }
-                                        )
-                                    )
-                                }
+                                label = stringResource(Res.string.home_add_photo),
+                                onClick = onPickPhoto
                             )
                         }
+                    }
+                }
+            }
 
-                        if (draft.photos.size < 4) {
-                            item(key = "add_photo") {
-                                JobPhotoTile(
-                                    label = stringResource(Res.string.home_add_photo),
-                                    onClick = onPickPhoto
+            if (state.isPostJob) {
+                JobPostingFeeCard(feeAmount = state.postingFee)
+            }
+
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ServiceClickableField(
+    value: String,
+    icon: DrawableResource,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        color = surface,
+        border = BorderStroke(1.dp, border),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = value,
+                    fontSize = 13.sp,
+                    color = text,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Icon(
+                painter = painterResource(Res.drawable.dropdown_icon),
+                contentDescription = null,
+                tint = secondaryText,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppDatePickerDialog(
+    initialDate: String,
+    onDateSelected: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val nowMillis = remember { Clock.System.now().toEpochMilliseconds() }
+    val todayFormatted = remember(nowMillis) { formatEpochMillisToDate(nowMillis) }
+    val todayParts = remember(todayFormatted) { todayFormatted.split("-").mapNotNull { it.toIntOrNull() } }
+    val todayYear = if (todayParts.size >= 3) todayParts[0] else 2026
+    val todayMonth = if (todayParts.size >= 3) todayParts[1] else 11
+    val todayDay = if (todayParts.size >= 3) todayParts[2] else 23
+
+    var currentYear by remember { mutableStateOf(todayYear) }
+    var currentMonth by remember { mutableStateOf(todayMonth) }
+    var selectedDay by remember { mutableStateOf<Int?>(todayDay) }
+
+    val monthNames = listOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    )
+
+    val daysInMonth = remember(currentYear, currentMonth) {
+        getDaysInMonth(currentYear, currentMonth)
+    }
+    val firstDayOffset = remember(currentYear, currentMonth) {
+        getFirstDayOfWeek(currentYear, currentMonth)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Select Preferred Date",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = text
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Quick preset chips
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val presets = listOf("Today", "Tomorrow", "Next Week")
+                    presets.forEach { preset ->
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    val targetMillis = when (preset) {
+                                        "Today" -> nowMillis
+                                        "Tomorrow" -> nowMillis + 86400000L
+                                        else -> nowMillis + (86400000L * 7)
+                                    }
+                                    val formatted = formatEpochMillisToDate(targetMillis)
+                                    val p = formatted.split("-").mapNotNull { it.toIntOrNull() }
+                                    if (p.size >= 3) {
+                                        currentYear = p[0]
+                                        currentMonth = p[1]
+                                        selectedDay = p[2]
+                                    }
+                                },
+                            color = tealTint,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, border)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = preset,
+                                    fontSize = 10.sp,
+                                    color = primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = border)
+
+                // Month navigation row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            if (currentMonth == 1) {
+                                currentMonth = 12
+                                currentYear -= 1
+                            } else {
+                                currentMonth -= 1
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Text("‹", fontSize = 22.sp, color = text, fontWeight = FontWeight.Bold)
+                    }
+
+                    Text(
+                        text = "${monthNames.getOrElse(currentMonth - 1) { "" }} $currentYear",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = text
+                    )
+
+                    IconButton(
+                        onClick = {
+                            if (currentMonth == 12) {
+                                currentMonth = 1
+                                currentYear += 1
+                            } else {
+                                currentMonth += 1
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Text("›", fontSize = 22.sp, color = text, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                // Days of week header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val weekdays = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
+                    weekdays.forEach { day ->
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = day,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = secondaryText
+                            )
+                        }
+                    }
+                }
+
+                // Calendar Grid
+                val totalCells = firstDayOffset + daysInMonth
+                val totalRows = (totalCells + 6) / 7
+
+                for (row in 0 until totalRows) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        for (col in 0 until 7) {
+                            val cellIndex = row * 7 + col
+                            val dayNumber = cellIndex - firstDayOffset + 1
+                            if (dayNumber in 1..daysInMonth) {
+                                val isPast = currentYear < todayYear ||
+                                        (currentYear == todayYear && currentMonth < todayMonth) ||
+                                        (currentYear == todayYear && currentMonth == todayMonth && dayNumber < todayDay)
+                                val isSelected = selectedDay == dayNumber
+                                val isToday = currentYear == todayYear && currentMonth == todayMonth && dayNumber == todayDay
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .padding(2.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isSelected -> primary
+                                                isToday -> tealTint
+                                                else -> Color.Transparent
+                                            }
+                                        )
+                                        .clickable(enabled = !isPast) {
+                                            selectedDay = dayNumber
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$dayNumber",
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                                        color = when {
+                                            isSelected -> Color.White
+                                            isPast -> secondaryText.copy(alpha = 0.35f)
+                                            isToday -> primary
+                                            else -> text
+                                        }
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val day = selectedDay ?: todayDay
+                    val mm = if (currentMonth < 10) "0$currentMonth" else "$currentMonth"
+                    val dd = if (day < 10) "0$day" else "$day"
+                    onDateSelected("$currentYear-$mm-$dd")
+                }
+            ) {
+                Text("Confirm", color = primary, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = secondaryText)
+            }
+        },
+        containerColor = surface,
+        shape = RoundedCornerShape(16.dp)
+    )
+}
+
+@Composable
+private fun AppTimePickerDialog(
+    initialTimeWindow: String,
+    onTimeWindowSelected: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val presetWindows = listOf(
+        "8:00 AM – 11:00 AM" to "Morning (8:00 AM – 11:00 AM)",
+        "11:00 AM – 2:00 PM" to "Midday (11:00 AM – 2:00 PM)",
+        "2:00 PM – 5:00 PM" to "Afternoon (2:00 PM – 5:00 PM)",
+        "5:00 PM – 8:00 PM" to "Evening (5:00 PM – 8:00 PM)",
+        "8:00 AM – 12:00 PM" to "Morning Extended (8:00 AM – 12:00 PM)",
+        "Flexible" to "Flexible / Any Time"
+    )
+
+    var selectedWindow by remember { mutableStateOf(initialTimeWindow) }
+    var isCustom by remember { mutableStateOf(presetWindows.none { it.first == initialTimeWindow }) }
+    var startHour by remember { mutableStateOf("09:00 AM") }
+    var endHour by remember { mutableStateOf("12:00 PM") }
+
+    val hourOptions = listOf(
+        "06:00 AM", "07:00 AM", "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM",
+        "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM",
+        "05:00 PM", "06:00 PM", "07:00 PM", "08:00 PM", "09:00 PM"
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Select Time Window",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = text
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Standard Time Slots",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = secondaryText
+                )
+
+                presetWindows.forEach { (windowVal, displayLabel) ->
+                    val isSelected = !isCustom && selectedWindow == windowVal
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                isCustom = false
+                                selectedWindow = windowVal
+                            },
+                        color = if (isSelected) tealTint else Color.Transparent,
+                        border = if (isSelected) BorderStroke(1.dp, primary) else BorderStroke(1.dp, border),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = displayLabel,
+                                fontSize = 12.sp,
+                                color = if (isSelected) primary else text,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+//                            if (isSelected) {
+//                                Text("✓", color = primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+//                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = border, modifier = Modifier.padding(vertical = 4.dp))
+
+                Text(
+                    text = "Custom Range",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = secondaryText
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Start", fontSize = 10.sp, color = secondaryText)
+                        ServiceDropdown(
+                            value = startHour,
+                            options = hourOptions,
+                            onChange = {
+                                startHour = it
+                                isCustom = true
+                                selectedWindow = "$startHour – $endHour"
+                            }
+                        )
+                    }
+
+                    Text("–", color = secondaryText, modifier = Modifier.padding(top = 16.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("End", fontSize = 10.sp, color = secondaryText)
+                        ServiceDropdown(
+                            value = endHour,
+                            options = hourOptions,
+                            onChange = {
+                                endHour = it
+                                isCustom = true
+                                selectedWindow = "$startHour – $endHour"
+                            }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val finalWindow = if (isCustom) "$startHour – $endHour" else selectedWindow
+                    onTimeWindowSelected(finalWindow)
+                }
+            ) {
+                Text("Confirm", color = primary, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = secondaryText)
+            }
+        },
+        containerColor = surface,
+        shape = RoundedCornerShape(16.dp)
+    )
+}
+
+@Composable
+private fun DistrictSelectionDialog(
+    districts: List<String>,
+    selectedArea: String,
+    onDistrictSelected: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Select Service Area",
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                color = text
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 350.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                districts.forEach { district ->
+                    val fullDistrictName = "$district, Addis Ababa"
+                    val isSelected = selectedArea.contains(district, ignoreCase = true)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                onDistrictSelected(fullDistrictName)
+                            },
+                        color = if (isSelected) tealTint else Color.Transparent
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = fullDistrictName,
+                                fontSize = 13.sp,
+                                color = if (isSelected) primary else text,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                            if (isSelected) {
+                                Text(
+                                    text = "✓",
+                                    color = primary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
                     }
                 }
             }
-
-            if (isPostJob) {
-                JobPostingFeeCard(feeAmount = postingFee)
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = secondaryText)
             }
+        },
+        containerColor = surface
+    )
+}
 
-            Spacer(Modifier.height(16.dp))
-        }
+private fun formatEpochMillisToDate(millis: Long): String {
+    val days = (millis / 86400000L).toInt()
+    val z = days + 719468
+    val era = (if (z >= 0) z else z - 146096) / 146097
+    val doe = z - era * 146097
+    val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    var y = yoe + era * 400
+    val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    val mp = (5 * doy + 2) / 153
+    val d = doy - (153 * mp + 2) / 5 + 1
+    val m = mp + (if (mp < 10) 3 else -9)
+    y += (if (m <= 2) 1 else 0)
+    val mm = if (m < 10) "0$m" else "$m"
+    val dd = if (d < 10) "0$d" else "$d"
+    return "$y-$mm-$dd"
+}
+
+private fun getDaysInMonth(year: Int, month: Int): Int {
+    return when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
+        else -> 30
     }
+}
+
+private fun getFirstDayOfWeek(year: Int, month: Int): Int {
+    val t = intArrayOf(0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4)
+    val y = if (month < 3) year - 1 else year
+    return (y + y / 4 - y / 100 + y / 400 + t[month - 1] + 1) % 7
 }

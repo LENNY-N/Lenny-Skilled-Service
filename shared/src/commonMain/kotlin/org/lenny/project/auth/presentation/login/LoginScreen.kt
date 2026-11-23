@@ -36,6 +36,7 @@ import lenny.shared.generated.resources.login_password_placeholder
 import lenny.shared.generated.resources.login_title
 import lenny.shared.generated.resources.login_unexpected_error
 import lenny.shared.generated.resources.password_icon
+import lenny.shared.generated.resources.phone_already_registered
 import lenny.shared.generated.resources.signup_email_error
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -124,6 +125,7 @@ fun LoginScreen(
         val failureMessage = when (state.failure) {
             LoginResult.Failure.INVALID_CREDENTIALS -> Res.string.login_invalid_credentials
             LoginResult.Failure.INVALID_INPUT -> Res.string.login_invalid_input
+            LoginResult.Failure.CONTACT_ALREADY_REGISTERED -> Res.string.phone_already_registered
             LoginResult.Failure.NETWORK_FAILURE -> Res.string.login_network_error
             LoginResult.Failure.UNEXPECTED_ERROR -> Res.string.login_unexpected_error
             null -> null

@@ -11,12 +11,15 @@ import org.lenny.project.setup.data.dto.VerificationResponse
 import org.lenny.project.setup.domain.model.CustomerVerificationException
 import org.lenny.project.setup.domain.model.CustomerVerificationException.Reason
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.setup.data.dto.CreateCustomerProfileRequest
 import org.lenny.project.setup.data.dto.CustomerProfileResponse
 import org.lenny.project.setup.data.dto.OnboardingResponse
 import org.lenny.project.setup.data.dto.UpdateCustomerProfileRequest
+import org.lenny.project.core.db.DistrictDao
+import org.lenny.project.core.db.DistrictEntity
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.CustomerProfileCreate
@@ -25,20 +28,27 @@ import org.lenny.project.setup.domain.model.CustomerVerificationSubmission
 import org.lenny.project.setup.domain.model.OnboardingStatus
 
 internal class CustomerSetupRepositoryImpl(
-    private val service: Service
+    private val service: Service,
+    private val districtDao: DistrictDao? = null
 ) : CustomerSetupRepository {
     override suspend fun getDistricts(): List<ServiceArea> {
+        val cached = districtDao?.getAll()
+        if (!cached.isNullOrEmpty()) {
+            return cached.map { ServiceArea(it.id, it.name) }
+        }
         val response = service.getDistricts()
         response.requireSuccess()
-        return response.body<List<DistrictResponse>>().map { ServiceArea(it.id, it.name) }
+        val list = response.body<List<DistrictResponse>>()
+        districtDao?.upsertAll(list.map { DistrictEntity(it.id, it.name) })
+        return list.map { ServiceArea(it.id, it.name) }
     }
 
     override suspend fun getProfile(): CustomerProfile {
         val response = service.getCustomerProfile()
         response.requireSuccess()
-
-        return response.body<CustomerProfileResponse>()
-            .toDomain()
+        val dto = response.body<CustomerProfileResponse>()
+        println(">>> [BACKEND CUSTOMER SETUP PROFILE]: accountId=${dto.accountId}, fullName=${dto.fullName}, email=${dto.email}, phone=${dto.phone}, serviceAreaName=${dto.serviceAreaName}")
+        return dto.toDomain()
     }
 
     override suspend fun getOnboarding(): OnboardingStatus {
@@ -78,7 +88,6 @@ internal class CustomerSetupRepositoryImpl(
     override suspend fun createProfile(
         profile: CustomerProfileCreate
     ): CustomerProfile {
-
         val response = service.createCustomerProfile(
             CreateCustomerProfileRequest(
                 fullName = profile.fullName,
@@ -88,11 +97,18 @@ internal class CustomerSetupRepositoryImpl(
                 serviceAreaId = profile.serviceAreaId
             )
         )
-
         response.requireSuccess()
-
         return response.body<CustomerProfileResponse>()
             .toDomain()
+    }
+
+    override suspend fun uploadProfilePhoto(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ) {
+        val response = service.uploadProfilePhoto(bytes, fileName, mimeType)
+        response.requireSuccess()
     }
 
     override suspend fun submitVerification(submission: CustomerVerificationSubmission) {
@@ -123,9 +139,13 @@ internal class CustomerSetupRepositoryImpl(
             mimeType = mimeType
         )
         println("CustomerVerification: upload_http=${response.status.value}")
+        if (response.status.value == 409) {
+            println("CustomerVerification: document already submitted (HTTP 409 Conflict), treating as success")
+            return
+        }
         when (response.status.value) {
             in 200..299 -> Unit
-            400, 409, 413, 422 -> throw CustomerVerificationException(Reason.VALIDATION)
+            400, 413, 422 -> throw CustomerVerificationException(Reason.VALIDATION)
             404, 405, 415, 501, 502, 503, 504 -> throw CustomerVerificationException(Reason.UNAVAILABLE)
             else -> throw CustomerVerificationException(Reason.SERVER_FAILURE)
         }
@@ -137,10 +157,13 @@ internal class CustomerSetupRepositoryImpl(
         println("CustomerVerification: confirmation_validated")
     }
 
-    private fun HttpResponse.requireSuccess() {
-        check(status.value in 200..299) {
-            "Customer setup request failed: ${status.value}"
+    private suspend fun HttpResponse.requireSuccess(): HttpResponse {
+        if (status.value !in 200..299) {
+            val errorBody = try { bodyAsText() } catch (_: Exception) { "" }
+            println(">>> [CustomerSetup HTTP Error]: status=${status.value}, body=$errorBody")
+            error("Customer setup request failed: ${status.value} ${status.description} - $errorBody")
         }
+        return this
     }
     private fun CustomerProfileResponse.toDomain(): CustomerProfile =
         CustomerProfile(
@@ -157,6 +180,7 @@ internal class CustomerSetupRepositoryImpl(
                 )
             },
             preferredLanguage = preferredLanguage,
-            profilePhotoUrl = profilePhotoUrl
+            profilePhotoUrl = resolvePhotoUrl(),
+            profilePhotoBytes = resolvePhotoBytes()
         )
 }

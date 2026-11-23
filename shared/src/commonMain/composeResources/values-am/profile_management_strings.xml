@@ -2,6 +2,7 @@
 <resources>
     <string name="profile_load_failed">ይህን መረጃ መጫን አልተቻለም። እንደገና ይሞክሩ።</string>
     <string name="profile_save_failed">ማስቀመጥ አልተቻለም። ለውጦችዎ ተጠብቀዋል።</string>
+    <string name="profile_save_timeout">አገልጋዩ ለመመለስ ዘግይቷል። ለውጦችዎ እዚሁ አሉ፣ ግን መቀመጣቸውን ማረጋገጥ አልቻልንም።</string>
     <string name="profile_missing">የተቀመጠ ማህደር አልተገኘም። መጀመሪያ የማህደር ዝግጅቱን ይጨርሱ።</string>
     <string name="profile_invalid_name">ከ2 እስከ160 ቁምፊ ያለው ስም ያስገቡ።</string>
     <string name="profile_invalid_area">ትክክለኛ የአገልግሎት አካባቢ ይምረጡ። የአገልግሎት ሰጪው አካባቢ ከ2–160 ቁምፊ መሆን አለበት።</string>
@@ -50,4 +51,8 @@
     <string name="profile_status_rejected">ተቀባይነት አላገኘም</string>
     <string name="profile_status_unverified">አልተረጋገጠም</string>
     <string name="profile_projects_unavailable">በዓመት የተሠሩ ፕሮጀክቶች መረጃ በማህደርዎ አይገኝም።</string>
+    <string name="profile_photo_preview_title">የግል ማህደር ፎቶ ቅድመ እይታ</string>
+    <string name="profile_photo_save">ፎቶ አስቀምጥ</string>
+    <string name="profile_photo_saving">በማስቀመጥ ላይ...</string>
+    <string name="profile_photo_cancel">ይቅር</string>
 </resources>

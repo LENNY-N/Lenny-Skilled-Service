@@ -2,12 +2,14 @@ package org.lenny.project.profile.presentation
 
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.profile.domain.ProfileRequestException
+import org.lenny.project.profile.domain.ProfileSaveUnconfirmedException
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 
-enum class ProfileError { LOAD_FAILED, SAVE_FAILED, MISSING_PROFILE, INVALID_NAME, INVALID_AREA, INVALID_BIO, INVALID_YEARS, INVALID_SKILLS, INVALID_CONTACT, INVALID_SCHEDULE, INVALID_DOCUMENT, UNAVAILABLE }
+enum class ProfileError { LOAD_FAILED, SAVE_FAILED, SAVE_TIMEOUT, MISSING_PROFILE, INVALID_NAME, INVALID_AREA, INVALID_BIO, INVALID_YEARS, INVALID_SKILLS, INVALID_CONTACT, INVALID_SCHEDULE, INVALID_DOCUMENT, UNAVAILABLE }
 
 internal fun Throwable.profileError(saving: Boolean = false, missingProfile: Boolean = true) = when {
+    this is ProfileSaveUnconfirmedException -> ProfileError.SAVE_TIMEOUT
     this is ProfileRequestException && status == 404 && missingProfile -> ProfileError.MISSING_PROFILE
     this is ProfileRequestException && status in setOf(404, 405, 501, 503) -> ProfileError.UNAVAILABLE
     saving -> ProfileError.SAVE_FAILED
@@ -20,7 +22,7 @@ data class CustomerProfileUiState(
     val original: CustomerProfile? = null,
     val draft: CustomerProfileDraft = CustomerProfileDraft(),
     val districts: List<ServiceArea> = emptyList(),
-    val isLoading: Boolean = true,
+    val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val error: ProfileError? = null,
     val fieldErrors: Map<String, ProfileError> = emptyMap()
@@ -41,12 +43,43 @@ data class ProviderProfileUiState(
     val original: ProviderProfessionalProfile? = null,
     val draft: ProviderProfileDraft = ProviderProfileDraft(),
     val profilePhotoUrl: String? = null,
-    val isLoading: Boolean = true,
+    val profilePhotoBytes: ByteArray? = null,
+    val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val error: ProfileError? = null,
     val fieldErrors: Map<String, ProfileError> = emptyMap()
 ) {
     val hasUnsavedChanges: Boolean get() = original?.let { draft != it.draft() } ?: false
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+        other as ProviderProfileUiState
+        if (original != other.original) return false
+        if (draft != other.draft) return false
+        if (profilePhotoUrl != other.profilePhotoUrl) return false
+        if (profilePhotoBytes != null) {
+            if (other.profilePhotoBytes == null) return false
+            if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
+        } else if (other.profilePhotoBytes != null) return false
+        if (isLoading != other.isLoading) return false
+        if (isSaving != other.isSaving) return false
+        if (error != other.error) return false
+        if (fieldErrors != other.fieldErrors) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = original?.hashCode() ?: 0
+        result = 31 * result + draft.hashCode()
+        result = 31 * result + (profilePhotoUrl?.hashCode() ?: 0)
+        result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
+        result = 31 * result + isLoading.hashCode()
+        result = 31 * result + isSaving.hashCode()
+        result = 31 * result + (error?.hashCode() ?: 0)
+        result = 31 * result + fieldErrors.hashCode()
+        return result
+    }
 }
 
 sealed interface ProviderProfileUiEvent {

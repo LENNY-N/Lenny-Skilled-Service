@@ -48,7 +48,8 @@ fun UploadedFileCard(
     uploadedAt: String = stringResource(Res.string.setup_uploaded_just_now),
     onReplace: () -> Unit,
     onRemove: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -113,6 +114,7 @@ fun UploadedFileCard(
             ) {
                 Row(
                     modifier = Modifier.clickable(
+                        enabled = enabled,
                         onClick = onReplace
                     ),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -135,6 +137,7 @@ fun UploadedFileCard(
 
                 Row(
                     modifier = Modifier.clickable(
+                        enabled = enabled,
                         onClick = onRemove
                     ),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),

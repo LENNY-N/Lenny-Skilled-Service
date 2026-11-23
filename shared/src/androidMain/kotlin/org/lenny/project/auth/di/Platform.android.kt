@@ -3,6 +3,7 @@ package org.lenny.project.auth.di
 import org.lenny.project.home.domain.repository.CustomerHomeRepository
 import org.lenny.project.home.data.repository.CustomerHomeRepositoryImpl
 import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -25,6 +26,8 @@ import org.lenny.project.auth.presentation.login.LoginViewModel
 import org.lenny.project.auth.presentation.signup.SignUpViewModel
 import org.lenny.project.core.datastore.createAppDataStore
 import org.lenny.project.core.datastore.createSessionDataStore
+import org.lenny.project.core.db.LennyDatabase
+import org.lenny.project.core.db.buildLennyDatabase
 import org.lenny.project.navigation.appNavigation.AppNavigationViewModel
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 import org.lenny.project.setup.domain.repository.CustomerSetupRepositoryImpl
@@ -51,7 +54,7 @@ actual fun platformModule(baseUrl: String): Module = module {
 
 
     single<CustomerSetupRepository> {
-        CustomerSetupRepositoryImpl(get())
+        CustomerSetupRepositoryImpl(get(), getOrNull())
     }
     single(named("session_datastore")) {
         createSessionDataStore(get())
@@ -60,9 +63,11 @@ actual fun platformModule(baseUrl: String): Module = module {
     single(named("app_datastore")) {
         createAppDataStore(get())
     }
-    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get()) }
+    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get(), getOrNull()) }
     viewModel { CustomerHomeViewModel(get(), get()) }
     viewModel { CustomerProfileSetupViewModel(get(), get(), get(), get()) }
+
+    single<LennyDatabase> { buildLennyDatabase(androidContext()) }
 
     single<SecureTokenStorage> {
         SecureTokenStorageImpl(

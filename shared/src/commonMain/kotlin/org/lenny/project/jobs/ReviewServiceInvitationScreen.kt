@@ -7,6 +7,10 @@ import lenny.shared.generated.resources.jobs_review_the_service_details_before_s
 import lenny.shared.generated.resources.jobs_send_invitation
 import lenny.shared.generated.resources.jobs_sending_an_invitation_is_completely_free
 import lenny.shared.generated.resources.jobs_the_provider_will_have_24_hours_to_accept_or_decline
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.jobs.presentation.ReviewInvitationUiEvent
+import org.lenny.project.jobs.presentation.ReviewInvitationViewModel
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -34,17 +38,26 @@ import org.lenny.project.utils.TopBar
 @Composable
 fun ReviewServiceInvitationScreen(
     invitation: ServiceInvitation,
+    viewModel: ReviewInvitationViewModel = koinViewModel(),
     onBack: () -> Unit,
     onSend: (ServiceInvitation) -> Unit,
     onEditRequest: () -> Unit = {},
     onViewProvider: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     var previewPhoto by remember {
         mutableStateOf<JobPhoto?>(null)
     }
     var message by remember(invitation) {
         mutableStateOf(invitation.message)
+    }
+
+    LaunchedEffect(uiState.successRequestId) {
+        uiState.successRequestId?.let { createdId ->
+            onSend(invitation.copy(id = createdId, message = message))
+        }
     }
 
     Scaffold(
@@ -63,7 +76,6 @@ fun ReviewServiceInvitationScreen(
             ) {
                 Column(
                     modifier = Modifier
-
                         .fillMaxWidth()
                         .padding(
                             horizontal = 16.dp,
@@ -72,14 +84,35 @@ fun ReviewServiceInvitationScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    JobPrimaryButton(
-                        title = stringResource(Res.string.jobs_send_invitation),
-                        onClick = {
-                            onSend(
-                                invitation.copy(message = message)
-                            )
-                        }
-                    )
+                    if (uiState.isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(36.dp),
+                            color = primary,
+                            strokeWidth = 3.dp
+                        )
+                    } else {
+                        JobPrimaryButton(
+                            title = stringResource(Res.string.jobs_send_invitation),
+                            onClick = {
+                                viewModel.onEvent(
+                                    ReviewInvitationUiEvent.SubmitInvitation(
+                                        provider = invitation.provider,
+                                        draft = invitation.jobDraft,
+                                        message = message
+                                    )
+                                )
+                            }
+                        )
+                    }
+
+                    if (uiState.errorMessage != null) {
+                        Text(
+                            text = uiState.errorMessage ?: "",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
                     Text(
                         text = stringResource(Res.string.jobs_the_provider_will_have_24_hours_to_accept_or_decline),

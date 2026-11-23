@@ -57,9 +57,13 @@ fun JobRequestDetailsContent(
         topBar = { TopBar(title = stringResource(Res.string.jobs_list_details), onBack = onBack) }
     ) { padding ->
         when {
-            state.isLoading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            state.isLoading -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
                 CircularProgressIndicator(color = primary)
             }
+
             state.loadFailed -> JobsLoadError(onRetry, Modifier.fillMaxSize().padding(padding))
             job == null -> Column(
                 Modifier.fillMaxSize().padding(padding).padding(24.dp),
@@ -69,6 +73,7 @@ fun JobRequestDetailsContent(
                 Text(stringResource(Res.string.jobs_list_missing), color = secondaryText)
                 TextButton(onClick = onBack) { Text(stringResource(Res.string.jobs_list_back)) }
             }
+
             else -> LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(16.dp),
@@ -76,21 +81,54 @@ fun JobRequestDetailsContent(
             ) {
                 item {
                     Surface(shape = MaterialTheme.shapes.medium, color = surface) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(requestStatus(job, role), color = primary, style = MaterialTheme.typography.labelLarge)
-                            Text(job.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
-                                color = text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            if (job.category.isNotBlank()) Text(localizedOptionLabel(job.category), color = secondaryText)
-                            if (job.services.isNotEmpty()) Text(job.services.map { localizedOptionLabel(it) }.joinToString(" · "), color = secondaryText)
+                        Column(
+                            Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                requestStatus(job, role),
+                                color = primary,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                job.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
+                                color = text,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (job.category.isNotBlank()) Text(
+                                localizedOptionLabel(job.category),
+                                color = secondaryText
+                            )
+                            if (job.services.isNotEmpty()) Text(job.services.map {
+                                localizedOptionLabel(
+                                    it
+                                )
+                            }.joinToString(" · "), color = secondaryText)
                             HorizontalDivider(color = border)
                             if (role == JobsRole.PROVIDER) {
-                                RequestDetail(stringResource(Res.string.jobs_customer), job.customerName)
+                                RequestDetail(
+                                    stringResource(Res.string.jobs_customer),
+                                    job.customerName
+                                )
                             } else if (job.providerId != null) {
-                                RequestDetail(stringResource(Res.string.jobs_service_provider), job.providerName.orEmpty())
+                                RequestDetail(
+                                    stringResource(Res.string.jobs_service_provider),
+                                    job.providerName.orEmpty()
+                                )
                             }
-                            RequestDetail(stringResource(Res.string.jobs_service_location), job.location)
-                            RequestDetail(stringResource(Res.string.jobs_list_schedule), requestSchedule(job))
-                            RequestDetail(stringResource(if (role == JobsRole.CUSTOMER) Res.string.jobs_list_your_budget else Res.string.jobs_list_customer_budget), requestBudget(job))
+                            RequestDetail(
+                                stringResource(Res.string.jobs_service_location),
+                                job.location
+                            )
+                            RequestDetail(
+                                stringResource(Res.string.jobs_list_schedule),
+                                requestSchedule(job)
+                            )
+                            RequestDetail(
+                                stringResource(if (role == JobsRole.CUSTOMER) Res.string.jobs_list_your_budget else Res.string.jobs_list_customer_budget),
+                                requestBudget(job)
+                            )
                         }
                     }
                 }
@@ -98,10 +136,16 @@ fun JobRequestDetailsContent(
                     RequestDetail(stringResource(Res.string.jobs_description), job.description)
                 }
                 if (job.instructions.isNotBlank()) item {
-                    RequestDetail(stringResource(Res.string.jobs_special_instructions), job.instructions)
+                    RequestDetail(
+                        stringResource(Res.string.jobs_special_instructions),
+                        job.instructions
+                    )
                 }
                 if (job.message.isNotBlank()) item {
-                    RequestDetail(stringResource(Res.string.jobs_list_invitation_message), job.message)
+                    RequestDetail(
+                        stringResource(Res.string.jobs_list_invitation_message),
+                        job.message
+                    )
                 }
             }
         }
@@ -112,6 +156,10 @@ fun JobRequestDetailsContent(
 private fun RequestDetail(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = secondaryText, style = MaterialTheme.typography.labelMedium)
-        Text(value.ifBlank { stringResource(Res.string.jobs_list_not_specified) }, color = text, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            value.ifBlank { stringResource(Res.string.jobs_list_not_specified) },
+            color = text,
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }

@@ -9,5 +9,6 @@ data class CustomerHomeHeader(
 data class HomeCategory(
     val id: String,
     val name: String,
-    val englishName: String = name
+    val englishName: String = name,
+    val subServices: List<String> = emptyList()
 )

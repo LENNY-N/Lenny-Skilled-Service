@@ -15,6 +15,9 @@ import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.AccountStatus
 import org.lenny.project.auth.domain.model.AuthSession
 import org.lenny.project.auth.domain.model.LoginResult
+import org.lenny.project.auth.domain.model.PhoneAuthenticationResult
+import org.lenny.project.auth.domain.model.PhoneCodeResult
+import org.lenny.project.auth.domain.model.PhoneVerificationResult
 import org.lenny.project.auth.domain.model.SignUpResult
 import org.lenny.project.auth.domain.model.User
 import org.lenny.project.auth.domain.repository.AuthRepository
@@ -44,6 +47,39 @@ internal fun CatalogSignUpPreview(content: @Composable () -> Unit) {
 private object CatalogAuthRepository : AuthRepository {
     override suspend fun loginWithGoogle(idToken: String, requestedRole: AccountRole?): LoginResult =
         LoginResult.Failure.UNEXPECTED_ERROR
+
+    override suspend fun requestPhoneCode(
+        phone: String,
+        isSignUp: Boolean,
+        requestedRole: AccountRole?
+    ): PhoneCodeResult {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun verifyPhoneCode(
+        challengeId: String,
+        code: String
+    ): PhoneVerificationResult {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun registerWithVerifiedPhone(
+        verificationToken: String,
+        role: AccountRole
+    ): LoginResult {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun loginWithVerifiedPhone(verificationToken: String): LoginResult {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun authenticateWithPhone(
+        challengeId: String,
+        code: String
+    ): PhoneAuthenticationResult {
+        TODO("Not yet implemented")
+    }
 
     override suspend fun signUpCustomer(email: String, password: String): SignUpResult =
         previewRegistration(email, AccountRole.CUSTOMER)

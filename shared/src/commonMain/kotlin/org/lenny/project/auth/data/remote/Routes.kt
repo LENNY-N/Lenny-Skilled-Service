@@ -23,6 +23,14 @@ object Routes {
     const val LOGIN =
         "api/v1/auth/login"
 
+    const val AUTH_PHONE_OTP = "api/v1/auth/phone/otp"
+    const val AUTH_PHONE_OTP_VERIFY = "api/v1/auth/phone/otp/verify"
+    const val AUTH_EMAIL_VERIFY = "api/v1/auth/email/verify"
+    const val AUTH_EMAIL_RESEND = "api/v1/auth/email/verification/resend"
+    const val LOGIN_PHONE = "api/v1/auth/login/phone"
+    const val REGISTER_PHONE_CUSTOMER = "api/v1/auth/register/phone/customers"
+    const val REGISTER_PHONE_PROVIDER = "api/v1/auth/register/phone/service-providers"
+
     const val ONBOARDING =
         "api/v1/customers/me/onboarding"
 
@@ -30,8 +38,13 @@ object Routes {
         "api/v1/customers/me/profile"
 
     const val ME = "api/v1/me"
+    const val ME_PROFILE_PHOTO = "api/v1/me/profile-photo"
 
     const val REFRESH = "api/v1/auth/refresh"
     const val PROVIDER_ONBOARDING =
         "api/v1/providers/me/onboarding"
+
+    const val CUSTOMER_REQUESTS = "api/v1/customers/me/requests"
+    const val PROVIDERS = "api/v1/providers"
+    const val PROVIDER_INVITATIONS = "api/v1/providers/me/invitations"
 }

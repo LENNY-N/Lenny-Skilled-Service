@@ -11,6 +11,6 @@ import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewMod
 
 val providerSetupModule = module {
     single<ProviderSetupPreferences> { ProviderSetupPreferencesImpl(get(named("app_datastore"))) }
-    single<ProviderSetupRepository> { ProviderSetupRepositoryImpl(get(), get(), get(), get()) }
+    single<ProviderSetupRepository> { ProviderSetupRepositoryImpl(get(), get(), get(), get(), getOrNull()) }
     viewModelOf(::ProviderSetupViewModel)
 }

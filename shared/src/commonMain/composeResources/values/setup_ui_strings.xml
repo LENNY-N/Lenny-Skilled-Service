@@ -18,9 +18,9 @@
     <string name="setup_edit_qualification">Edit qualification</string>
     <string name="setup_remove_qualification">Remove qualification</string>
     <string name="setup_view_document_pdf">View Document (PDF)</string>
-    <string name="setup_professional_specializations">Professional specializations</string>
+    <string name="setup_professional_specializations">Additional</string>
     <string name="setup_remove_value">Remove %1$s</string>
-    <string name="setup_add_specialization_e_g_sanitary_fixtures_pvc_welding">Add specialization (e.g. Sanitary Fixtures, PVC welding)</string>
+    <string name="setup_add_specialization_e_g_sanitary_fixtures_pvc_welding">Any other you would like to add</string>
     <string name="setup_person_icon">person icon</string>
     <string name="setup_uploaded_just_now">Uploaded just now</string>
     <string name="setup_uploaded_document">Uploaded document</string>

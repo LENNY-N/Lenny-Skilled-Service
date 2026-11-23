@@ -21,6 +21,12 @@ interface CustomerSetupRepository {
     suspend fun createProfile(
         profile: CustomerProfileCreate
     ): CustomerProfile
+
+    suspend fun uploadProfilePhoto(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    )
     suspend fun submitVerification(
         submission: CustomerVerificationSubmission
     )

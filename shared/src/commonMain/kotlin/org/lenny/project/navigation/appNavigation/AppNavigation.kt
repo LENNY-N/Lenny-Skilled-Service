@@ -2,6 +2,7 @@ package org.lenny.project.navigation.appNavigation
 
 
 
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,6 +83,7 @@ fun AppNavigation(
                     }
                 }
                 key(state.accountId, state.role, state.startDestination) {
+                    print("Start Destination ${state.startDestination}")
                     HomeNavigation(
                         startDestination = state.startDestination,
                         onLogout = viewModel::onLogout,

@@ -19,9 +19,9 @@
     <string name="setup_edit_qualification">ብቃት ያስተካክሉ</string>
     <string name="setup_remove_qualification">ብቃት ያስወግዱ</string>
     <string name="setup_view_document_pdf">ሰነድ ይመልከቱ (PDF)</string>
-    <string name="setup_professional_specializations">የሙያ ልዩ ችሎታዎች</string>
+    <string name="setup_professional_specializations">ተጨማሪ</string>
     <string name="setup_remove_value">%1$s ያስወግዱ</string>
-    <string name="setup_add_specialization_e_g_sanitary_fixtures_pvc_welding">ልዩ ችሎታ ያክሉ (ለምሳሌ የመታጠቢያ እቃዎች፣ የPVC ብየዳ)</string>
+    <string name="setup_add_specialization_e_g_sanitary_fixtures_pvc_welding">ሌላ ማከል የሚፈልጉት ካለ ያስገቡ</string>
     <string name="setup_person_icon">የሰው ምልክት</string>
     <string name="setup_uploaded_just_now">አሁን ተጭኗል</string>
     <string name="setup_uploaded_document">የተጫነ ሰነድ</string>

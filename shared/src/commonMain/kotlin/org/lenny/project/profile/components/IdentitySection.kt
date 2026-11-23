@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,8 +29,16 @@ import lenny.shared.generated.resources.edit_profile_replace_document
 import lenny.shared.generated.resources.edit_profile_upload_document
 import lenny.shared.generated.resources.edit_profile_verified_badge
 import lenny.shared.generated.resources.edit_profile_view_document
+import lenny.shared.generated.resources.id_icon
+import lenny.shared.generated.resources.replace_icon
+import lenny.shared.generated.resources.visible_icon
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.lenny.project.home.components.IconText
 import org.lenny.project.profile.presentation.ProfileDocumentUi
+import org.lenny.project.theme.primary
+import org.lenny.project.theme.primaryDark
+import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.primary as profilePrimary
 import org.lenny.project.theme.secondaryText as profileSecondary
 import org.lenny.project.theme.surface as profileSurface
@@ -44,36 +54,79 @@ internal fun IdentitySection(
 ) {
     Section(stringResource(Res.string.edit_profile_identity_verification)) {
         if (document == null) {
-            Text(stringResource(Res.string.edit_profile_no_identity_document_submitted), fontSize = 11.sp, color = profileSecondary)
             Text(
-                stringResource(Res.string.edit_profile_upload_document), modifier = Modifier.clickable(onClick = onReplaceDocument),
-                color = profilePrimary, fontWeight = FontWeight.Medium, fontSize = 10.sp
+                stringResource(Res.string.edit_profile_no_identity_document_submitted),
+                fontSize = 11.sp,
+                color = profileSecondary
+            )
+            Text(
+                stringResource(Res.string.edit_profile_upload_document),
+                modifier = Modifier.clickable(onClick = onReplaceDocument),
+                color = profilePrimary,
+                fontWeight = FontWeight.Medium,
+                fontSize = 10.sp
             )
         } else {
             Row(
-                modifier = Modifier.fillMaxWidth().background(profileTealTint, RoundedCornerShape(7.dp))
+                modifier = Modifier.fillMaxWidth()
+                    .background(profileTealTint, RoundedCornerShape(7.dp))
                     .padding(8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(Modifier.size(29.dp).background(profileSurface, RoundedCornerShape(5.dp)),
-                    contentAlignment = Alignment.Center) {
-                    Text(stringResource(Res.string.edit_profile_document_symbol), color = profilePrimary, fontSize = 19.sp)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(document.title.ifBlank { stringResource(Res.string.edit_profile_identity_title) }, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, color = profileText)
+
+                Icon(
+                    painter = painterResource(Res.drawable.id_icon),
+                    "id icon",
+                    modifier = Modifier.size(30.dp).weight(0.15f),
+                    tint = Color.Unspecified
+                )
+                Column(Modifier.weight(0.5f)) {
+                    Text(
+                        document.title.ifBlank { stringResource(Res.string.edit_profile_identity_title) },
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.sp,
+                        color = profileText
+                    )
                     Text(document.fileName, color = profileSecondary, fontSize = 9.sp, maxLines = 1)
                 }
                 Text(
-                    if (document.isVerified) stringResource(Res.string.edit_profile_verified_badge) else document.status.ifBlank { stringResource(Res.string.edit_profile_not_submitted) }.uppercase(),
-                    color = profilePrimary, fontSize = 8.sp, fontWeight = FontWeight.Bold
+                    if (document.isVerified) stringResource(Res.string.edit_profile_verified_badge) else document.status.ifBlank {
+                        stringResource(
+                            Res.string.edit_profile_not_submitted
+                        )
+                    }.uppercase(),
+                    color = profilePrimary,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(0.35f)
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Res.string.edit_profile_view_document), color = profilePrimary, fontSize = 10.sp,
-                    modifier = Modifier.clickable(onClick = onViewDocument))
-                Text(stringResource(Res.string.edit_profile_replace_document, replaceLabel), color = profileSecondary, fontSize = 10.sp,
-                    modifier = Modifier.clickable(onClick = onReplaceDocument))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconText(
+                    icon=Res.drawable.visible_icon,
+                    tint = primary,
+                    textColor = primary,
+                    text =   stringResource(Res.string.edit_profile_view_document),
+                    modifier = Modifier.clickable(onClick = onViewDocument)
+
+                )
+//                Text(
+//                    stringResource(Res.string.edit_profile_view_document),
+//                    color = profilePrimary,
+//                    fontSize = 10.sp,
+//                    modifier = Modifier.clickable(onClick = onViewDocument)
+//                )
+                IconText(
+                    icon = Res.drawable.replace_icon,
+                    stringResource(Res.string.edit_profile_replace_document, replaceLabel),
+                    tint = secondaryText,
+                    modifier = Modifier.clickable(onClick = onReplaceDocument),
+                    textColor = secondaryText
+                )
+
             }
         }
     }

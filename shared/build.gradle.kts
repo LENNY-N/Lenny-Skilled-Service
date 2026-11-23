@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 //    alias(libs.plugins.google.services)
 }
 
@@ -104,6 +106,7 @@ kotlin {
             implementation(libs.auth.firebase.kmp)
             implementation(libs.datastore.core)
             implementation(libs.datastore.preferences)
+            implementation(libs.room.runtime)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -113,6 +116,15 @@ kotlin {
     }
 }
 
+// Gradle configurations not belonging to a source set
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
+
+    add("kspAndroid", libs.room.compiler)
+    add("kspIosArm64", libs.room.compiler)
+    add("kspIosSimulatorArm64", libs.room.compiler)
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }

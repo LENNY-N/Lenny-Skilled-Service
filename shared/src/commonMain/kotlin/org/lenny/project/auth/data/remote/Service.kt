@@ -1,6 +1,7 @@
 package org.lenny.project.auth.data.remote
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.http.Headers
@@ -17,8 +18,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.dto.LoginRequest
+import org.lenny.project.auth.data.dto.PhoneVerificationTokenRequest
 import org.lenny.project.auth.data.dto.RefreshRequest
+import org.lenny.project.auth.data.dto.RequestPhoneOtpRequest
 import org.lenny.project.auth.data.dto.SignUpRequest
+import org.lenny.project.auth.data.dto.VerifyEmailRequest
+import org.lenny.project.auth.data.dto.ResendEmailVerificationRequest
+import org.lenny.project.auth.data.dto.VerifyPhoneOtpRequest
 import org.lenny.project.setup.data.dto.CreateCustomerProfileRequest
 import org.lenny.project.setup.data.dto.UpdateCustomerProfileRequest
 
@@ -53,9 +59,13 @@ class Service(
         requireSession()
     }
 
-    internal suspend fun saveProviderProfile(request: ProviderProfileRequest): HttpResponse =
+    internal suspend fun saveProviderProfile(
+        request: ProviderProfileRequest,
+        requestTimeoutMillis: Long? = null
+    ): HttpResponse =
         httpClient.put(Routes.PROVIDER_PROFILE) {
             requireSession()
+            if (requestTimeoutMillis != null) timeout { this.requestTimeoutMillis = requestTimeoutMillis }
             contentType(ContentType.Application.Json)
             setBody(request)
         }
@@ -155,6 +165,62 @@ class Service(
             setBody(request)
         }
 
+    suspend fun requestPhoneOtp(
+        request: RequestPhoneOtpRequest
+    ): HttpResponse =
+        httpClient.post(Routes.AUTH_PHONE_OTP) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    suspend fun verifyPhoneOtp(
+        request: VerifyPhoneOtpRequest
+    ): HttpResponse =
+        httpClient.post(Routes.AUTH_PHONE_OTP_VERIFY) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    suspend fun verifyEmail(
+        request: VerifyEmailRequest
+    ): HttpResponse =
+        httpClient.post(Routes.AUTH_EMAIL_VERIFY) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    suspend fun resendEmailVerification(
+        request: ResendEmailVerificationRequest
+    ): HttpResponse =
+        httpClient.post(Routes.AUTH_EMAIL_RESEND) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    suspend fun loginPhone(
+        request: PhoneVerificationTokenRequest
+    ): HttpResponse =
+        httpClient.post(Routes.LOGIN_PHONE) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    suspend fun registerPhoneCustomer(
+        request: PhoneVerificationTokenRequest
+    ): HttpResponse =
+        httpClient.post(Routes.REGISTER_PHONE_CUSTOMER) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    suspend fun registerPhoneProvider(
+        request: PhoneVerificationTokenRequest
+    ): HttpResponse =
+        httpClient.post(Routes.REGISTER_PHONE_PROVIDER) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
     // Customer onboarding
 
     suspend fun getOnboarding(): HttpResponse =
@@ -205,5 +271,123 @@ class Service(
             requireSession()
             contentType(ContentType.Application.Json)
             setBody(request)
+        }
+
+    suspend fun uploadProfilePhoto(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): HttpResponse =
+        httpClient.put(Routes.ME_PROFILE_PHOTO) {
+            requireSession()
+            setBody(MultiPartFormDataContent(formData {
+                append("file", bytes, Headers.build {
+                    append(HttpHeaders.ContentType, mimeType)
+                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                })
+            }))
+        }
+
+    suspend fun downloadProfilePhoto(path: String = Routes.ME_PROFILE_PHOTO): HttpResponse =
+        httpClient.get(path.removePrefix("/")) {
+            requireSession()
+        }
+
+    // Customer Service Requests & Invitations
+    internal suspend fun createCustomerServiceRequest(request: org.lenny.project.jobs.data.dto.CreateServiceRequestRequest): HttpResponse =
+        httpClient.post(Routes.CUSTOMER_REQUESTS) {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    suspend fun getCustomerServiceRequests(page: Int = 0, size: Int = 20): HttpResponse =
+        httpClient.get(Routes.CUSTOMER_REQUESTS) {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    suspend fun getCustomerServiceRequestDetails(requestId: String): HttpResponse =
+        httpClient.get("${Routes.CUSTOMER_REQUESTS}/$requestId") {
+            requireSession()
+        }
+
+    suspend fun cancelCustomerServiceRequest(requestId: String): HttpResponse =
+        httpClient.post("${Routes.CUSTOMER_REQUESTS}/$requestId/cancel") {
+            requireSession()
+        }
+
+    suspend fun uploadRequestAttachment(
+        requestId: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): HttpResponse = httpClient.post("${Routes.CUSTOMER_REQUESTS}/$requestId/attachments") {
+        requireSession()
+        setBody(MultiPartFormDataContent(formData {
+            append("file", bytes, Headers.build {
+                append(HttpHeaders.ContentType, mimeType)
+                append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+            })
+        }))
+    }
+
+    // Provider Search & Discovery
+    suspend fun searchProviders(
+        categoryId: String? = null,
+        serviceArea: String? = null,
+        available: Boolean? = null,
+        minRating: Double? = null,
+        minExperience: Int? = null,
+        requestedDate: String? = null,
+        startTime: String? = null,
+        endTime: String? = null,
+        pricingText: String? = null,
+        sort: String? = null,
+        page: Int = 0,
+        size: Int = 20
+    ): HttpResponse = httpClient.get(Routes.PROVIDERS) {
+        requireSession()
+        categoryId?.let { url.parameters.append("categoryId", it) }
+        serviceArea?.let { url.parameters.append("serviceArea", it) }
+        available?.let { url.parameters.append("available", it.toString()) }
+        minRating?.let { url.parameters.append("minRating", it.toString()) }
+        minExperience?.let { url.parameters.append("minExperience", it.toString()) }
+        requestedDate?.let { url.parameters.append("requestedDate", it) }
+        startTime?.let { url.parameters.append("startTime", it) }
+        endTime?.let { url.parameters.append("endTime", it) }
+        pricingText?.let { url.parameters.append("pricingText", it) }
+        sort?.let { url.parameters.append("sort", it) }
+        url.parameters.append("page", page.toString())
+        url.parameters.append("size", size.toString())
+    }
+
+    suspend fun getPublicProviderDetails(providerId: String): HttpResponse =
+        httpClient.get("${Routes.PROVIDERS}/$providerId") {
+            requireSession()
+        }
+
+    // Provider Direct Invitations
+    suspend fun getProviderInvitations(page: Int = 0, size: Int = 20): HttpResponse =
+        httpClient.get(Routes.PROVIDER_INVITATIONS) {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    suspend fun getProviderInvitationDetails(invitationId: String): HttpResponse =
+        httpClient.get("${Routes.PROVIDER_INVITATIONS}/$invitationId") {
+            requireSession()
+        }
+
+    suspend fun acceptProviderInvitation(invitationId: String): HttpResponse =
+        httpClient.post("${Routes.PROVIDER_INVITATIONS}/$invitationId/accept") {
+            requireSession()
+        }
+
+    suspend fun declineProviderInvitation(invitationId: String): HttpResponse =
+        httpClient.post("${Routes.PROVIDER_INVITATIONS}/$invitationId/decline") {
+            requireSession()
         }
 }

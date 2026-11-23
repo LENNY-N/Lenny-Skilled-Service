@@ -29,6 +29,11 @@ import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.filter_icon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.providers.components.MatchingProviderCardSkeleton
+import org.lenny.project.providers.presentation.MatchingProvidersUiEvent
+import org.lenny.project.providers.presentation.MatchingProvidersViewModel
 import org.lenny.project.home.FilterState
 import org.lenny.project.home.JobDraft
 import org.lenny.project.home.Provider
@@ -206,21 +211,20 @@ fun Provider.matchesFilters(
 @Composable
 fun MatchingProvidersScreen(
     jobDraft: JobDraft? = null,
+    viewModel: MatchingProvidersViewModel = koinViewModel(),
     onProviderClick: (Provider) -> Unit,
     onInviteClick: (Provider) -> Unit,
     onBack: () -> Unit,
     onEditRequest: () -> Unit = {}
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(jobDraft) {
+        viewModel.onEvent(MatchingProvidersUiEvent.Load(jobDraft?.category, jobDraft?.area))
+    }
+
     var showFilter by remember {
         mutableStateOf(false)
-    }
-
-    var filterState by remember {
-        mutableStateOf(FilterState())
-    }
-
-    var sortBy by remember {
-        mutableStateOf("Rating: High to Low")
     }
 
     val sortOptions = listOf(
@@ -229,40 +233,6 @@ fun MatchingProvidersScreen(
         "Nearest First",
         "Price: Low to High"
     )
-
-    val filteredProviders = remember(
-        filterState,
-        sortBy
-    ) {mockProviders
-            .filter { provider ->
-                provider.matchesFilters(filterState)
-            }
-            .let { providers ->
-                when (sortBy) {
-                    "Rating: High to Low" ->
-                        providers.sortedByDescending {
-                            it.rating
-                        }
-
-                    "Rating: Low to High" ->
-                        providers.sortedBy {
-                            it.rating
-                        }
-
-                    "Nearest First" ->
-                        providers.sortedBy {
-                            it.distanceKm
-                        }
-
-                    "Price: Low to High" ->
-                        providers.sortedBy {
-                            it.hourlyRate
-                        }
-
-                    else -> providers
-                }
-            }
-    }
 
     Scaffold(
         modifier = Modifier.statusBarsPadding(),
@@ -362,7 +332,7 @@ fun MatchingProvidersScreen(
                         )
 
                         Text(
-                            text = stringResource(Res.string.providers_value_available, filteredProviders.size),
+                            text = stringResource(Res.string.providers_value_available, uiState.filteredProviders.size),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = primary
@@ -409,35 +379,42 @@ fun MatchingProvidersScreen(
                             color = text
                         )
                     }
-ExposedSortDropdown(
-                        value = sortBy,
+
+                    ExposedSortDropdown(
+                        value = uiState.sortBy,
                         options = sortOptions,
                         onChange = { selectedSort ->
-                            sortBy = selectedSort
+                            viewModel.onEvent(MatchingProvidersUiEvent.SortChanged(selectedSort))
                         },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // Matching provider cards
-            items(
-                items = filteredProviders,
-                key = { provider -> provider.id }
-            ) { provider ->
-             MatchingProviderCard(
-                    provider = provider,
-                    onInvite = {
-                        onInviteClick(provider)
-                    },
-                    onViewProfile = {
-                        onProviderClick(provider)
-                    }
-                )
+            // Matching provider cards or shimmer skeletons
+            if (uiState.isLoading) {
+                items(3) {
+                    MatchingProviderCardSkeleton()
+                }
+            } else {
+                items(
+                    items = uiState.filteredProviders,
+                    key = { provider -> provider.id }
+                ) { provider ->
+                    MatchingProviderCard(
+                        provider = provider,
+                        onInvite = {
+                            onInviteClick(provider)
+                        },
+                        onViewProfile = {
+                            onProviderClick(provider)
+                        }
+                    )
+                }
             }
 
             // Empty state
-            if (filteredProviders.isEmpty()) {
+            if (!uiState.isLoading && uiState.filteredProviders.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier
@@ -463,7 +440,7 @@ ExposedSortDropdown(
 
                         TextButton(
                             onClick = {
-                                filterState = FilterState()
+                                viewModel.onEvent(MatchingProvidersUiEvent.FilterChanged(FilterState()))
                             }
                         ) {
                             Text(
@@ -479,20 +456,17 @@ ExposedSortDropdown(
 
     // Bottom sheet
     if (showFilter) {
-   ProviderFilterSheet(
-            current = filterState,
-
+        ProviderFilterSheet(
+            current = uiState.filterState,
             providerCount = { candidateFilters ->
-               mockProviders.count { provider ->
+                uiState.providers.count { provider ->
                     provider.matchesFilters(candidateFilters)
                 }
             },
-
             onApply = { updatedFilters ->
-                filterState = updatedFilters
+                viewModel.onEvent(MatchingProvidersUiEvent.FilterChanged(updatedFilters))
                 showFilter = false
             },
-
             onDismiss = {
                 showFilter = false
             }

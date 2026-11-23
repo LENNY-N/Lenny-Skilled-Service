@@ -3,6 +3,7 @@ package org.lenny.project.auth.presentation.signup
 import org.lenny.project.auth.domain.model.SignUpResult
 import org.lenny.project.auth.domain.validation.isValidEmail
 import org.lenny.project.auth.domain.validation.isValidSignUpPassword
+import org.lenny.project.auth.presentation.verification.VerifyEmailUiState
 
 data class SignUpState(
     val email: String = "",
@@ -14,7 +15,8 @@ data class SignUpState(
     val isGoogleSignInRunning: Boolean = false,
     val googleError: org.lenny.project.auth.presentation.google.GoogleSignInError? = null,
     val failure: SignUpResult.Failure? = null,
-    val navigation: SignUpNavigation? = null
+    val navigation: SignUpNavigation? = null,
+    val emailVerification: VerifyEmailUiState? = null
 ) {
     val isEmailValid: Boolean get() = isValidEmail(email)
     val isPasswordValid: Boolean get() = isValidSignUpPassword(password)

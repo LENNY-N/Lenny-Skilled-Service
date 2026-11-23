@@ -126,7 +126,8 @@ private fun <T> DistrictPickerContent(
             } else {
                 stringResource(Res.string.setup_general_location_area)
             },
-            description = stringResource(Res.string.setup_choose_the_addis_ababa_area_closest_to_you)
+            description = stringResource(Res.string.setup_choose_the_addis_ababa_area_closest_to_you),
+            isRequired = true
         )
 
         ExposedDropdownMenuBox(

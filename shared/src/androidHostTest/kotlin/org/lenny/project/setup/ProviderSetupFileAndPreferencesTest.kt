@@ -24,6 +24,73 @@ import kotlin.test.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProviderSetupFileAndPreferencesTest {
     @Test
+    fun experienceAttachmentsFollowTheirEntryAndOnlyConfirmedFilesAreSubmitted() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val certificate = File.createTempFile("provider-certificate-", ".pdf").apply { writeText("%PDF-certificate") }
+        val photo = File.createTempFile("provider-work-", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val repo = ProviderSetupFakeRepository().apply {
+            profile = ProviderProfessionalProfile(
+                "Sara Tadesse", "provider@example.com", null, 4,
+                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs."
+            )
+            progress = ProviderSetupProgress(ProviderSetupStep.EXPERIENCE)
+        }
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+
+        fun pick(file: File) {
+            model.onEvent(ProviderSetupUiEvent.PickExperienceAttachment)
+            val request = requireNotNull(model.takeFileRequest())
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(request.kind, PlatformFile(file), editorId = request.editorId))
+        }
+
+        try {
+            advanceUntilIdle()
+            model.onEvent(ProviderSetupUiEvent.ShowQualificationForm(true))
+            model.onEvent(ProviderSetupUiEvent.QualificationTitleChanged("First qualification"))
+            model.onEvent(ProviderSetupUiEvent.AddQualification)
+            model.onEvent(ProviderSetupUiEvent.ShowQualificationForm(true))
+            model.onEvent(ProviderSetupUiEvent.QualificationTitleChanged("Second qualification"))
+            model.onEvent(ProviderSetupUiEvent.QualificationIssuerChanged("TVET"))
+            pick(certificate)
+            assertTrue(model.uiState.value.verification.supportingDocuments.isEmpty())
+            model.onEvent(ProviderSetupUiEvent.AddQualification)
+            model.onEvent(ProviderSetupUiEvent.RemoveQualification(0))
+            assertEquals(0, model.uiState.value.verification.supportingDocuments.single().entryIndex)
+
+            model.onEvent(ProviderSetupUiEvent.EditQualification(0))
+            assertEquals(certificate.name, model.uiState.value.experience.attachmentEditor?.files?.single()?.name)
+            model.onEvent(ProviderSetupUiEvent.RemoveExperienceAttachment(0))
+            model.onEvent(ProviderSetupUiEvent.ShowQualificationForm(false))
+            assertEquals(certificate.name, model.uiState.value.verification.supportingDocuments.single().name)
+
+            model.onEvent(ProviderSetupUiEvent.ShowWorkForm(true))
+            model.onEvent(ProviderSetupUiEvent.WorkTitleChanged("Pipe repair"))
+            pick(photo)
+            pick(photo)
+            model.onEvent(ProviderSetupUiEvent.AddWork)
+            val photoEntries = model.uiState.value.verification.supportingDocuments
+                .filter { it.kind == ProviderDocumentKind.WORK_PHOTO }
+            assertEquals(listOf(0, 0), photoEntries.map { it.entryIndex })
+            model.onEvent(ProviderSetupUiEvent.RemoveWork(0))
+            assertEquals(ProviderDocumentKind.QUALIFICATION, model.uiState.value.verification.supportingDocuments.single().kind)
+
+            model.onEvent(ProviderSetupUiEvent.ExperienceContinueClicked)
+            advanceUntilIdle()
+            model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.IDENTITY, PlatformFile(certificate)))
+            model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
+            model.uiState.first { !it.verification.isSubmitting }
+            assertEquals(listOf("Government ID", "QUALIFICATION"), repo.uploadedEvidence.map { it.type })
+            assertEquals(1, repo.uploads)
+        } finally {
+            model.viewModelScope.cancel()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
+            certificate.delete()
+            photo.delete()
+        }
+    }
+
+    @Test
     fun selectedDocumentsAreValidatedReplacedAndUploadedBeforeCompletion() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val file = File.createTempFile("provider-document-", ".pdf").apply { writeText("%PDF-test-document") }

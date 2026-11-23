@@ -20,10 +20,15 @@ internal fun ProviderSetupFilePicker(viewModel: ProviderSetupViewModel) {
     var selectedRequest by remember { mutableStateOf<ProviderFileRequest?>(null) }
     val picker = rememberFilePickerLauncher(
         type = FileKitType.File("pdf", "jpg", "jpeg", "png"),
-        onError = { selectedRequest?.let { viewModel.onEvent(ProviderSetupUiEvent.DocumentPickerFailed(it.kind)) } }
+        onError = {
+            selectedRequest?.let { viewModel.onEvent(ProviderSetupUiEvent.DocumentPickerFailed(it.kind, it.editorId)) }
+            selectedRequest = null
+        }
     ) { file ->
         val request = selectedRequest
-        if (file != null && request != null) viewModel.onEvent(ProviderSetupUiEvent.DocumentSelected(request.kind, file, request.replaceIndex))
+        if (file != null && request != null) {
+            viewModel.onEvent(ProviderSetupUiEvent.DocumentSelected(request.kind, file, request.replaceIndex, request.editorId))
+        }
         selectedRequest = null
     }
     LaunchedEffect(viewModel, state.fileRequest) {
@@ -78,9 +83,11 @@ internal fun ProviderErrorText(error: ProviderSetupError?) {
 @Composable
 internal fun ProviderSupportingDocuments(
     state: ProviderSetupUiState,
-    onEvent: (ProviderSetupUiEvent) -> Unit
+    onEvent: (ProviderSetupUiEvent) -> Unit,
+    kind: ProviderDocumentKind? = null
 ) {
     state.verification.supportingDocuments.forEachIndexed { index, document ->
+        if (kind != null && document.kind != kind) return@forEachIndexed
         UploadedFileCard(
             fileName = document.name,
             fileSize = stringResource(Res.string.provider_setup_file_selected, document.sizeBytes / 1024),
@@ -89,7 +96,8 @@ internal fun ProviderSupportingDocuments(
                 // Select first so cancelling the picker preserves the existing attachment.
                 onEvent(ProviderSetupUiEvent.PickDocument(document.kind, index))
             },
-            onRemove = { onEvent(ProviderSetupUiEvent.RemoveDocument(index)) }
+            onRemove = { onEvent(ProviderSetupUiEvent.RemoveDocument(index)) },
+            enabled = !state.isBusy && !state.initializationFailed
         )
         Spacer(Modifier.height(4.dp))
     }

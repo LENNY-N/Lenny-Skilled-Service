@@ -58,6 +58,7 @@
     <string name="home_ai_prefilled">AI Prefilled</string>
     <string name="home_request_title">Request Title</string>
     <string name="home_service_category">Service Category</string>
+    <string name="home_service">Service</string>
     <string name="home_describe_the_service">Describe the service</string>
     <string name="home_describe_the_service_you_need">Describe the service you need...</string>
     <string name="home_clear_problem_context_improves_quote_accuracy">Clear problem context improves quote accuracy</string>

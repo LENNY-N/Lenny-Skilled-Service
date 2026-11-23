@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,24 +54,27 @@ fun TextEntry(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 
-        Row(
-            modifier = Modifier,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = text
-            )
-            if (isRequired) {
+        if (label.isNotBlank()) {
+            Row(
+                modifier = Modifier,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    "*",
+                    label,
                     fontSize = 12.sp,
-                    color = errorRed
+                    fontWeight = FontWeight.SemiBold,
+                    color = text
                 )
+                if (isRequired) {
+                    Text(
+                        "*",
+                        fontSize = 12.sp,
+                        color = errorRed
+                    )
+                }
             }
         }
+
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
@@ -102,6 +109,8 @@ fun TextEntry(
                     )
                 }
 
-            })
+            },
+//            inputTransformation =transformation
+        )
     }
 }

@@ -11,7 +11,7 @@ class MyApplication: Application() {
             config = {
                 androidContext(this@MyApplication)
             },
-            backendBaseUrl ="https://lenny-mbqd.onrender.com"
+            backendBaseUrl ="https://lenny.tera.et/"
         )
 //
 //

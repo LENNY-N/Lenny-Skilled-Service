@@ -1,6 +1,7 @@
 <resources>
     <string name="profile_load_failed">Unable to load this information. Please retry.</string>
     <string name="profile_save_failed">Unable to save. Your edits have been kept.</string>
+    <string name="profile_save_timeout">The server took too long to respond. Your edits are still here, but we couldn’t confirm they were saved.</string>
     <string name="profile_missing">No saved profile was found. Please complete profile setup first.</string>
     <string name="profile_invalid_name">Enter a name between 2 and 160 characters.</string>
     <string name="profile_invalid_area">Choose a valid service area. Provider locations must contain 2–160 characters.</string>
@@ -49,4 +50,8 @@
     <string name="profile_status_rejected">Rejected</string>
     <string name="profile_status_unverified">Not verified</string>
     <string name="profile_projects_unavailable">Projects per year is not available from your profile.</string>
+    <string name="profile_photo_preview_title">Profile Photo Preview</string>
+    <string name="profile_photo_save">Save Photo</string>
+    <string name="profile_photo_saving">Saving...</string>
+    <string name="profile_photo_cancel">Cancel</string>
 </resources>

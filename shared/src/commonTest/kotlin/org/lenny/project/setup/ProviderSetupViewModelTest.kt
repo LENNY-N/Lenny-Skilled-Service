@@ -349,6 +349,7 @@ internal class ProviderSetupFakeRepository : ProviderSetupRepository {
     override suspend fun saveCategories(ids: Set<String>) { categoryWrites++; selectedCategories = ids }
     override suspend fun getProfile(): ProviderProfessionalProfile? { check(!failProfileLoad); return profile }
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile { profileWrites++; this.profile = profile; return profile }
+    override suspend fun uploadProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String) = Unit
     override suspend fun getAvailability() = availability
     override suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability { availabilityWrites++; this.availability = availability; return availability }
     override suspend fun submitVerification(evidence: List<ProviderEvidence>) {

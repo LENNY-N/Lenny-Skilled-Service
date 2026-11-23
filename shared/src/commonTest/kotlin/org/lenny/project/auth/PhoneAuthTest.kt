@@ -223,6 +223,78 @@ class PhoneAuthTest {
         val repository: AuthRepository = object : BasePhoneRepository() {}
         assertEquals(PhoneCodeResult.Failed(PhoneAuthError.UNAVAILABLE), repository.requestPhoneCode("+251912345678", true, AccountRole.CUSTOMER))
         assertEquals(PhoneAuthenticationResult.Failed(PhoneAuthError.UNAVAILABLE), repository.authenticateWithPhone("challenge", "123456"))
+        assertEquals(PhoneVerificationResult.Failed(PhoneAuthError.UNAVAILABLE), repository.verifyPhoneCode("challenge", "123456"))
+        assertEquals(LoginResult.Failure.UNEXPECTED_ERROR, repository.registerWithVerifiedPhone("token", AccountRole.CUSTOMER))
+        assertEquals(LoginResult.Failure.UNEXPECTED_ERROR, repository.loginWithVerifiedPhone("token"))
+    }
+
+    @Test fun twoStepCustomerRegistrationPassesTokenAndRole() = runTest {
+        val repository = PhoneRepository().apply {
+            verifyPhoneCodeResult = PhoneVerificationResult.Verified("test-verification-token")
+        }
+        var successCalled = 0
+        val controller = controller(repository, true) { successCalled++ }
+        controller.onEvent(PhoneAuthEvent.PhoneChanged("912345678"))
+        controller.onEvent(PhoneAuthEvent.SendCode(AccountRole.CUSTOMER))
+        runCurrent()
+        controller.onEvent(PhoneAuthEvent.CodeChanged("123456"))
+        controller.onEvent(PhoneAuthEvent.Verify)
+        runCurrent()
+        assertEquals(1, successCalled)
+        assertEquals(listOf("test-verification-token" to AccountRole.CUSTOMER), repository.registerCalls)
+        assertTrue(controller.state.value.isAuthenticated)
+    }
+
+    @Test fun twoStepProviderRegistrationPassesTokenAndRole() = runTest {
+        val repository = PhoneRepository().apply {
+            verifyPhoneCodeResult = PhoneVerificationResult.Verified("provider-token")
+        }
+        var successCalled = 0
+        val controller = controller(repository, true) { successCalled++ }
+        controller.onEvent(PhoneAuthEvent.PhoneChanged("912345678"))
+        controller.onEvent(PhoneAuthEvent.SendCode(AccountRole.SERVICE_PROVIDER))
+        runCurrent()
+        controller.onEvent(PhoneAuthEvent.CodeChanged("654321"))
+        controller.onEvent(PhoneAuthEvent.Verify)
+        runCurrent()
+        assertEquals(1, successCalled)
+        assertEquals(listOf("provider-token" to AccountRole.SERVICE_PROVIDER), repository.registerCalls)
+        assertTrue(controller.state.value.isAuthenticated)
+    }
+
+    @Test fun twoStepPhoneLoginPassesTokenToPhoneLoginEndpoint() = runTest {
+        val repository = PhoneRepository().apply {
+            verifyPhoneCodeResult = PhoneVerificationResult.Verified("login-token")
+        }
+        var successCalled = 0
+        val controller = controller(repository, false) { successCalled++ }
+        controller.onEvent(PhoneAuthEvent.PhoneChanged("712345678"))
+        controller.onEvent(PhoneAuthEvent.SendCode())
+        runCurrent()
+        controller.onEvent(PhoneAuthEvent.CodeChanged("123456"))
+        controller.onEvent(PhoneAuthEvent.Verify)
+        runCurrent()
+        assertEquals(1, successCalled)
+        assertEquals(listOf("login-token"), repository.loginCalls)
+        assertTrue(controller.state.value.isAuthenticated)
+    }
+
+    @Test fun alreadyRegisteredPhoneReturnsConflictOnRegistration() = runTest {
+        val repository = PhoneRepository().apply {
+            verifyPhoneCodeResult = PhoneVerificationResult.Verified("conflict-token")
+            registerResult = LoginResult.Failure.CONTACT_ALREADY_REGISTERED
+        }
+        var successCalled = 0
+        val controller = controller(repository, true) { successCalled++ }
+        controller.onEvent(PhoneAuthEvent.PhoneChanged("912345678"))
+        controller.onEvent(PhoneAuthEvent.SendCode(AccountRole.CUSTOMER))
+        runCurrent()
+        controller.onEvent(PhoneAuthEvent.CodeChanged("123456"))
+        controller.onEvent(PhoneAuthEvent.Verify)
+        runCurrent()
+        assertEquals(0, successCalled)
+        assertEquals(PhoneAuthError.CONTACT_ALREADY_REGISTERED, controller.state.value.error)
+        assertFalse(controller.state.value.isAuthenticated)
     }
 
     private fun TestScope.controller(
@@ -251,6 +323,12 @@ private class PhoneRepository : BasePhoneRepository() {
     var requestException: Exception? = null
     var requestResult: PhoneCodeResult = PhoneCodeResult.Sent(PhoneAuthChallenge("challenge", 300_000, 45_000))
     var verifyResult: PhoneAuthenticationResult = PhoneAuthenticationResult.Failed(PhoneAuthError.INVALID_CODE)
+    var verifyPhoneCodeResult: PhoneVerificationResult? = null
+    var registerResult: LoginResult = success()
+    var loginResult: LoginResult = success()
+    val registerCalls = mutableListOf<Pair<String, AccountRole>>()
+    val loginCalls = mutableListOf<String>()
+
     override suspend fun requestPhoneCode(phone: String, isSignUp: Boolean, requestedRole: AccountRole?): PhoneCodeResult {
         requests += Triple(phone, isSignUp, requestedRole)
         delay(requestDelay)
@@ -262,6 +340,19 @@ private class PhoneRepository : BasePhoneRepository() {
         assertEquals("123456", code)
         verifications++
         return verifyResult
+    }
+    override suspend fun verifyPhoneCode(challengeId: String, code: String): PhoneVerificationResult {
+        val result = verifyPhoneCodeResult
+        if (result != null) return result
+        return super.verifyPhoneCode(challengeId, code)
+    }
+    override suspend fun registerWithVerifiedPhone(verificationToken: String, role: AccountRole): LoginResult {
+        registerCalls += verificationToken to role
+        return registerResult
+    }
+    override suspend fun loginWithVerifiedPhone(verificationToken: String): LoginResult {
+        loginCalls += verificationToken
+        return loginResult
     }
 }
 

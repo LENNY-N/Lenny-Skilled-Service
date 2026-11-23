@@ -30,10 +30,11 @@ data class ProfileAccountUiState(
     val categories: ProfileSection<Set<String>> = ProfileSection(),
     val categoryOptions: List<ProviderSetupCategory> = emptyList(),
     val availability: ProfileSection<ProviderWeeklyAvailability> = ProfileSection(),
+    val photo: ProfileSection<ByteArray> = ProfileSection(),
     val isDownloading: Boolean = false
 ) {
     val hasUnsavedChanges get() = preferences.isDirty || categories.isDirty || availability.isDirty
-    val isBusy get() = preferences.isSaving || verification.isSaving || categories.isSaving || availability.isSaving || isDownloading
+    val isBusy get() = preferences.isSaving || verification.isSaving || categories.isSaving || availability.isSaving || photo.isSaving || isDownloading
 }
 
 sealed interface ProfileAccountUiEvent {
@@ -44,6 +45,8 @@ sealed interface ProfileAccountUiEvent {
     data object SaveCategories : ProfileAccountUiEvent
     data class AvailabilityChanged(val value: ProviderWeeklyAvailability) : ProfileAccountUiEvent
     data object SaveAvailability : ProfileAccountUiEvent
+    data class SavePhoto(val file: PlatformFile) : ProfileAccountUiEvent
+    data object DiscardPhoto : ProfileAccountUiEvent
     data class SubmitDocument(val type: String, val file: PlatformFile) : ProfileAccountUiEvent
     data class DownloadEvidence(val evidence: ProfileEvidence) : ProfileAccountUiEvent
     data object DocumentFailed : ProfileAccountUiEvent
@@ -52,6 +55,7 @@ sealed interface ProfileAccountUiEvent {
 
 sealed interface ProfileAccountEffect {
     data object Saved : ProfileAccountEffect
+    data class PhotoUpdated(val bytes: ByteArray) : ProfileAccountEffect
     data class Downloaded(val fileName: String, val bytes: ByteArray) : ProfileAccountEffect
 }
 
@@ -127,13 +131,16 @@ class ProfileAccountController(
                 }
                 save({ it.availability }, { s, v -> s.copy(availability = v) }, repository::saveAvailability)
             }
+            is ProfileAccountUiEvent.SavePhoto -> savePhoto(event.file)
+            ProfileAccountUiEvent.DiscardPhoto -> state.update { it.copy(photo = ProfileSection()) }
             is ProfileAccountUiEvent.SubmitDocument -> submitDocument(event)
             is ProfileAccountUiEvent.DownloadEvidence -> download(event.evidence)
             ProfileAccountUiEvent.DocumentFailed -> state.update { it.copy(verification = it.verification.copy(error = ProfileError.INVALID_DOCUMENT)) }
             ProfileAccountUiEvent.Discard -> state.update { it.copy(
                 preferences = it.preferences.copy(draft = it.preferences.original, error = null),
                 categories = it.categories.copy(draft = it.categories.original, error = null),
-                availability = it.availability.copy(draft = it.availability.original, error = null)) }
+                availability = it.availability.copy(draft = it.availability.original, error = null),
+                photo = ProfileSection()) }
         }
     }
 
@@ -198,7 +205,8 @@ class ProfileAccountController(
 
     private fun submitDocument(event: ProfileAccountUiEvent.SubmitDocument) {
         val current = state.value.verification
-        if (current.isLoading || current.isSaving || current.original?.status !in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")) return
+        val isAllowed = current.original == null || current.original.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED", "PENDING")
+        if (current.isLoading || current.isSaving || !isAllowed) return
         state.update { it.copy(verification = it.verification.copy(isSaving = true, error = null)) }
         scope.launch {
             try {
@@ -212,7 +220,8 @@ class ProfileAccountController(
                 }
                 val bytes = event.file.readBytes()
                 require(bytes.size in 1..5 * 1024 * 1024)
-                val saved = repository.submitEvidence(role, event.type, "identity-document.$extension", mimeType, bytes)
+                val fileName = event.file.name.ifBlank { "${event.type.lowercase().replace(' ', '-')}.$extension" }
+                val saved = repository.submitEvidence(role, event.type, fileName, mimeType, bytes)
                 state.update { it.copy(verification = ProfileSection(saved, saved, isLoading = false)) }
                 effectChannel.send(ProfileAccountEffect.Saved)
             } catch (e: CancellationException) { throw e
@@ -229,6 +238,40 @@ class ProfileAccountController(
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) { state.update { it.copy(verification = it.verification.copy(error = e.profileError(missingProfile = false))) }
             } finally { state.update { it.copy(isDownloading = false) } }
+        }
+    }
+
+    private fun savePhoto(file: PlatformFile) {
+        val current = state.value.photo
+        if (current.isSaving || current.isLoading) return
+        state.update { it.copy(photo = it.photo.copy(isSaving = true, error = null)) }
+        scope.launch {
+            try {
+                require(file.size() in 1..5L * 1024 * 1024)
+                val extension = file.name.substringAfterLast('.', "").lowercase()
+                val mimeType = when (extension) {
+                    "png" -> "image/png"
+                    "jpg", "jpeg" -> "image/jpeg"
+                    else -> throw IllegalArgumentException("Unsupported image format")
+                }
+                val bytes = file.readBytes()
+                require(bytes.size in 1..5 * 1024 * 1024)
+                val photoBytes = repository.updateProfilePhoto(bytes, file.name, mimeType)
+                state.update { it.copy(photo = ProfileSection(original = photoBytes, draft = photoBytes, isLoading = false)) }
+                effectChannel.send(ProfileAccountEffect.PhotoUpdated(photoBytes))
+                effectChannel.send(ProfileAccountEffect.Saved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.update {
+                    it.copy(
+                        photo = it.photo.copy(
+                            isSaving = false,
+                            error = if (e is IllegalArgumentException) ProfileError.INVALID_DOCUMENT else e.profileError(saving = true, missingProfile = false)
+                        )
+                    )
+                }
+            }
         }
     }
 }

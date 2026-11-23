@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.rememberAsyncImagePainter
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.second_camera_icon
 import org.jetbrains.compose.resources.DrawableResource
@@ -30,6 +31,7 @@ import org.lenny.project.theme.text
 fun JobPhotoTile(
     label: String,
     painter: DrawableResource? = null,
+    imageBytes: ByteArray? = null,
     onClick: () -> Unit = {},
     onRemove: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -41,13 +43,23 @@ fun JobPhotoTile(
             .background(softSurface)
             .clickable(onClick = onClick)
     ) {
-        if (painter != null) {
-            Image(
-                painter = painterResource(painter),
-                contentDescription = label,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+        val hasImage = imageBytes != null || painter != null
+        if (hasImage) {
+            if (imageBytes != null) {
+                Image(
+                    painter = rememberAsyncImagePainter(imageBytes),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (painter != null) {
+                Image(
+                    painter = painterResource(painter),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -102,8 +114,8 @@ fun JobPhotoTile(
                 Icon(
                     painter = painterResource(Res.drawable.second_camera_icon),
                     contentDescription = null,
-                    tint = primary,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(40.dp),
+                    tint = Color.Unspecified
                 )
 
                 Text(

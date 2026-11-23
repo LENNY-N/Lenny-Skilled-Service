@@ -27,6 +27,7 @@ import org.lenny.project.setup.domain.model.*
 internal fun ProfileError.resource(): StringResource = when (this) {
     ProfileError.LOAD_FAILED -> Res.string.profile_load_failed
     ProfileError.SAVE_FAILED -> Res.string.profile_save_failed
+    ProfileError.SAVE_TIMEOUT -> Res.string.profile_save_timeout
     ProfileError.MISSING_PROFILE -> Res.string.profile_missing
     ProfileError.INVALID_NAME -> Res.string.profile_invalid_name
     ProfileError.INVALID_AREA -> Res.string.profile_invalid_area
@@ -43,7 +44,7 @@ internal fun ProfileError.resource(): StringResource = when (this) {
 internal fun ProfileFieldError(error: ProfileError) = ErrorText(stringResource(error.resource()))
 
 @Composable
-internal fun ProfileSectionStatus(section: ProfileSection<*>, onRetry: () -> Unit) {
+fun ProfileSectionStatus(section: ProfileSection<*>, onRetry: () -> Unit) {
     if (section.isLoading || section.isSaving) CircularProgressIndicator(Modifier.size(24.dp))
     section.error?.let { ProfileFieldError(it) }
     if (section.original == null && !section.isLoading) {
@@ -70,26 +71,43 @@ internal fun ProfileAccountContent(
     ) { document = it }
     val saver = rememberFileSaverLauncher(
         dialogSettings = FileKitDialogSettings.createDefault(),
-        onError = { downloadedBytes = null; controller.onEvent(ProfileAccountUiEvent.DocumentFailed) }
+        onError = {
+            downloadedBytes = null; controller.onEvent(ProfileAccountUiEvent.DocumentFailed)
+        }
     ) { file ->
         val bytes = downloadedBytes
         downloadedBytes = null
         if (file != null && bytes != null) scope.launch {
-            try { file.write(bytes)
-            } catch (e: CancellationException) { throw e
-            } catch (_: Exception) { controller.onEvent(ProfileAccountUiEvent.DocumentFailed) }
+            try {
+                file.write(bytes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                controller.onEvent(ProfileAccountUiEvent.DocumentFailed)
+            }
         }
     }
     val currentOnSaved by rememberUpdatedState(onSaved)
     LaunchedEffect(controller) {
         controller.effects.collect { effect ->
             when (effect) {
-                ProfileAccountEffect.Saved -> currentOnSaved()
+                ProfileAccountEffect.Saved -> {
+                    dialog = null
+                    document = null
+                    currentOnSaved()
+                }
+
                 is ProfileAccountEffect.Downloaded -> {
                     downloadedBytes = effect.bytes
                     val safeName = effect.fileName.substringAfterLast('/').substringAfterLast('\\')
-                    saver.launch(suggestedName = safeName.substringBeforeLast('.', "document"),
-                        defaultExtension = safeName.substringAfterLast('.', "bin"))
+                    saver.launch(
+                        suggestedName = safeName.substringBeforeLast('.', "document"),
+                        defaultExtension = safeName.substringAfterLast('.', "bin")
+                    )
+                }
+
+                is ProfileAccountEffect.PhotoUpdated -> {
+                    currentOnSaved()
                 }
             }
         }
@@ -98,67 +116,170 @@ internal fun ProfileAccountContent(
     val retry = { controller.onEvent(ProfileAccountUiEvent.Retry) }
     val verification = state.verification.original
     val status = verification?.status?.let { verificationStatus(it) }.orEmpty()
-    val documentUi = verification?.let {
-        ProfileDocumentUi(fileName = it.evidence.firstOrNull()?.fileName.orEmpty(), status = status, isVerified = it.status == "VERIFIED")
+    val idEvidence = verification?.identityDocument
+    val documentUi = idEvidence?.let {
+        ProfileDocumentUi(
+            fileName = it.fileName,
+            status = status,
+            isVerified = verification.status == "VERIFIED"
+        )
     }
-    IdentitySection(documentUi, { dialog = "evidence" }, { dialog = "upload" }, stringResource(Res.string.edit_profile_replace_re_upload))
+    IdentitySection(
+        documentUi,
+        { idEvidence?.let { controller.onEvent(ProfileAccountUiEvent.DownloadEvidence(it)) } ?: run { dialog = "evidence" } },
+        {
+            documentType = "National ID"
+            dialog = "upload"
+        },
+        stringResource(Res.string.edit_profile_replace_re_upload)
+    )
     ProfileSectionStatus(state.verification, retry)
     if (state.isDownloading) CircularProgressIndicator(Modifier.size(24.dp))
     Section(stringResource(Res.string.edit_profile_settings)) {
-        SettingsRow(stringResource(Res.string.profile_preferences), stringResource(Res.string.profile_preferences_hint),
-            stringResource(Res.string.edit_profile_chevron), { dialog = "preferences" })
+        SettingsRow(
+            stringResource(Res.string.profile_preferences),
+            stringResource(Res.string.profile_preferences_hint),
+            stringResource(Res.string.edit_profile_chevron),
+            { dialog = "preferences" })
         ProfileSectionStatus(state.preferences, retry)
-        SettingsRow(stringResource(Res.string.edit_profile_help_support), stringResource(Res.string.edit_profile_faqs_contact_assistance),
-            stringResource(Res.string.edit_profile_chevron), onHelp)
-        SettingsRow(stringResource(Res.string.edit_profile_log_out), stringResource(Res.string.edit_profile_end_current_session),
-            stringResource(Res.string.edit_profile_chevron), onLogout, destructive = true)
+        SettingsRow(
+            stringResource(Res.string.edit_profile_help_support),
+            stringResource(Res.string.edit_profile_faqs_contact_assistance),
+            stringResource(Res.string.edit_profile_chevron),
+            onHelp
+        )
+        SettingsRow(
+            stringResource(Res.string.edit_profile_log_out),
+            stringResource(Res.string.edit_profile_end_current_session),
+            stringResource(Res.string.edit_profile_chevron),
+            onLogout,
+            destructive = true
+        )
     }
 
     when (dialog) {
-        "preferences" -> ProfileDialog(stringResource(Res.string.profile_preferences), { dialog = null }) {
+        "preferences" -> ProfileDialog(
+            stringResource(Res.string.profile_preferences),
+            { dialog = null }) {
             val section = state.preferences
             ProfileSectionStatus(section, retry)
             section.draft?.let { preferences ->
                 Text(stringResource(Res.string.profile_preferred_language))
                 Text(stringResource(Res.string.profile_language_hint))
                 Row {
-                    listOf("EN" to Res.string.profile_english, "AM" to Res.string.profile_amharic).forEach { (code, label) ->
-                        FilterChip(selected = preferences.preferredLanguage == code,
-                            onClick = { controller.onEvent(ProfileAccountUiEvent.PreferencesChanged(preferences.copy(preferredLanguage = code))) },
+                    listOf(
+                        "EN" to Res.string.profile_english,
+                        "AM" to Res.string.profile_amharic
+                    ).forEach { (code, label) ->
+                        FilterChip(
+                            selected = preferences.preferredLanguage == code,
+                            onClick = {
+                                controller.onEvent(
+                                    ProfileAccountUiEvent.PreferencesChanged(
+                                        preferences.copy(preferredLanguage = code)
+                                    )
+                                )
+                            },
                             enabled = !section.isSaving, label = { Text(stringResource(label)) })
                     }
                 }
-                ProfileToggle(stringResource(Res.string.profile_marketplace_notifications), preferences.marketplaceNotificationsEnabled, !section.isSaving) {
-                    controller.onEvent(ProfileAccountUiEvent.PreferencesChanged(preferences.copy(marketplaceNotificationsEnabled = it)))
+                ProfileToggle(
+                    stringResource(Res.string.profile_marketplace_notifications),
+                    preferences.marketplaceNotificationsEnabled,
+                    !section.isSaving
+                ) {
+                    controller.onEvent(
+                        ProfileAccountUiEvent.PreferencesChanged(
+                            preferences.copy(
+                                marketplaceNotificationsEnabled = it
+                            )
+                        )
+                    )
                 }
-                ProfileToggle(stringResource(Res.string.profile_communication_notifications), preferences.communicationNotificationsEnabled, !section.isSaving) {
-                    controller.onEvent(ProfileAccountUiEvent.PreferencesChanged(preferences.copy(communicationNotificationsEnabled = it)))
+                ProfileToggle(
+                    stringResource(Res.string.profile_communication_notifications),
+                    preferences.communicationNotificationsEnabled,
+                    !section.isSaving
+                ) {
+                    controller.onEvent(
+                        ProfileAccountUiEvent.PreferencesChanged(
+                            preferences.copy(
+                                communicationNotificationsEnabled = it
+                            )
+                        )
+                    )
                 }
-                ProfileToggle(stringResource(Res.string.profile_support_notifications), preferences.supportNotificationsEnabled, !section.isSaving) {
-                    controller.onEvent(ProfileAccountUiEvent.PreferencesChanged(preferences.copy(supportNotificationsEnabled = it)))
+                ProfileToggle(
+                    stringResource(Res.string.profile_support_notifications),
+                    preferences.supportNotificationsEnabled,
+                    !section.isSaving
+                ) {
+                    controller.onEvent(
+                        ProfileAccountUiEvent.PreferencesChanged(
+                            preferences.copy(
+                                supportNotificationsEnabled = it
+                            )
+                        )
+                    )
                 }
-                SaveButton(section.isSaving, section.isDirty) { controller.onEvent(ProfileAccountUiEvent.SavePreferences) }
+                SaveButton(section.isSaving, section.isDirty) {
+                    controller.onEvent(
+                        ProfileAccountUiEvent.SavePreferences
+                    )
+                }
             }
         }
-        "evidence" -> ProfileDialog(stringResource(Res.string.profile_evidence), { dialog = null }) {
+
+        "evidence" -> ProfileDialog(
+            stringResource(Res.string.profile_evidence),
+            { dialog = null }) {
             Text(status)
             if (verification?.evidence.isNullOrEmpty()) Text(stringResource(Res.string.profile_no_evidence))
             verification?.evidence?.forEach { evidence ->
                 Text(evidence.type)
-                TextButton(onClick = { controller.onEvent(ProfileAccountUiEvent.DownloadEvidence(evidence)) }, enabled = !state.isDownloading) {
+                TextButton(onClick = {
+                    controller.onEvent(
+                        ProfileAccountUiEvent.DownloadEvidence(
+                            evidence
+                        )
+                    )
+                }, enabled = !state.isDownloading) {
                     Text(stringResource(Res.string.profile_download_evidence, evidence.fileName))
                 }
             }
         }
-        "upload" -> ProfileDialog(stringResource(Res.string.profile_submit_document), { dialog = null }) {
-            if (verification?.status !in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")) {
+
+        "upload" -> ProfileDialog(
+            stringResource(Res.string.profile_submit_document),
+            { dialog = null }) {
+            val isAllowed = verification == null || verification.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED", "PENDING")
+            if (!isAllowed) {
                 Text(stringResource(Res.string.profile_resubmit_unavailable))
             } else {
-                EditField(stringResource(Res.string.profile_document_type), documentType, { documentType = it }, editable = !state.verification.isSaving)
-                TextButton(onClick = { picker.launch() }, enabled = !state.verification.isSaving) { Text(document?.name ?: stringResource(Res.string.profile_choose_document)) }
+                EditField(
+                    stringResource(Res.string.profile_document_type),
+                    documentType,
+                    { documentType = it },
+                    editable = !state.verification.isSaving
+                )
+                TextButton(
+                    onClick = { picker.launch() },
+                    enabled = !state.verification.isSaving
+                ) { Text(document?.name ?: stringResource(Res.string.profile_choose_document)) }
                 ProfileSectionStatus(state.verification, retry)
-                Button(onClick = { document?.let { controller.onEvent(ProfileAccountUiEvent.SubmitDocument(documentType, it)) } },
-                    enabled = document != null && documentType.trim().length in 2..100 && !state.verification.isSaving) {
+                Button(
+                    onClick = {
+                        document?.let {
+                            controller.onEvent(
+                                ProfileAccountUiEvent.SubmitDocument(
+                                    documentType,
+                                    it
+                                )
+                            )
+                        }
+                    },
+                    enabled = document != null && documentType.trim().length in 2..100 && !state.verification.isSaving
+                ) {
                     Text(stringResource(Res.string.profile_submit_document))
                 }
             }
@@ -167,11 +288,21 @@ internal fun ProfileAccountContent(
 }
 
 @Composable
-internal fun ProfileCategoriesContent(state: ProfileAccountUiState, controller: ProfileAccountController) {
+internal fun ProfileCategoriesContent(
+    state: ProfileAccountUiState,
+    controller: ProfileAccountController
+) {
     var show by remember { mutableStateOf(false) }
     val section = state.categories
     SmallLabel(stringResource(Res.string.profile_categories))
-    TextButton(onClick = { show = true }) { Text(stringResource(Res.string.profile_categories_count, section.draft.orEmpty().size)) }
+    TextButton(onClick = { show = true }) {
+        Text(
+            stringResource(
+                Res.string.profile_categories_count,
+                section.draft.orEmpty().size
+            )
+        )
+    }
     ProfileSectionStatus(section) { controller.onEvent(ProfileAccountUiEvent.Retry) }
     if (show) ProfileDialog(stringResource(Res.string.profile_categories), { show = false }) {
         Text(stringResource(Res.string.profile_categories_hint))
@@ -179,45 +310,97 @@ internal fun ProfileCategoriesContent(state: ProfileAccountUiState, controller: 
         state.categoryOptions.forEach { category ->
             val selected = category.id in section.draft.orEmpty()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(selected, { checked ->
-                    val ids = section.draft.orEmpty()
-                    controller.onEvent(ProfileAccountUiEvent.CategoriesChanged(if (checked) ids + category.id else ids - category.id))
-                }, enabled = section.original != null && !section.isSaving && (selected || section.draft.orEmpty().size < 20))
+                Checkbox(
+                    selected,
+                    { checked ->
+                        val ids = section.draft.orEmpty()
+                        controller.onEvent(ProfileAccountUiEvent.CategoriesChanged(if (checked) ids + category.id else ids - category.id))
+                    },
+                    enabled = section.original != null && !section.isSaving && (selected || section.draft.orEmpty().size < 20)
+                )
                 Text(category.name)
             }
         }
         ProfileSectionStatus(section) { controller.onEvent(ProfileAccountUiEvent.Retry) }
-        SaveButton(section.isSaving, section.isDirty && section.draft.orEmpty().size in 1..20) { controller.onEvent(ProfileAccountUiEvent.SaveCategories) }
+        SaveButton(
+            section.isSaving,
+            section.isDirty && section.draft.orEmpty().size in 1..20
+        ) { controller.onEvent(ProfileAccountUiEvent.SaveCategories) }
     }
 }
 
 @Composable
-internal fun ProfileAvailabilityDialog(state: ProfileAccountUiState, controller: ProfileAccountController, onClose: () -> Unit) {
+internal fun ProfileAvailabilityDialog(
+    state: ProfileAccountUiState,
+    controller: ProfileAccountController,
+    onClose: () -> Unit
+) {
     val section = state.availability
     ProfileDialog(stringResource(Res.string.profile_schedule), onClose) {
         ProfileSectionStatus(section) { controller.onEvent(ProfileAccountUiEvent.Retry) }
         section.draft?.let { value ->
-            fun change(updated: ProviderWeeklyAvailability) = controller.onEvent(ProfileAccountUiEvent.AvailabilityChanged(updated))
-            ProfileToggle(stringResource(Res.string.profile_available), value.available, !section.isSaving) { change(value.copy(available = it)) }
+            fun change(updated: ProviderWeeklyAvailability) =
+                controller.onEvent(ProfileAccountUiEvent.AvailabilityChanged(updated))
+            ProfileToggle(
+                stringResource(Res.string.profile_available),
+                value.available,
+                !section.isSaving
+            ) { change(value.copy(available = it)) }
             ProviderWeekday.entries.forEach { day ->
                 Text(stringResource(day.resource()))
                 value.ranges.forEachIndexed { index, range ->
                     if (range.dayOfWeek == day) {
-                        EditField(stringResource(Res.string.profile_start_time), range.startTime, { time ->
-                            change(value.copy(ranges = value.ranges.mapIndexed { i, r -> if (i == index) r.copy(startTime = time) else r }))
-                        }, editable = !section.isSaving)
-                        EditField(stringResource(Res.string.profile_end_time), range.endTime, { time ->
-                            change(value.copy(ranges = value.ranges.mapIndexed { i, r -> if (i == index) r.copy(endTime = time) else r }))
-                        }, editable = !section.isSaving)
-                        TextButton(onClick = { change(value.copy(ranges = value.ranges.filterIndexed { i, _ -> i != index })) }, enabled = !section.isSaving) {
+                        EditField(
+                            stringResource(Res.string.profile_start_time),
+                            range.startTime,
+                            { time ->
+                                change(value.copy(ranges = value.ranges.mapIndexed { i, r ->
+                                    if (i == index) r.copy(
+                                        startTime = time
+                                    ) else r
+                                }))
+                            },
+                            editable = !section.isSaving
+                        )
+                        EditField(
+                            stringResource(Res.string.profile_end_time),
+                            range.endTime,
+                            { time ->
+                                change(value.copy(ranges = value.ranges.mapIndexed { i, r ->
+                                    if (i == index) r.copy(
+                                        endTime = time
+                                    ) else r
+                                }))
+                            },
+                            editable = !section.isSaving
+                        )
+                        TextButton(
+                            onClick = { change(value.copy(ranges = value.ranges.filterIndexed { i, _ -> i != index })) },
+                            enabled = !section.isSaving
+                        ) {
                             Text(stringResource(Res.string.profile_remove_range))
                         }
                     }
                 }
-                TextButton(onClick = { change(value.copy(ranges = value.ranges + ProviderTimeRange(day, "09:00", "17:00"))) },
-                    enabled = !section.isSaving && value.ranges.size < 100) { Text(stringResource(Res.string.profile_add_range)) }
+                TextButton(
+                    onClick = {
+                        change(
+                            value.copy(
+                                ranges = value.ranges + ProviderTimeRange(
+                                    day,
+                                    "09:00",
+                                    "17:00"
+                                )
+                            )
+                        )
+                    },
+                    enabled = !section.isSaving && value.ranges.size < 100
+                ) { Text(stringResource(Res.string.profile_add_range)) }
             }
-            SaveButton(section.isSaving, section.isDirty) { controller.onEvent(ProfileAccountUiEvent.SaveAvailability) }
+            SaveButton(
+                section.isSaving,
+                section.isDirty
+            ) { controller.onEvent(ProfileAccountUiEvent.SaveAvailability) }
         }
     }
 }
@@ -242,7 +425,12 @@ internal fun verificationStatus(status: String): String = when (status) {
 }
 
 @Composable
-private fun ProfileToggle(label: String, value: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun ProfileToggle(
+    label: String,
+    value: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(value, onChange, enabled = enabled)
@@ -250,8 +438,19 @@ private fun ProfileToggle(label: String, value: Boolean, enabled: Boolean, onCha
 }
 
 @Composable
-private fun ProfileDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    AlertDialog(onDismissRequest = onClose, title = { Text(title) },
-        text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) },
+private fun ProfileDialog(
+    title: String,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onClose, title = { Text(title) },
+        text = {
+            Column(
+                Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content
+            )
+        },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.profile_close)) } })
 }

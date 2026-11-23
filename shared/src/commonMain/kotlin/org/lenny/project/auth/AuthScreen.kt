@@ -186,7 +186,7 @@ fun AuthTextField(
                     keyboardType
                 }
             ),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).height(52.dp),
             decorationBox = { innerTextField ->
                 Box {
                     if (value.isEmpty()) {

@@ -99,8 +99,21 @@ class ProviderSetupRepositoryTest {
         try {
             val repository = repository(client)
             assertEquals(listOf(ServiceArea("bole", "Bole")), repository.getDistricts())
-            assertEquals(listOf(ProviderSetupCategory("root", "Local plumbing"),
-                ProviderSetupCategory("child", "Local plumbing / Local repairs")), repository.getCategories("am"))
+            assertEquals(
+                listOf(
+                    ProviderSetupCategory(
+                        id = "root",
+                        name = "Local plumbing",
+                        subcategories = listOf(
+                            ProviderSetupCategory(
+                                id = "child",
+                                name = "Local repairs"
+                            )
+                        )
+                    )
+                ),
+                repository.getCategories("am")
+            )
         } finally { client.close() }
     }
 

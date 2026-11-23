@@ -76,18 +76,34 @@ internal class PhoneAuthController(
                 when (val result = repository.requestPhoneCode(current.fullPhoneNumber, isSignUp, if (isSignUp) role else null)) {
                     is PhoneCodeResult.Sent -> {
                         val challenge = result.challenge
-                        if (challenge.id.isBlank() || challenge.expiresAtMillis <= nowMillis() ||
-                            challenge.resendAvailableAtMillis > challenge.expiresAtMillis) {
+                        if (challenge.id.isBlank()) {
+                            println(">>> [PhoneAuthController]: Challenge ID is blank!")
                             mutableState.update { it.copy(error = PhoneAuthError.UNEXPECTED) }
                         } else {
+                            val adjustedChallenge = if (challenge.expiresAtMillis <= nowMillis()) {
+                                println(">>> [PhoneAuthController]: Warning - challenge expiresAtMillis (${challenge.expiresAtMillis}) <= nowMillis (${nowMillis()}). Adjusting for clock skew.")
+                                challenge.copy(
+                                    expiresAtMillis = nowMillis() + 300_000,
+                                    resendAvailableAtMillis = nowMillis() + 60_000
+                                )
+                            } else {
+                                challenge
+                            }
                             mutableState.update {
-                                it.copy(challenge = challenge, requestedRole = role, code = "", error = null,
-                                    retryAtMillis = null, isChallengeInvalid = false)
+                                it.copy(
+                                    challenge = adjustedChallenge,
+                                    requestedRole = role,
+                                    code = "",
+                                    error = null,
+                                    retryAtMillis = null,
+                                    isChallengeInvalid = false
+                                )
                             }
                             startCountdown()
                         }
                     }
                     is PhoneCodeResult.Failed -> {
+                        println(">>> [PhoneAuthController]: requestPhoneCode failed with error=${result.error}")
                         mutableState.update { it.copy(error = result.error, retryAtMillis = result.retryAtMillis) }
                         if (result.retryAtMillis != null) startCountdown()
                     }
@@ -113,23 +129,71 @@ internal class PhoneAuthController(
         setLoading(true)
         scope.launch {
             try {
-                when (val result = repository.authenticateWithPhone(challenge.id, current.code)) {
-                    is PhoneAuthenticationResult.Authenticated -> {
-                        if (result.result.user.status != AccountStatus.ACTIVE) {
-                            mutableState.update { it.copy(error = PhoneAuthError.ACCOUNT_RESTRICTED, code = "") }
+                when (val verification = repository.verifyPhoneCode(challenge.id, current.code)) {
+                    is PhoneVerificationResult.Verified -> {
+                        val authResult = if (isSignUp) {
+                            val role = current.requestedRole ?: AccountRole.CUSTOMER
+                            repository.registerWithVerifiedPhone(verification.verificationToken, role)
                         } else {
-                            countdown?.cancel()
-                            mutableState.update { it.copy(code = "", isAuthenticated = true) }
-                            onAuthenticated(result.result)
-                            effects.send(Unit)
+                            repository.loginWithVerifiedPhone(verification.verificationToken)
+                        }
+
+                        when (authResult) {
+                            is LoginResult.Success -> {
+                                if (authResult.user.status != AccountStatus.ACTIVE) {
+                                    mutableState.update { it.copy(error = PhoneAuthError.ACCOUNT_RESTRICTED, code = "") }
+                                } else {
+                                    countdown?.cancel()
+                                    mutableState.update { it.copy(code = "", isAuthenticated = true) }
+                                    onAuthenticated(authResult)
+                                    effects.send(Unit)
+                                }
+                            }
+                            is LoginResult.Failure -> {
+                                val error = when (authResult) {
+                                    LoginResult.Failure.CONTACT_ALREADY_REGISTERED -> PhoneAuthError.CONTACT_ALREADY_REGISTERED
+                                    LoginResult.Failure.INVALID_CREDENTIALS -> if (isSignUp) PhoneAuthError.UNEXPECTED else PhoneAuthError.ACCOUNT_NOT_FOUND
+                                    LoginResult.Failure.NETWORK_FAILURE -> PhoneAuthError.NETWORK
+                                    else -> PhoneAuthError.UNEXPECTED
+                                }
+                                mutableState.update { it.copy(error = error, code = "") }
+                            }
                         }
                     }
-                    is PhoneAuthenticationResult.Failed -> {
-                        mutableState.update {
-                            it.copy(error = result.error, code = "", isChallengeInvalid =
-                                result.error == PhoneAuthError.EXPIRED_CODE || result.error == PhoneAuthError.TOO_MANY_ATTEMPTS)
+                    is PhoneVerificationResult.Failed -> {
+                        if (verification.error == PhoneAuthError.UNAVAILABLE) {
+                            when (val auth = repository.authenticateWithPhone(challenge.id, current.code)) {
+                                is PhoneAuthenticationResult.Authenticated -> {
+                                    if (auth.result.user.status != AccountStatus.ACTIVE) {
+                                        mutableState.update { it.copy(error = PhoneAuthError.ACCOUNT_RESTRICTED, code = "") }
+                                    } else {
+                                        countdown?.cancel()
+                                        mutableState.update { it.copy(code = "", isAuthenticated = true) }
+                                        onAuthenticated(auth.result)
+                                        effects.send(Unit)
+                                    }
+                                }
+                                is PhoneAuthenticationResult.Failed -> {
+                                    mutableState.update {
+                                        it.copy(
+                                            error = auth.error,
+                                            code = "",
+                                            isChallengeInvalid = auth.error == PhoneAuthError.EXPIRED_CODE || auth.error == PhoneAuthError.TOO_MANY_ATTEMPTS
+                                        )
+                                    }
+                                    refreshDeadlines()
+                                }
+                            }
+                        } else {
+                            mutableState.update {
+                                it.copy(
+                                    error = verification.error,
+                                    code = "",
+                                    isChallengeInvalid = verification.error == PhoneAuthError.EXPIRED_CODE || verification.error == PhoneAuthError.TOO_MANY_ATTEMPTS
+                                )
+                            }
+                            refreshDeadlines()
                         }
-                        refreshDeadlines()
                     }
                 }
             } catch (cancelled: CancellationException) {

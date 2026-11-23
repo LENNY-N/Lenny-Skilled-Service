@@ -36,7 +36,21 @@ class CustomerHomeViewModel(
                                 fullName = user.fullName?.trim()?.takeIf(String::isNotBlank) ?: current.header.fullName,
                                 language = prefs.preferredLanguage.code,
                                 location = prefs.customerServiceArea?.name?.takeIf(String::isNotBlank) ?: current.header.location
-                            )
+                            ),
+                            isLoadingProfile = false,
+                            profileLoadFailed = false
+                        )
+                    }
+                }
+            }
+            viewModelScope.launch {
+                repository.observeCategories().collect { categories ->
+                    _state.update { current ->
+                        current.copy(
+                            categories = categories,
+                            isLoadingCategories = false,
+                            categoriesLoadFailed = false,
+                            hasCompletedInitialLoad = true
                         )
                     }
                 }
@@ -90,6 +104,7 @@ class CustomerHomeViewModel(
             }
             try {
                 val profile = repository.getProfileHeader()
+                println(">>> [CustomerHomeViewModel loadProfile]: profile.fullName=${profile.fullName}, profile.location=${profile.location}")
                 _state.update {
                     it.copy(header = it.header.copy(
                         fullName = profile.fullName?.takeIf(String::isNotBlank) ?: it.header.fullName,
@@ -98,7 +113,8 @@ class CustomerHomeViewModel(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                println(">>> [CustomerHomeViewModel loadProfile getProfileHeader failed]: ${e.message}")
                 _state.update { it.copy(profileLoadFailed = true) }
             } finally {
                 _state.update { it.copy(

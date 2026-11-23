@@ -183,10 +183,10 @@ fun PhoneNumberContent(
             ErrorMessage(phoneAuthErrorMessage(state.error))
             Spacer(Modifier.height(12.dp))
         }
-        if (state.isLoading) {
-            CircularProgressIndicator(Modifier.size(24.dp))
-            Spacer(Modifier.height(12.dp))
-        }
+//        if (state.isLoading) {
+//            CircularProgressIndicator(Modifier.size(24.dp))
+//            Spacer(Modifier.height(12.dp))
+//        }
         if (state.resendSeconds > 0) {
             Text(stringResource(Res.string.phone_retry_seconds, state.resendSeconds), color = secondaryText)
             Spacer(Modifier.height(12.dp))

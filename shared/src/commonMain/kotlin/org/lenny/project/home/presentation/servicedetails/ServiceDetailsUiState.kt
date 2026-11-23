@@ -1,0 +1,92 @@
+package org.lenny.project.home.presentation.servicedetails
+
+import org.lenny.project.home.JobDraft
+import org.lenny.project.home.JobPhoto
+import org.lenny.project.home.domain.model.HomeCategory
+
+sealed interface ServiceDetailsNavigation {
+    data class MatchingProviders(val draft: JobDraft) : ServiceDetailsNavigation
+    data class PostJobDetails(val draft: JobDraft) : ServiceDetailsNavigation
+    data object Back : ServiceDetailsNavigation
+    data object ChangeArea : ServiceDetailsNavigation
+}
+
+data class ServiceDetailsUiState(
+    val title: String = "",
+    val category: String = "",
+    val service: String = "",
+    val availableServices: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+    val description: String = "",
+    val preferredDate: String = "Date",
+    val timeWindow: String = "8:00 AM – 11:00 AM",
+    val urgency: String = "Normal",
+    val budgetMin: String = "",
+    val budgetMax: String = "",
+    val area: String = "Bole, Addis Ababa",
+    val availableDistricts: List<String> = emptyList(),
+    val instructions: String = "",
+    val photos: List<JobPhoto> = emptyList(),
+    val categories: List<HomeCategory> = emptyList(),
+    val isPostJob: Boolean = false,
+    val postingFee: Int = 100,
+    val isLoadingCategories: Boolean = false,
+    val showDatePicker: Boolean = false,
+    val showTimePicker: Boolean = false,
+    val showAreaPicker: Boolean = false,
+    val aiPrefilled: Boolean = false,
+    val navigation: ServiceDetailsNavigation? = null,
+    val errorMessage: String? = null
+) {
+    fun toJobDraft(): JobDraft {
+        val minVal = budgetMin.toLongOrNull()
+        val maxVal = budgetMax.toLongOrNull()
+        val (formattedMin, formattedMax) = if (minVal != null && maxVal != null && minVal > maxVal) {
+            maxVal.toString() to minVal.toString()
+        } else {
+            budgetMin to budgetMax
+        }
+        return JobDraft(
+            title = title,
+            category = category,
+            service = service,
+            tags = if (service.isNotBlank() && service !in tags) tags + service else tags,
+            description = description,
+            preferredDate = preferredDate,
+            timeWindow = timeWindow,
+            urgency = urgency,
+            budgetMin = formattedMin,
+            budgetMax = formattedMax,
+            area = area,
+            instructions = instructions,
+            photos = photos,
+            aiPrefilled = aiPrefilled
+        )
+    }
+}
+
+sealed interface ServiceDetailsUiEvent {
+    data class InitDraft(val draft: JobDraft, val isPostJob: Boolean) : ServiceDetailsUiEvent
+    data class TitleChanged(val title: String) : ServiceDetailsUiEvent
+    data class CategoryChanged(val category: String) : ServiceDetailsUiEvent
+    data class ServiceChanged(val service: String) : ServiceDetailsUiEvent
+    data class TagAdded(val tag: String) : ServiceDetailsUiEvent
+    data class TagRemoved(val tag: String) : ServiceDetailsUiEvent
+    data class DescriptionChanged(val description: String) : ServiceDetailsUiEvent
+    data class DateChanged(val date: String) : ServiceDetailsUiEvent
+    data class TimeWindowChanged(val timeWindow: String) : ServiceDetailsUiEvent
+    data class UrgencyChanged(val urgency: String) : ServiceDetailsUiEvent
+    data class BudgetMinChanged(val budgetMin: String) : ServiceDetailsUiEvent
+    data class BudgetMaxChanged(val budgetMax: String) : ServiceDetailsUiEvent
+    data class AreaChanged(val area: String) : ServiceDetailsUiEvent
+    data class InstructionsChanged(val instructions: String) : ServiceDetailsUiEvent
+    data class PhotoAdded(val photo: JobPhoto) : ServiceDetailsUiEvent
+    data class PhotoRemoved(val photoId: Int) : ServiceDetailsUiEvent
+    data class SetDatePickerVisible(val visible: Boolean) : ServiceDetailsUiEvent
+    data class SetTimePickerVisible(val visible: Boolean) : ServiceDetailsUiEvent
+    data class SetAreaPickerVisible(val visible: Boolean) : ServiceDetailsUiEvent
+    data object ChangeAreaClicked : ServiceDetailsUiEvent
+    data object FindProvidersClicked : ServiceDetailsUiEvent
+    data object PostJobClicked : ServiceDetailsUiEvent
+    data object BackClicked : ServiceDetailsUiEvent
+}

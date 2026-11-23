@@ -4,11 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lenny.project.theme.background
 import org.lenny.project.theme.primary
+import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.text
 import org.lenny.project.utils.TopBar
 
@@ -34,11 +39,16 @@ fun ProfilePage(
     buttonText: String,
     onContinue: () -> Unit,
     continueEnabled: Boolean = true,
+    innerPadding: PaddingValues= PaddingValues(1.dp),
+    subtitleDescription: String? = null,
+    aboveContinue: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         Modifier.fillMaxSize()
             .background(background)
+            .padding(innerPadding)
+            .windowInsetsPadding(WindowInsets.statusBars)
 
     ) {
         TopBar(
@@ -50,15 +60,21 @@ fun ProfilePage(
                 .padding(end = 16.dp, start = 16.dp, bottom = 22.dp, top = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                subtitle,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = text,
-                lineHeight = 27.sp
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    subtitle,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = text,
+                    lineHeight = 27.sp
+                )
+                subtitleDescription?.let {
+                    Text(it, color = secondaryText, fontSize = 14.sp, lineHeight = 21.sp)
+                }
+            }
             content()
         }
+        aboveContinue?.invoke(this)
         Button(
             onClick = onContinue,
             enabled = continueEnabled,

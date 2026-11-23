@@ -13,8 +13,45 @@ data class ProviderProfessionalProfile(
     val pricingSummary: String,
     val professionalDescription: String,
     val portfolioSummary: String? = null,
-    val profilePhotoUrl: String? = null
-)
+    val profilePhotoUrl: String? = null,
+    val profilePhotoBytes: ByteArray? = null
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+        other as ProviderProfessionalProfile
+        if (fullName != other.fullName) return false
+        if (email != other.email) return false
+        if (phone != other.phone) return false
+        if (experienceYears != other.experienceYears) return false
+        if (skills != other.skills) return false
+        if (serviceArea != other.serviceArea) return false
+        if (pricingSummary != other.pricingSummary) return false
+        if (professionalDescription != other.professionalDescription) return false
+        if (portfolioSummary != other.portfolioSummary) return false
+        if (profilePhotoUrl != other.profilePhotoUrl) return false
+        if (profilePhotoBytes != null) {
+            if (other.profilePhotoBytes == null) return false
+            if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
+        } else if (other.profilePhotoBytes != null) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = fullName.hashCode()
+        result = 31 * result + email.hashCode()
+        result = 31 * result + (phone?.hashCode() ?: 0)
+        result = 31 * result + experienceYears
+        result = 31 * result + skills.hashCode()
+        result = 31 * result + serviceArea.hashCode()
+        result = 31 * result + pricingSummary.hashCode()
+        result = 31 * result + professionalDescription.hashCode()
+        result = 31 * result + (portfolioSummary?.hashCode() ?: 0)
+        result = 31 * result + (profilePhotoUrl?.hashCode() ?: 0)
+        result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
+        return result
+    }
+}
 
 @Serializable
 enum class ProviderWeekday { MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY }
@@ -58,7 +95,12 @@ data class ProviderSetupDefaults(
     val coversAllAreas: Boolean = false
 )
 
-data class ProviderSetupCategory(val id: String, val name: String)
+data class ProviderSetupCategory(
+    val id: String,
+    val name: String,
+    val parentId: String? = null,
+    val subcategories: List<ProviderSetupCategory> = emptyList()
+)
 
 data class ProviderSetupProgress(
     val step: org.lenny.project.auth.core.preferences.ProviderSetupStep? = null
@@ -72,8 +114,13 @@ data class ProviderEvidence(
     val bytes: ByteArray
 )
 
-class ProviderSetupException(val reason: Reason) : Exception(reason.name) {
-    enum class Reason { INVALID_INPUT, UNAUTHENTICATED, UNAVAILABLE, SERVER_FAILURE, INVALID_RESPONSE }
+class ProviderSetupException(
+    val reason: Reason,
+    val statusCode: Int = 0,
+    val errorCode: String? = null,
+    val detail: String? = null
+) : Exception(detail ?: reason.name) {
+    enum class Reason { INVALID_INPUT, UNAUTHENTICATED, UNAVAILABLE, SERVER_FAILURE, INVALID_RESPONSE, CONFLICT }
 }
 
 @Serializable

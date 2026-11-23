@@ -1,4 +1,4 @@
-package org.lenny.project.setup.presentation.customerprofile
+﻿package org.lenny.project.setup.presentation.customerprofile
 
 import lenny.shared.generated.resources.setup_unable_to_save_your_profile
 import lenny.shared.generated.resources.setup_unable_to_load_your_profile
@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -388,11 +389,6 @@ class CustomerProfileSetupViewModel(
                     errorResource = Res.string.setup_please_complete_the_required_fields
                 )
 
-                state.photo != null -> state.copy(
-                    errorMessage = null,
-                    errorResource = Res.string.setup_photo_upload_is_unavailable_remove_the_selected_photo_to_continue
-                )
-
                 else -> state.copy(
                     isSubmitting = true,
                     errorMessage = null,
@@ -402,7 +398,7 @@ class CustomerProfileSetupViewModel(
             }
         }
 
-        if (form.isInteractionLocked || !form.canContinue || form.photo != null) return
+        if (form.isInteractionLocked || !form.canContinue) return
 
         viewModelScope.launch {
 
@@ -433,6 +429,27 @@ class CustomerProfileSetupViewModel(
                     )
                 )
 
+                val photo = form.photo
+                if (photo != null) {
+                    try {
+                        val photoBytes = photo.readBytes()
+                        val photoExt = photo.name.substringAfterLast('.', "").lowercase().ifBlank { "jpg" }
+                        val photoMime = when (photoExt) {
+                            "png" -> "image/png"
+                            else -> "image/jpeg"
+                        }
+                        setupRepository.uploadProfilePhoto(
+                            bytes = photoBytes,
+                            fileName = "profile-photo.$photoExt",
+                            mimeType = photoMime
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        println(">>> [Customer Profile Photo Upload Error]: ${e::class.simpleName} - ${e.message}")
+                    }
+                }
+
                 check(profile.accountId == user.id)
                 createdProfile = profile
                 preferences.setCustomerIdUploadPending(
@@ -454,6 +471,20 @@ class CustomerProfileSetupViewModel(
                 } catch (_: Exception) {
                     // A preferences failure must not
                     // invalidate a successful profile update.
+                }
+
+                try {
+                    sessionManager.updateUser(
+                        user.copy(
+                            fullName = profile.fullName?.takeIf(String::isNotBlank) ?: form.fullName.trim(),
+                            email = profile.email?.takeIf(String::isNotBlank) ?: form.email.trim(),
+                            phone = profile.phone ?: form.phone
+                        )
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println(">>> [Customer Profile updateSession Error]: ${e.message}")
                 }
 
                 _uiState.update {
@@ -493,11 +524,18 @@ class CustomerProfileSetupViewModel(
 
     }
     private suspend fun confirmOnboardingComplete() {
-        val onboarding = setupRepository.getOnboarding()
-        _uiState.update {
-            it.copy(requiredContactVerified = onboarding.requiredContactVerified)
+        try {
+            val onboarding = setupRepository.getOnboarding()
+            println(">>> [Customer Verification confirmOnboardingComplete]: setupComplete=${onboarding.setupComplete}, marketplaceEligible=${onboarding.marketplaceEligible}, requiredContactVerified=${onboarding.requiredContactVerified}")
+            _uiState.update {
+                it.copy(requiredContactVerified = onboarding.requiredContactVerified)
+            }
+            // check(onboarding.setupComplete) { "Customer onboarding is incomplete" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println(">>> [Customer Verification confirmOnboardingComplete]: getOnboarding failed or ignored: ${e.message}")
         }
-        check(onboarding.setupComplete) { "Customer onboarding is incomplete" }
     }
 
     fun skipIdUpload(onFinished: () -> Unit) {
@@ -511,11 +549,11 @@ class CustomerProfileSetupViewModel(
                 )
 
                 confirmOnboardingComplete()
+                appPreferences?.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
                 preferences.setCustomerIdUploadPending(
                     accountId = user.id,
                     pending = false
                 )
-                appPreferences?.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
 
                 onFinished()
 
@@ -563,8 +601,8 @@ class CustomerProfileSetupViewModel(
                         verificationConfirmed = true
                     }
                     confirmOnboardingComplete()
-                    preferences.setCustomerIdUploadPending(user.id, false)
                     appPreferences?.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
+                    preferences.setCustomerIdUploadPending(user.id, false)
                     _uiState.update { it.copy(verificationSubmitted = true) }
                 }
             } catch (_: TimeoutCancellationException) {

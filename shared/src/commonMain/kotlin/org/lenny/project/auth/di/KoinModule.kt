@@ -1,5 +1,6 @@
 package org.lenny.project.auth.di
 
+import org.lenny.project.core.db.LennyDatabase
 import org.lenny.project.home.di.homeModule
 import org.lenny.project.language.di.languageModule
 import org.lenny.project.navigation.session.MainActivityViewModel
@@ -11,8 +12,13 @@ import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
+private val databaseModule = module {
+    single { get<LennyDatabase>().categoryDao() }
+    single { get<LennyDatabase>().districtDao() }
+}
+
 private val sessionStoreModule = module {
-    single { MainSessionStore(get(), get(), get(), get(), get(), get(), get()) }
+    single { MainSessionStore(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModelOf(::MainActivityViewModel)
 }
 
@@ -25,6 +31,7 @@ fun initializeKoin(
         config?.invoke(this)
         modules(
             platformModule(baseUrl ?: ""),
+            databaseModule,
             providerSetupModule,
             homeModule,
             profileModule,

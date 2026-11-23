@@ -9,13 +9,18 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.lenny.project.home.domain.model.ProviderHomeHeader
 import org.lenny.project.home.domain.repository.ProviderHomeRepository
+import org.lenny.project.navigation.session.MainSessionStore
 
-class ProviderHomeViewModel(private val repository: ProviderHomeRepository? = null) : ViewModel() {
+class ProviderHomeViewModel(
+    private val repository: ProviderHomeRepository? = null,
+    private val store: MainSessionStore? = null
+) : ViewModel() {
     private val _state = MutableStateFlow(ProviderHomeUiState())
     val uiState = _state.asStateFlow()
     private var savedHeader = ProviderHomeHeader()
@@ -23,24 +28,40 @@ class ProviderHomeViewModel(private val repository: ProviderHomeRepository? = nu
     private var profileJob: Job? = null
 
     init {
-        if (repository != null) viewModelScope.launch {
-            repository.observeHeader().collect { header ->
-                val accountChanged = header.accountId != savedHeader.accountId
-                savedHeader = header
-                if (accountChanged) {
-                    profileJob?.cancel()
-                    profileHeader = ProviderHomeHeader()
-                    _state.update { it.copy(
-                        header = header,
-                        isLoadingProfile = header.accountId != null,
-                        profileLoadFailed = false
-                    ) }
-                    loadProfile()
-                } else {
-                    _state.update { it.copy(
-                        header = mergedHeader(),
-                        isLoadingProfile = profileJob?.isActive == true
-                    ) }
+        val savedHeaders = if (store != null) {
+            combine(store.authUserFlow, store.appPreferencesFlow) { user, prefs ->
+                ProviderHomeHeader(
+                    fullName = user?.fullName?.trim()?.takeIf(String::isNotBlank),
+                    district = prefs.providerServiceAreaName?.trim()?.takeIf {
+                        user != null && prefs.accountId == user.id && it.isNotBlank()
+                    },
+                    accountId = user?.id
+                )
+            }
+        } else repository?.observeHeader()
+
+        if (savedHeaders != null) {
+            viewModelScope.launch {
+                savedHeaders.collect { header ->
+                    val accountChanged = header.accountId != savedHeader.accountId
+                    val nameChanged = header.fullName != null && header.fullName != savedHeader.fullName
+                    savedHeader = header
+                    if (accountChanged) {
+                        profileJob?.cancel()
+                        profileHeader = ProviderHomeHeader()
+                        _state.update { it.copy(
+                            header = header,
+                            isLoadingProfile = repository != null && header.accountId != null,
+                            profileLoadFailed = false
+                        ) }
+                        loadProfile()
+                    } else {
+                        if (nameChanged) profileHeader = profileHeader.copy(fullName = header.fullName)
+                        _state.update { it.copy(
+                            header = mergedHeader(),
+                            isLoadingProfile = profileJob?.isActive == true
+                        ) }
+                    }
                 }
             }
         } else {
@@ -76,6 +97,7 @@ class ProviderHomeViewModel(private val repository: ProviderHomeRepository? = nu
     private fun loadProfile() {
         val repository = repository ?: return
         val accountId = savedHeader.accountId ?: return
+        val nameAtRequest = savedHeader.fullName
         if (profileJob?.isActive == true) return
         profileJob = viewModelScope.launch {
             _state.update { it.copy(isLoadingProfile = true, profileLoadFailed = false) }
@@ -83,8 +105,9 @@ class ProviderHomeViewModel(private val repository: ProviderHomeRepository? = nu
                 val profile = repository.getProfileHeader(accountId)
                 currentCoroutineContext().ensureActive()
                 check(profile.accountId == accountId) { "Provider profile account mismatch" }
+                val latestName = savedHeader.fullName?.takeIf { it != nameAtRequest }
                 profileHeader = profile.copy(
-                    fullName = profile.fullName?.takeIf(String::isNotBlank) ?: profileHeader.fullName,
+                    fullName = latestName ?: profile.fullName?.takeIf(String::isNotBlank) ?: profileHeader.fullName,
                     district = profile.district?.takeIf(String::isNotBlank) ?: profileHeader.district
                 )
                 _state.update { it.copy(header = mergedHeader()) }

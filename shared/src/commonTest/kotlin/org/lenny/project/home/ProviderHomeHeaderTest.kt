@@ -201,6 +201,16 @@ class ProviderHomeHeaderTest {
             runCurrent()
             assertEquals(remote, model.uiState.value.header)
             assertTrue(model.uiState.value.profileLoadFailed)
+
+            response = CompletableDeferred()
+            model.onEvent(ProviderHomeUiEvent.Refresh)
+            runCurrent()
+            header.value = saved.copy(fullName = "Newly Saved Name")
+            runCurrent()
+            assertEquals("Newly Saved Name", model.uiState.value.header.fullName)
+            response.complete(remote)
+            runCurrent()
+            assertEquals("Newly Saved Name", model.uiState.value.header.fullName)
         } finally {
             model.viewModelScope.cancel()
             runCurrent()

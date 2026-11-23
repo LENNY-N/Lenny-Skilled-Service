@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -33,13 +34,19 @@ fun StartJobSheet(
     onHelpMeChoose: () -> Unit,
     onChooseMyself: () -> Unit
 ) {
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = false
+    )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = background,
         shape = RoundedCornerShape(
             topStart = 24.dp,
             topEnd = 24.dp
-        )
+        ),
+        sheetState = sheetState,
+        modifier = Modifier
     ) {
         Column(
             modifier = Modifier
@@ -48,7 +55,8 @@ fun StartJobSheet(
                     start = 20.dp,
                     end = 20.dp,
                     bottom = 28.dp
-                ),
+                )
+                .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(

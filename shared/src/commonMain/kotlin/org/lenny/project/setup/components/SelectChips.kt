@@ -25,6 +25,7 @@ import org.lenny.project.theme.text
 fun SelectChips(
     options: List<String>,
     selected: Set<String>,
+    enabled: Boolean = true,
     onChanged: (Set<String>) -> Unit
 ) {
     FlowRow(
@@ -46,7 +47,7 @@ fun SelectChips(
                         if (active) primary else softSurface,
                         RoundedCornerShape(7.dp)
                     )
-                    .clickable {
+                    .clickable(enabled = enabled) {
                         onChanged(
                             if (active) selected - choice
                             else selected + choice

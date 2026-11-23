@@ -59,6 +59,7 @@
     <string name="home_ai_prefilled">በሰው ሰራሽ አስተዋይነት ተሞልቷል</string>
     <string name="home_request_title">የጥያቄ ርዕስ</string>
     <string name="home_service_category">የአገልግሎት ምድብ</string>
+    <string name="home_service">የአገልግሎት አይነት</string>
     <string name="home_describe_the_service">አገልግሎቱን ይግለጹ</string>
     <string name="home_describe_the_service_you_need">የሚፈልጉትን አገልግሎት ይግለጹ…</string>
     <string name="home_clear_problem_context_improves_quote_accuracy">ግልጽ መግለጫ የዋጋ ግምቱን ትክክለኛነት ያሻሽላል</string>

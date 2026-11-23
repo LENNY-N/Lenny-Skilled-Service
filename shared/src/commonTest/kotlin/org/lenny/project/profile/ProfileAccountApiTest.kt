@@ -17,13 +17,59 @@ import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import kotlin.test.*
 
 class ProfileAccountApiTest {
-    @Test fun providerProfileReadsItsOwnPhotoUrlIndependentlyOfTheLoginAccount() = runTest {
-        var photoUrl: String? = "https://example.com/provider.jpg"
+    @Test fun providerSaveConfirmsTimeoutWithReadbackBeforeUpdatingSession() = runTest {
+        val methods = mutableListOf<HttpMethod>()
+        var storedName = "Old Name"
         val client = HttpClient(MockEngine { request ->
             assertEquals("/api/v1/providers/me/profile", request.url.encodedPath)
+            methods += request.method
+            if (request.method == HttpMethod.Put) {
+                respond("", HttpStatusCode.GatewayTimeout)
+            } else {
+                respond(
+                    """{"accountId":"account","fullName":"$storedName","email":"person@example.com","experienceYears":4,"skills":["Plumbing"],"serviceArea":"Bole","pricingSummary":"","professionalDescription":"Experienced provider"}""",
+                    headers = jsonHeaders
+                )
+            }
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val session = ProfileSession()
+            val repository = ProviderProfileRepositoryImpl(Service(client, session), session)
+            val edit = ProviderProfessionalProfile(
+                "New Name", "person@example.com", null, 4, listOf("Plumbing"),
+                "Bole", "", "Experienced provider"
+            )
+            val initialName = session.currentUser.value?.fullName
+            assertFailsWith<ProfileSaveUnconfirmedException> { repository.saveProfile(edit) }
+            assertEquals(initialName, session.currentUser.value?.fullName)
+
+            storedName = edit.fullName
+            assertEquals(edit, repository.saveProfile(edit))
+            assertEquals(edit.fullName, session.currentUser.value?.fullName)
+            assertEquals(listOf(HttpMethod.Put, HttpMethod.Get, HttpMethod.Put, HttpMethod.Get), methods)
+        } finally { client.close() }
+    }
+
+    @Test fun providerProfileReadsItsOwnPhotoUrlIndependentlyOfTheLoginAccount() = runTest {
+        var photoUrl: String? = "https://example.com/provider.jpg"
+        var photoAvailable = true
+        var photoRequests = 0
+        val photoBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47)
+        val client = HttpClient(MockEngine { request ->
             assertEquals(HttpMethod.Get, request.method)
             assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
-            respond("""{"accountId":"account","fullName":"Provider Name","email":"person@example.com","experienceYears":4,"skills":[],"serviceArea":"Bole","pricingSummary":"","professionalDescription":"","profilePhotoAvailable":${photoUrl != null},"profilePhotoUrl":${photoUrl?.let { JsonPrimitive(it) } ?: JsonNull}}""", headers = jsonHeaders)
+            assertEquals("localhost", request.url.host)
+            when (request.url.encodedPath) {
+                "/api/v1/providers/me/profile" -> respond(
+                    """{"accountId":"account","fullName":"Provider Name","email":"person@example.com","experienceYears":4,"skills":[],"serviceArea":"Bole","pricingSummary":"","professionalDescription":"","profilePhotoAvailable":$photoAvailable,"profilePhotoUrl":${photoUrl?.let { JsonPrimitive(it) } ?: JsonNull}}""",
+                    headers = jsonHeaders
+                )
+                "/api/v1/me/profile-photo" -> {
+                    photoRequests++
+                    respond(photoBytes, headers = headersOf(HttpHeaders.ContentType, "image/png"))
+                }
+                else -> error("Unexpected profile request")
+            }
         }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
         try {
             val session = ProfileSession()
@@ -31,7 +77,12 @@ class ProfileAccountApiTest {
             val repository = ProviderProfileRepositoryImpl(Service(client, session), session)
             assertEquals(photoUrl, repository.getProfile().profilePhotoUrl)
             photoUrl = null
-            assertNull(repository.getProfile().profilePhotoUrl)
+            val profileWithPhoto = repository.getProfile()
+            assertNull(profileWithPhoto.profilePhotoUrl)
+            assertContentEquals(photoBytes, profileWithPhoto.profilePhotoBytes)
+            photoAvailable = false
+            assertNull(repository.getProfile().profilePhotoBytes)
+            assertEquals(2, photoRequests)
         } finally { client.close() }
     }
 

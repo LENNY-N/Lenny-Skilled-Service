@@ -14,7 +14,8 @@ internal fun UserDto.toDomain(): User =
         roles = roles.map(AccountRole::valueOf).toSet(),
         phone = phone,
         fullName = fullName,
-        profilePhotoUrl = profilePhotoUrl,
+        profilePhotoUrl = resolvePhotoUrl(),
+        profilePhotoBytes = resolvePhotoBytes(),
         contactVerification = ContactVerification(
             emailVerified =
                 contactVerification?.emailVerified ?: false,

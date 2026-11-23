@@ -11,8 +11,43 @@ data class CustomerProfile(
     val phoneVerified: Boolean,
     val serviceArea: ServiceArea?,
     val preferredLanguage: String?,
-    val profilePhotoUrl: String?
-)
+    val profilePhotoUrl: String? = null,
+    val profilePhotoBytes: ByteArray? = null
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+        other as CustomerProfile
+        if (accountId != other.accountId) return false
+        if (fullName != other.fullName) return false
+        if (email != other.email) return false
+        if (phone != other.phone) return false
+        if (emailVerified != other.emailVerified) return false
+        if (phoneVerified != other.phoneVerified) return false
+        if (serviceArea != other.serviceArea) return false
+        if (preferredLanguage != other.preferredLanguage) return false
+        if (profilePhotoUrl != other.profilePhotoUrl) return false
+        if (profilePhotoBytes != null) {
+            if (other.profilePhotoBytes == null) return false
+            if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
+        } else if (other.profilePhotoBytes != null) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = accountId.hashCode()
+        result = 31 * result + (fullName?.hashCode() ?: 0)
+        result = 31 * result + (email?.hashCode() ?: 0)
+        result = 31 * result + (phone?.hashCode() ?: 0)
+        result = 31 * result + emailVerified.hashCode()
+        result = 31 * result + phoneVerified.hashCode()
+        result = 31 * result + (serviceArea?.hashCode() ?: 0)
+        result = 31 * result + (preferredLanguage?.hashCode() ?: 0)
+        result = 31 * result + (profilePhotoUrl?.hashCode() ?: 0)
+        result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
+        return result
+    }
+}
 
 data class CustomerProfileUpdate(
     val fullName: String,

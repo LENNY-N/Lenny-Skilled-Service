@@ -26,6 +26,8 @@ import org.lenny.project.auth.presentation.login.LoginViewModel
 import org.lenny.project.auth.presentation.signup.SignUpViewModel
 import org.lenny.project.datastore.createAppDataStore
 import org.lenny.project.datastore.createSessionDataStore
+import org.lenny.project.core.db.LennyDatabase
+import org.lenny.project.core.db.buildLennyDatabase
 import org.lenny.project.navigation.appNavigation.AppNavigationViewModel
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 import org.lenny.project.setup.domain.repository.CustomerSetupRepositoryImpl
@@ -95,15 +97,17 @@ actual fun platformModule(baseUrl: String): Module = module {
     }
 
     single<CustomerSetupRepository> {
-        CustomerSetupRepositoryImpl(get())
+        CustomerSetupRepositoryImpl(get(), getOrNull())
     }
 
     // ViewModels
 
     viewModelOf(::SignUpViewModel)
     viewModelOf(::LoginViewModel)
-    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get()) }
+    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get(), getOrNull()) }
     viewModel { CustomerHomeViewModel(get(), get()) }
     viewModel { CustomerProfileSetupViewModel(get(), get(), get(), get()) }
     viewModelOf(::AppNavigationViewModel)
+
+    single<LennyDatabase> { buildLennyDatabase(null) }
 }

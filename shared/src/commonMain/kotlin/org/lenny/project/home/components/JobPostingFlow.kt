@@ -12,6 +12,9 @@ import org.lenny.project.home.JobDraft
 import org.lenny.project.home.JobFlowPage
 import org.lenny.project.home.Proposal
 import org.lenny.project.home.ServiceDetailsScreen
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsNavigation
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.jobs.JobConfirmationScreen
 import org.lenny.project.proposals.ProposalDetailsScreen
 import org.lenny.project.proposals.ReceivedProposalsScreen
@@ -170,28 +173,28 @@ fun JobPostingFlow(
         }
 
         JobFlowPage.DETAILS -> {
-            ServiceDetailsScreen(
-                draft = draft,
-                onDraftChange = { updatedDraft: JobDraft ->
-                    draft = updatedDraft
-                },
-                onBack = {
-                    page = JobFlowPage.DESCRIBE
-                },
-                onPickPhoto = {
-                    // Launch native CMP photo picker
-                },
-                onChangeArea = {
-                    // Open location selector
-                },
-                isPostJob = isPostJobFlow,
-                onPostJob = {
-                    showPostedConfirmation = true
-                },
-                onFindProviders = {
-                    page = JobFlowPage.MATCHING_PROVIDERS
+            val model: ServiceDetailsViewModel = koinViewModel()
+            val state by model.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(draft, isPostJobFlow) {
+                model.onEvent(ServiceDetailsUiEvent.InitDraft(draft, isPostJob = isPostJobFlow))
+            }
+            LaunchedEffect(model, state.navigation) {
+                when (val nav = model.takeNavigation()) {
+                    is ServiceDetailsNavigation.MatchingProviders -> {
+                        draft = nav.draft
+                        page = JobFlowPage.MATCHING_PROVIDERS
+                    }
+                    is ServiceDetailsNavigation.PostJobDetails -> {
+                        draft = nav.draft
+                        showPostedConfirmation = true
+                    }
+                    ServiceDetailsNavigation.Back -> {
+                        page = JobFlowPage.DESCRIBE
+                    }
+                    else -> Unit
                 }
-            )
+            }
+            ServiceDetailsScreen(viewModel = model)
         }
 
         JobFlowPage.MATCHING_PROVIDERS -> {

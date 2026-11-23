@@ -23,3 +23,8 @@ sealed interface PhoneAuthenticationResult {
     data class Authenticated(val result: LoginResult.Success) : PhoneAuthenticationResult
     data class Failed(val error: PhoneAuthError) : PhoneAuthenticationResult
 }
+
+sealed interface PhoneVerificationResult {
+    data class Verified(val verificationToken: String) : PhoneVerificationResult
+    data class Failed(val error: PhoneAuthError) : PhoneVerificationResult
+}

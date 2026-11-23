@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.kitchen_work_image
 import lenny.shared.generated.resources.plumbing_icon
+import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.auth.AuthFlowExample
 import org.lenny.project.auth.UserRole
 import org.lenny.project.auth.presentation.login.LoginScreen
@@ -48,6 +49,9 @@ import org.lenny.project.home.JobDraft
 import org.lenny.project.home.JobFlowPage
 import org.lenny.project.home.JobStatus
 import org.lenny.project.home.PostJobDetailsScreen
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsNavigation
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.home.Provider
 import org.lenny.project.home.ProviderHomeScreen
 import org.lenny.project.home.ProviderReview
@@ -958,26 +962,31 @@ private fun ScreenPreviewHost(
         }
 
         CatalogScreen.POST_JOB_DETAILS -> {
-            var draftState by remember {
-                mutableStateOf(
-                    JobDraft(
-                        title = "Kitchen Sink Leak Repair",
-                        category = "Plumbing",
-                        tags = listOf("Plumbing", "Leak Repair"),
-                        description = "My kitchen sink is leaking underneath and water collects inside the cabinet whenever I use it. The drainage pipe seems loose around the PVC joint and drips continuously when the faucet runs.",
-                        aiPrefilled = true,
-                        area = "Bole, Addis Ababa"
+            val model: ServiceDetailsViewModel = koinViewModel()
+            val state by model.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(model) {
+                model.onEvent(
+                    ServiceDetailsUiEvent.InitDraft(
+                        draft = JobDraft(
+                            title = "Kitchen Sink Leak Repair",
+                            category = "Plumbing",
+                            tags = listOf("Plumbing", "Leak Repair"),
+                            description = "My kitchen sink is leaking underneath and water collects inside the cabinet whenever I use it. The drainage pipe seems loose around the PVC joint and drips continuously when the faucet runs.",
+                            aiPrefilled = true,
+                            area = "Bole, Addis Ababa"
+                        ),
+                        isPostJob = true
                     )
                 )
             }
-            PostJobDetailsScreen(
-                draft = draftState,
-                onDraftChange = { draftState = it },
-                onBack = { onBackToCatalog() },
-                onPostJob = { onNavigateToScreen(CatalogScreen.JOB_POSTED) },
-                onPickPhoto = {},
-                postingFee = 100
-            )
+            LaunchedEffect(model, state.navigation) {
+                when (model.takeNavigation()) {
+                    is ServiceDetailsNavigation.PostJobDetails -> onNavigateToScreen(CatalogScreen.JOB_POSTED)
+                    ServiceDetailsNavigation.Back -> onBackToCatalog()
+                    else -> Unit
+                }
+            }
+            PostJobDetailsScreen(viewModel = model)
         }
 
         CatalogScreen.FLOW_POST_JOB -> {

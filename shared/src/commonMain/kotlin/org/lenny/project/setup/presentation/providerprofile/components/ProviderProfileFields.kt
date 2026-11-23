@@ -21,11 +21,11 @@ import org.lenny.project.setup.domain.model.ProviderSetupCategory
 import org.lenny.project.theme.*
 
 @Composable
-internal fun ProviderProfileSection(title: String, icon: DrawableResource) {
+internal fun ProviderProfileSection(title: String, icon: DrawableResource,isRequired: Boolean=false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), contentDescription = null, tint = primary)
         Spacer(Modifier.width(5.dp))
-        Section(title)
+        Section(title, isRequired = isRequired)
     }
 }
 
@@ -57,12 +57,12 @@ internal fun ProviderPrimarySkillDropdown(
         OutlinedButton(
             onClick = { expanded = true }, enabled = enabled,
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, text_gray)
+            shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, border)
         ) {
             Icon(painterResource(skillIcon(selected?.name)), contentDescription = null, modifier = Modifier.size(20.dp), tint = primary)
             Spacer(Modifier.width(8.dp))
             Text(selected?.name ?: stringResource(Res.string.provider_setup_select_skill), color = text, modifier = Modifier.weight(1f))
-            Icon(painterResource(Res.drawable.dropdown_icon), contentDescription = null, tint = text_gray)
+            Icon(painterResource(Res.drawable.dropdown_icon), contentDescription = null, tint = secondaryText)
         }
         ExposedDropdownMenu(
             expanded = expanded && enabled, onDismissRequest = { expanded = false },
@@ -75,6 +75,35 @@ internal fun ProviderPrimarySkillDropdown(
                     onClick = { onSelected(category.id); expanded = false }
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun ProviderSubcategoriesPicker(
+    subcategories: List<ProviderSetupCategory>,
+    selectedCategoryIds: Set<String>,
+    onCategoryToggled: (String) -> Unit,
+    enabled: Boolean
+) {
+    if (subcategories.isEmpty()) return
+    Spacer(Modifier.height(4.dp))
+    Section(
+        stringResource(Res.string.provider_setup_subcategories),
+        stringResource(Res.string.provider_setup_subcategories_hint)
+    )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        subcategories.forEach { subcategory ->
+            val selected = subcategory.id in selectedCategoryIds
+            ProviderChoiceChip(
+                label = subcategory.name,
+                selected = selected,
+                onClick = { onCategoryToggled(subcategory.id) },
+                enabled = enabled
+            )
         }
     }
 }

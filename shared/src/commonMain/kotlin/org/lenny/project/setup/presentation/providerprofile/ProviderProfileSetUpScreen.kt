@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
@@ -17,6 +18,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.setup.components.*
 import org.lenny.project.setup.presentation.providerprofile.components.*
+import org.lenny.project.theme.border
+import org.lenny.project.theme.errorRed
+import org.lenny.project.theme.primary
+import org.lenny.project.theme.surface
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -60,13 +65,21 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
                 stringResource(Res.string.provider_setup_phone),
                 profile.phone,
                 { onEvent(ProviderSetupUiEvent.PhoneChanged(it)) },
-                isRequired = false,
+                isRequired = true,
                 enabled = editable,
                 hasPrefix = true,
                 has_leading_icon = true,
                 icon = Res.drawable.call_icon,
                 keyboardType = KeyboardType.Phone
             )
+            if (!profile.phoneError.isNullOrBlank()) {
+                Text(
+                    text = profile.phoneError,
+                    color = errorRed,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                )
+            }
         }
         if (!profile.emailProvidedByAuth) {
             TextEntry(
@@ -79,6 +92,14 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
                 icon = Res.drawable.email_icon,
                 keyboardType = KeyboardType.Email
             )
+            if (!profile.emailError.isNullOrBlank()) {
+                Text(
+                    text = profile.emailError,
+                    color = errorRed,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                )
+            }
         }
         DistrictPicker(
             profile.serviceArea,
@@ -106,7 +127,11 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
         ProviderErrorText(profile.photoError)
         Hint(stringResource(Res.string.provider_setup_photo_local))
         HorizontalDivider()
-        ProviderProfileSection(stringResource(Res.string.provider_setup_skills), Res.drawable.experience_icon)
+        ProviderProfileSection(
+            stringResource(Res.string.provider_setup_skills),
+            Res.drawable.experience_icon,
+            isRequired = true
+        )
         when {
             profile.optionsLoading -> Text(stringResource(Res.string.provider_setup_options_loading))
             profile.optionsFailed -> ProviderErrorText(ProviderSetupError.OPTIONS_FAILED)
@@ -114,7 +139,10 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
         }
         if (!profile.optionsLoading && profile.districtOptions.isEmpty()) Text(stringResource(Res.string.provider_setup_districts_empty))
         if (profile.optionsFailed || profile.categoryOptions.isEmpty() || profile.districtOptions.isEmpty()) {
-            TextButton(onClick = { onEvent(ProviderSetupUiEvent.RetryOptions) }, enabled = !state.isBusy && !profile.optionsLoading) {
+            TextButton(
+                onClick = { onEvent(ProviderSetupUiEvent.RetryOptions) },
+                enabled = !state.isBusy && !profile.optionsLoading
+            ) {
                 Text(stringResource(Res.string.provider_setup_retry))
             }
         }
@@ -124,50 +152,93 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             onSelected = { onEvent(ProviderSetupUiEvent.PrimaryCategoryChanged(it)) },
             enabled = editable && !profile.optionsLoading && !profile.optionsFailed
         )
-        SpecializationsInput(profile.skills, { onEvent(ProviderSetupUiEvent.SkillsChanged(it)) })
-        Section(stringResource(Res.string.provider_setup_years))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProviderExperienceRange.entries.forEach { range ->
-                val label = stringResource(when (range) {
-                    ProviderExperienceRange.ONE_TO_TWO -> Res.string.provider_setup_experience_1_2
-                    ProviderExperienceRange.THREE_TO_FIVE -> Res.string.provider_setup_experience_3_5
-                    ProviderExperienceRange.FIVE_TO_NINE -> Res.string.provider_setup_experience_5_9
-                    ProviderExperienceRange.TEN_PLUS -> Res.string.provider_setup_experience_10_plus
-                })
-                ProviderChoiceChip(label, profile.experienceRange == range,
-                    { onEvent(ProviderSetupUiEvent.ExperienceRangeChanged(range)) }, enabled = editable)
-            }
+        val selectedMainCategory =
+            profile.categoryOptions.firstOrNull { it.id == profile.primaryCategoryId }
+        if (selectedMainCategory != null && selectedMainCategory.subcategories.isNotEmpty()) {
+            ProviderSubcategoriesPicker(
+                subcategories = selectedMainCategory.subcategories,
+                selectedCategoryIds = profile.selectedCategoryIds,
+                onCategoryToggled = { onEvent(ProviderSetupUiEvent.CategoryChanged(it)) },
+                enabled = editable && !profile.optionsLoading && !profile.optionsFailed
+            )
         }
+        SpecializationsInput(profile.skills, { onEvent(ProviderSetupUiEvent.SkillsChanged(it)) })
+        Section(stringResource(Res.string.provider_setup_years), isRequired = true)
+        TextEntry(
+            label = "",
+            value = profile.experienceYears,
+            onChange = { onEvent(ProviderSetupUiEvent.ExperienceYearsChanged(it)) },
+            isRequired = false,
+            numeric = true,
+            keyboardType = KeyboardType.Number,
+            enabled = editable
+        )
         Hint(stringResource(Res.string.provider_setup_years_hint))
         HorizontalDivider()
-        ProviderProfileSection(stringResource(Res.string.provider_setup_coverage_rates), Res.drawable.book_icon)
-        Section(stringResource(Res.string.provider_setup_coverage))
+        ProviderProfileSection(
+            stringResource(Res.string.provider_setup_coverage_rates),
+            Res.drawable.book_icon
+        )
+        Section(
+            stringResource(Res.string.provider_setup_coverage),
+            isRequired = true
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             profile.districtOptions.forEach { district ->
                 val selected = district.id in profile.coverageAreaIds
                 ProviderChoiceChip(district.name, selected, {
-                    onEvent(ProviderSetupUiEvent.CoverageChanged(
-                        if (selected) profile.coverageAreaIds - district.id else profile.coverageAreaIds + district.id
-                    ))
+                    onEvent(
+                        ProviderSetupUiEvent.CoverageChanged(
+                            if (selected) profile.coverageAreaIds - district.id else profile.coverageAreaIds + district.id
+                        )
+                    )
                 }, enabled = editable && !profile.optionsLoading)
             }
-            ProviderChoiceChip(stringResource(Res.string.provider_setup_all_areas), profile.coversAllAreas, {
-                onEvent(ProviderSetupUiEvent.AllCoverageChanged(!profile.coversAllAreas))
-            }, enabled = editable && !profile.optionsLoading && profile.districtOptions.isNotEmpty())
+            ProviderChoiceChip(
+                stringResource(Res.string.provider_setup_all_areas),
+                profile.coversAllAreas,
+                {
+                    onEvent(ProviderSetupUiEvent.AllCoverageChanged(!profile.coversAllAreas))
+                },
+                enabled = editable && !profile.optionsLoading && profile.districtOptions.isNotEmpty()
+            )
         }
         TextEntry(
-            stringResource(Res.string.provider_setup_rate), profile.pricingSummary,
+            stringResource(Res.string.provider_setup_rate),
+            profile.pricingSummary,
             { onEvent(ProviderSetupUiEvent.PricingChanged(it)) },
-            isRequired = true, enabled = editable, numeric = true, keyboardType = KeyboardType.Decimal,
-            has_leading_icon = true, icon = Res.drawable.price_icon
+            isRequired = true,
+            enabled = editable,
+            numeric = true,
+            keyboardType = KeyboardType.Decimal,
+            has_leading_icon = true,
+            icon = Res.drawable.price_icon
         )
         Hint(stringResource(Res.string.provider_setup_rate_hint))
         HorizontalDivider()
-        ProviderProfileSection(stringResource(Res.string.provider_setup_professional_language), Res.drawable.document_icon)
+        ProviderProfileSection(
+            stringResource(Res.string.provider_setup_professional_language),
+            Res.drawable.document_icon,
+            isRequired = true
+        )
         OutlinedTextField(
-            value = profile.bio, onValueChange = { onEvent(ProviderSetupUiEvent.BioChanged(it)) },
-            modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.provider_setup_bio)) },
-            minLines = 4, enabled = editable
+            value = profile.bio,
+            onValueChange = { onEvent(ProviderSetupUiEvent.BioChanged(it)) },
+            modifier = Modifier.fillMaxWidth(),
+            label = {
+                Text(
+                    stringResource(Res.string.provider_setup_bio),
+                    color = primary
+                )
+            },
+            minLines = 4,
+            enabled = editable,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = primary,
+                unfocusedBorderColor = border,
+                focusedContainerColor = surface,
+                unfocusedContainerColor = surface
+            )
         )
         Hint(stringResource(Res.string.provider_setup_bio_hint))
         ProviderSetupStatus(state, profile.error, onEvent)

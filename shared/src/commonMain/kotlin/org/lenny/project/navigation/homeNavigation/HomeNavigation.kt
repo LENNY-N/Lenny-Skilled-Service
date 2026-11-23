@@ -7,11 +7,11 @@ import lenny.shared.generated.resources.navigation_job_not_found
 import lenny.shared.generated.resources.navigation_accepted_proposal_not_found
 import lenny.shared.generated.resources.navigation_document_size_kb
 import lenny.shared.generated.resources.jobs_etb_value_value
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -48,6 +48,9 @@ import org.lenny.project.home.components.HomeBottomBar
 import org.lenny.project.home.components.HomeTab
 import org.lenny.project.home.components.StartJobSheet
 import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsNavigation
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
 import org.lenny.project.home.presentation.providerhome.*
 import org.lenny.project.jobs.CustomerConfirmedJobScreen
@@ -204,6 +207,9 @@ fun HomeNavigation(
     var jobDraft by remember {
         mutableStateOf(JobDraft())
     }
+    var isFindProviderFlow by remember {
+        mutableStateOf(false)
+    }
     var lastPostedJobId by remember(user?.id) { mutableStateOf<String?>(null) }
     var lastInvitationId by remember(user?.id) { mutableStateOf<String?>(null) }
 
@@ -246,24 +252,28 @@ fun HomeNavigation(
             navController = navController,
             startDestination = initialDestination,
             enterTransition = {
-                fadeIn(
-                    animationSpec = tween(220, delayMillis = 90)
-                ) + scaleIn(initialScale = 0.92f)
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(300, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(300))
             },
             exitTransition = {
-                fadeOut(
-                    animationSpec = tween(220)
-                ) + scaleOut(targetScale = 1.08f)
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(300, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(300))
             },
             popEnterTransition = {
-                fadeIn(
-                    animationSpec = tween(220, delayMillis = 90)
-                ) + scaleIn(initialScale = 1.08f)
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(300, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(300))
             },
             popExitTransition = {
-                fadeOut(
-                    animationSpec = tween(220)
-                ) + scaleOut(targetScale = 0.92f)
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(300, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(300))
             }
         ) {
 
@@ -391,11 +401,13 @@ fun HomeNavigation(
                         CustomerHomeNavigation.Logout -> onLogout()
                         CustomerHomeNavigation.PostJob -> {
                             jobDraft = JobDraft()
+                            isFindProviderFlow = false
                             showStartJobSheet = true
                         }
                         CustomerHomeNavigation.FindProvider -> {
                             jobDraft = JobDraft()
-                            navController.navigate(ServiceDetails)
+                            isFindProviderFlow = true
+                            showStartJobSheet = true
                         }
                         is CustomerHomeNavigation.OpenJob -> {
                             navigation.job.id?.let { jobId ->
@@ -404,7 +416,8 @@ fun HomeNavigation(
                         }
                         is CustomerHomeNavigation.OpenCategory -> {
                             jobDraft = JobDraft(category = navigation.name)
-                            navController.navigate(ServiceDetails)
+                            isFindProviderFlow = true
+                            showStartJobSheet = true
                         }
                         null -> Unit
                     }
@@ -422,7 +435,7 @@ fun HomeNavigation(
                         },
                         onChooseMyself = {
                             showStartJobSheet = false
-                            navController.navigate(PostJobDetails)
+                            navController.navigate(ServiceDetails)
                         }
                     )
                 }
@@ -473,6 +486,17 @@ fun HomeNavigation(
                 )
             }
             composable<DescribeIssue> {
+                val photoPicker = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
+                    file?.let {
+                        jobDraft = jobDraft.copy(
+                            photos = jobDraft.photos + JobPhoto(
+                                id = jobDraft.photos.size + 1,
+                                label = it.name,
+                                drawableResource = Res.drawable.kitchen_work_image
+                            )
+                        )
+                    }
+                }
 
                 DescribeIssueScreen(
                     description = jobDraft.description,
@@ -483,7 +507,7 @@ fun HomeNavigation(
                     },
                     photos = jobDraft.photos,
                     onAddPhoto = {
-                        // TODO: Photo picker
+                        photoPicker.launch()
                     },
                     onRemovePhoto = { photo ->
                         jobDraft = jobDraft.copy(
@@ -494,9 +518,7 @@ fun HomeNavigation(
                         navController.popBackStack()
                     },
                     onSuggestService = {
-                        // TODO: Existing service suggestion logic
-
-                        navController.navigate(PostJobDetails)
+                        navController.navigate(ServiceDetails)
                     }
                 )
             }
@@ -522,53 +544,59 @@ fun HomeNavigation(
                 ProviderHomeScreen(viewModel = model)
             }
             composable<ServiceDetails> {
-                ServiceDetailsScreen(
-                    draft = jobDraft,
-                    onDraftChange = {
-                        jobDraft = it
-                    },
-                    onBack = {
-                        navController.popBackStack()
-                    },
-                    onFindProviders = {
-                        navController.navigate(MatchingProviders)
-                    },
-                    onPickPhoto = {
-                        // TODO: Photo picker
-                    },
-                    onChangeArea = {
-                        // TODO: Area picker
-                    },
-                    isPostJob = false
-                )
+                val model: ServiceDetailsViewModel = koinViewModel()
+                val state by model.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(jobDraft, isFindProviderFlow) {
+                    model.onEvent(ServiceDetailsUiEvent.InitDraft(jobDraft, isPostJob = !isFindProviderFlow))
+                }
+                LaunchedEffect(model, state.navigation) {
+                    when (val navigation = model.takeNavigation()) {
+                        is ServiceDetailsNavigation.MatchingProviders -> {
+                            jobDraft = navigation.draft
+                            navController.navigate(MatchingProviders)
+                        }
+                        is ServiceDetailsNavigation.PostJobDetails -> {
+                            jobDraft = navigation.draft
+                            navController.navigate(PostJobDetails)
+                        }
+                        ServiceDetailsNavigation.Back -> {
+                            navController.popBackStack()
+                        }
+                        ServiceDetailsNavigation.ChangeArea -> {
+                            // Area selector
+                        }
+                        null -> Unit
+                    }
+                }
+                ServiceDetailsScreen(viewModel = model)
             }
 
             composable<PostJobDetails> {
-                PostJobDetailsScreen(
-                    draft = jobDraft,
-                    onDraftChange = {
-                        jobDraft = it
-                    },
-                    onBack = {
-                        navController.popBackStack()
-                    },
-                    onPostJob = {
-                        // Session-only capture until the posting backend is connected.
-                        val customer = user ?: return@PostJobDetailsScreen
-                        lastPostedJobId = jobsRepository.add(jobDraft.toJobRequest(
-                            kind = JobsTab.POSTED,
-                            customerId = customer.id,
-                            customerName = customer.fullName.orEmpty()
-                        ))
-                        navController.navigate(JobPosted) {
-                            popUpTo<CustomerHome> {
-                                inclusive = false
+                val model: ServiceDetailsViewModel = koinViewModel()
+                val state by model.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(jobDraft) {
+                    model.onEvent(ServiceDetailsUiEvent.InitDraft(jobDraft, isPostJob = true))
+                }
+                LaunchedEffect(model, state.navigation) {
+                    when (val navigation = model.takeNavigation()) {
+                        is ServiceDetailsNavigation.PostJobDetails -> {
+                            val customer = user ?: return@LaunchedEffect
+                            lastPostedJobId = jobsRepository.add(navigation.draft.toJobRequest(
+                                kind = JobsTab.POSTED,
+                                customerId = customer.id,
+                                customerName = customer.fullName.orEmpty()
+                            ))
+                            navController.navigate(JobPosted) {
+                                popUpTo<CustomerHome> {
+                                    inclusive = false
+                                }
                             }
                         }
-                    },
-                    onPickPhoto = {},
-                    postingFee = 100
-                )
+                        ServiceDetailsNavigation.Back -> navController.popBackStack()
+                        else -> Unit
+                    }
+                }
+                PostJobDetailsScreen(viewModel = model)
             }
             composable<JobPosted> {
                 JobPostedScreen(
@@ -576,7 +604,15 @@ fun HomeNavigation(
                     category = jobDraft.category,
                     service = jobDraft.tags.firstOrNull().orEmpty(),
                     location = jobDraft.area,
-                    budget = stringResource(Res.string.jobs_etb_value_value, jobDraft.budgetMin, jobDraft.budgetMax),
+                    budget = run {
+                        val minVal = jobDraft.budgetMin.toLongOrNull()
+                        val maxVal = jobDraft.budgetMax.toLongOrNull()
+                        if (minVal != null && maxVal != null && minVal > maxVal) {
+                            stringResource(Res.string.jobs_etb_value_value, maxVal.toString(), minVal.toString())
+                        } else {
+                            stringResource(Res.string.jobs_etb_value_value, jobDraft.budgetMin, jobDraft.budgetMax)
+                        }
+                    },
                     jobPhoto = Res.drawable.kitchen_work_image,
                     onBack = {
                         navController.popBackStack<CustomerHome>(
@@ -656,14 +692,17 @@ fun HomeNavigation(
                         onSend = { invitation ->
                             // Preserve the edited message and the selected provider.
                             val customer = user ?: return@ReviewServiceInvitationScreen
-                            lastInvitationId = jobsRepository.add(invitation.jobDraft.toJobRequest(
-                                kind = JobsTab.INVITED,
-                                customerId = customer.id,
-                                customerName = customer.fullName.orEmpty(),
-                                providerId = invitation.provider.id,
-                                providerName = invitation.provider.name,
-                                message = invitation.message
-                            ))
+                            val createdId = invitation.id.ifBlank {
+                                jobsRepository.add(invitation.jobDraft.toJobRequest(
+                                    kind = JobsTab.INVITED,
+                                    customerId = customer.id,
+                                    customerName = customer.fullName.orEmpty(),
+                                    providerId = invitation.provider.id,
+                                    providerName = invitation.provider.name,
+                                    message = invitation.message
+                                ))
+                            }
+                            lastInvitationId = createdId
                             navController.navigate(InvitationSent) {
                                 popUpTo<CustomerHome> {
                                     inclusive = false

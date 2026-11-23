@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,11 +46,13 @@ fun QualificationCard(
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     onViewDocument: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    documentLabel: String = stringResource(Res.string.setup_view_document_pdf)
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(1.dp, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(surface)
             .padding(16.dp),
@@ -79,11 +82,13 @@ fun QualificationCard(
                     lineHeight = 15.sp
                 )
 
-                Text(
-                    text = stringResource(Res.string.setup_issued_value, issueYear),
-                    fontSize = 11.sp,
-                    color = secondaryText
-                )
+                if (issueYear.isNotBlank()) {
+                    Text(
+                        text = stringResource(Res.string.setup_issued_value, issueYear),
+                        fontSize = 11.sp,
+                        color = secondaryText
+                    )
+                }
             }
 
             IconButton(
@@ -132,7 +137,7 @@ fun QualificationCard(
                 )
 
                 Text(
-                    text = stringResource(Res.string.setup_view_document_pdf),
+                    text = documentLabel,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = primary

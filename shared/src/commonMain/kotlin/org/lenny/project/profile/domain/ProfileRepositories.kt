@@ -28,7 +28,15 @@ data class ProfilePreferences(
 )
 
 data class ProfileEvidence(val id: String, val fileName: String, val type: String)
-data class ProfileVerification(val status: String, val evidence: List<ProfileEvidence>)
+data class ProfileVerification(val status: String, val evidence: List<ProfileEvidence>) {
+    val identityDocument: ProfileEvidence?
+        get() = evidence.firstOrNull { it.type in setOf("national-id", "passport", "kebele-id", "identity-front") }
+            ?: evidence.firstOrNull { !it.type.equals("cv", ignoreCase = true) && !it.type.equals("certificate", ignoreCase = true) }
+    val cvDocument: ProfileEvidence?
+        get() = evidence.firstOrNull { it.type.equals("cv", ignoreCase = true) }
+    val certificates: List<ProfileEvidence>
+        get() = evidence.filter { it.type.equals("certificate", ignoreCase = true) }
+}
 
 /** Operations shared by the profile area, independent of onboarding progress. */
 interface ProfileAccountRepository {
@@ -42,6 +50,10 @@ interface ProfileAccountRepository {
     suspend fun saveCategories(ids: Set<String>): Set<String>
     suspend fun getAvailability(): ProviderWeeklyAvailability
     suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability
+    suspend fun updateProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String): ByteArray
+    suspend fun getProfilePhoto(): ByteArray?
 }
 
 class ProfileRequestException(val status: Int) : Exception("Profile request failed ($status)")
+
+internal class ProfileSaveUnconfirmedException(cause: Throwable) : Exception("Profile save could not be confirmed", cause)

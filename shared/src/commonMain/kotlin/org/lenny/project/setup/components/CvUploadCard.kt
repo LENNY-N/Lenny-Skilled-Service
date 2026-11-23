@@ -7,7 +7,7 @@ import lenny.shared.generated.resources.setup_pdf_or_docx_document
 import lenny.shared.generated.resources.setup_remove_cv
 import lenny.shared.generated.resources.setup_upload_cv_resume
 import lenny.shared.generated.resources.setup_uploaded
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +48,10 @@ fun CvUploadCard(
     fileSize: String? = null,
     onUpload: () -> Unit,
     onRemove: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedStatus: String = stringResource(Res.string.setup_uploaded),
+    emptyHint: String = stringResource(Res.string.setup_pdf_or_docx_document),
+    enabled: Boolean = true
 ) {
     val hasFile = !fileName.isNullOrBlank()
 
@@ -63,25 +65,24 @@ fun CvUploadCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (!hasFile) Modifier.clickable(onClick = onUpload)
+                    if (!hasFile) Modifier.clickable(enabled = enabled, onClick = onUpload)
                     else Modifier
                 )
-                .padding(16.dp),
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
+                Image(
                     painter = if (hasFile)
                         painterResource(Res.drawable.document_icon_2)
                     else painterResource(Res.drawable.upload_document_icon),
                     contentDescription = null,
-                    tint = primary,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -100,23 +101,23 @@ fun CvUploadCard(
                 )
 
                 if (hasFile) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column {
                         Text(
-                            text = "${fileName.orEmpty().substringAfterLast('.', stringResource(Res.string.setup_file)).uppercase()} • ${fileSize.orEmpty()} •",
-                            fontSize = 9.5.sp,
+                            text = "${fileName.orEmpty().substringAfterLast('.', stringResource(Res.string.setup_file)).uppercase()} • ${fileSize.orEmpty()}",
+                            fontSize = 11.sp,
                             color = secondaryText,
                             maxLines = 1
                         )
                         Text(
-                            text = stringResource(Res.string.setup_uploaded),
-                            fontSize = 9.5.sp,
+                            text = selectedStatus,
+                            fontSize = 11.sp,
                             color = primary,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 } else {
                     Text(
-                        text = stringResource(Res.string.setup_pdf_or_docx_document),
+                        text = emptyHint,
                         fontSize = 12.sp,
                         color = secondaryText
                     )
@@ -126,6 +127,7 @@ fun CvUploadCard(
             if (hasFile) {
                 TextButton(
                     onClick = onUpload,
+                    enabled = enabled,
                     contentPadding = PaddingValues(horizontal = 2.dp)
                 ) {
                     Text(
@@ -137,6 +139,7 @@ fun CvUploadCard(
 
                 IconButton(
                     onClick = onRemove,
+                    enabled = enabled,
                     modifier = Modifier.size(25.dp)
                 ) {
                     Icon(

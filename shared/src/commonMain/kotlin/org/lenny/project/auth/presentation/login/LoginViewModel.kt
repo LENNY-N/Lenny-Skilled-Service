@@ -143,7 +143,15 @@ class LoginViewModel(
         scope = viewModelScope,
         isSignUp = false,
         onBusyChanged = { busy -> _state.update { it.copy(isPhoneAuthRunning = busy) } },
-        onAuthenticated = { _ -> _state.update { it.copy(password = "", failure = null) } }
+        onAuthenticated = { result ->
+            _state.update {
+                it.copy(
+                    password = "",
+                    failure = null,
+                    navigation = LoginNavigation.Success(result)
+                )
+            }
+        }
     )
     val phoneState = phoneAuth.state
     val phoneAuthenticated = phoneAuth.authenticated
@@ -193,7 +201,15 @@ class LoginViewModel(
     }
 
     private fun onSubmit() {
-        val form = _state.getAndUpdate { current ->
+        val form = _state.value
+        println("======================= [LOGIN UI SUBMIT] =======================")
+        println(">>> User clicked login button:")
+        println("    - Email:   '${form.email}'")
+        println("    - Valid?:  ${form.isFormValid}")
+        println("    - Locked?: ${form.isInteractionLocked}")
+        println("================================================================")
+
+        val updated = _state.getAndUpdate { current ->
             when {
                 current.isInteractionLocked -> current
 
@@ -210,7 +226,10 @@ class LoginViewModel(
             }
         }
 
-        if (form.isInteractionLocked || !form.isFormValid) return
+        if (updated.isInteractionLocked || !updated.isFormValid) {
+            println(">>> [LOGIN UI] Submission halted: Form is invalid or interaction locked.")
+            return
+        }
 
         viewModelScope.launch {
             val result = try {
@@ -220,18 +239,25 @@ class LoginViewModel(
                 throw exception
             }
 
+            println(">>> [LOGIN UI] Finished with result: ${result::class.simpleName}")
             _state.update { current ->
                 when (result) {
-                    is LoginResult.Success -> current.copy(
-                        isSubmitting = false,
-                        password = "",
-                        navigation = LoginNavigation.Success(result)
-                    )
+                    is LoginResult.Success -> {
+                        println(">>> [LOGIN UI] Emitting LoginNavigation.Success -> navigating to destination")
+                        current.copy(
+                            isSubmitting = false,
+                            password = "",
+                            navigation = LoginNavigation.Success(result)
+                        )
+                    }
 
-                    is LoginResult.Failure -> current.copy(
-                        isSubmitting = false,
-                        failure = result
-                    )
+                    is LoginResult.Failure -> {
+                        println(">>> [LOGIN UI] Showing login failure: $result")
+                        current.copy(
+                            isSubmitting = false,
+                            failure = result
+                        )
+                    }
                 }
             }
         }

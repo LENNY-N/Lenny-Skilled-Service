@@ -113,15 +113,15 @@ fun ActiveJobScaffold(
                 onBack = onBack
             )
         },
-        bottomBar = {
-            ActiveJobBottomBar(
-                isCustomer = isCustomer,
-                primaryLabel = primaryLabel,
-                onPrimaryAction = onPrimaryAction,
-                onCancelJob = onCancelJob,
-                onNavigate = onBottomNavigation
-            )
-        }
+//        bottomBar = {
+////            ActiveJobBottomBar(
+////                isCustomer = isCustomer,
+////                primaryLabel = primaryLabel,
+////                onPrimaryAction = onPrimaryAction,
+////                onCancelJob = onCancelJob,
+////                onNavigate = onBottomNavigation
+////            )
+//        }
     ) { padding ->
 
         LazyColumn(
