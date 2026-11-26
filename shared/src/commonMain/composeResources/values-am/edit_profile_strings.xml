@@ -8,6 +8,7 @@
     <string name="edit_profile_phone_number">የስልክ ቁጥር</string>
     <string name="edit_profile_email_address">የኢሜይል አድራሻ</string>
     <string name="edit_profile_location">አካባቢ</string>
+    <string name="edit_profile_service_area">የአገልግሎት አካባቢ</string>
     <string name="edit_profile_replace_if_expired">ጊዜው ካለፈ ይተኩ</string>
     <string name="edit_profile_not_configured">አልተዋቀረም</string>
     <string name="edit_profile_professional_information">የሙያ መረጃ</string>
@@ -62,4 +63,12 @@
     <string name="edit_profile_chevron">›</string>
     <string name="edit_profile_log_out">ይውጡ</string>
     <string name="edit_profile_end_current_session">የአሁኑን ክፍለ ጊዜ ያቁሙ</string>
+    <string name="edit_profile_delete_account">መለያ ሰርዝ</string>
+    <string name="edit_profile_delete_account_hint">መለያዎን በቋሚነት ይሰርዙ</string>
+    <string name="profile_delete_account_title">መለያ ሰርዝ</string>
+    <string name="profile_delete_account_body">መለያዎን በቋሚነት መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት? ይህን እርምጃ መመለስ አይቻልም።</string>
+    <string name="profile_delete_account_confirm">ሰርዝ</string>
+    <string name="profile_delete_account_cancel">ተው</string>
+    <string name="profile_delete_account_deleting">መለያ በመሰረዝ ላይ…</string>
+    <string name="profile_delete_account_failed">መለያዎን መሰረዝ አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
 </resources>

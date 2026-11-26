@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.customer_districts_loading
 import lenny.shared.generated.resources.customer_districts_failed
 import lenny.shared.generated.resources.customer_districts_empty
 import lenny.shared.generated.resources.customer_districts_retry
@@ -43,6 +43,7 @@ import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetup
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.text
+import org.lenny.project.utils.components.ShimmerBox
 
 @Composable
 fun IdentitySection(
@@ -113,7 +114,10 @@ fun IdentitySection(
         )
 
         when {
-            state.isLoadingDistricts -> Text(stringResource(Res.string.customer_districts_loading))
+            state.isLoadingDistricts -> ShimmerBox(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(8.dp)
+            )
             state.districtLoadFailed || state.districtOptions.isEmpty() -> {
                 Text(stringResource(if (state.districtLoadFailed) {
                     Res.string.customer_districts_failed

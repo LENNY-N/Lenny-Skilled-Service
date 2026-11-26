@@ -1,26 +1,70 @@
 package org.lenny.project.theme
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val primary=Color(0xff0D5C58)
-val text_black=Color.Black
-val text_gray=Color.Gray
-val softTextGray= Color(0xff78716C)
-val background = Color(0xFFFAF9F6)
-val primaryDark = Color(0xFF064D48)
-val text = Color(0xFF202322)
-val secondaryText = Color(0xFF68758A)
-val border = Color(0xFFE9ECE9)
-val surface = Color.White
-val splashSurface= Color(0xfffaf9f8)
-val darkerSurface=Color(0xffF4F3F0)
-val softSurface = Color(0xFFF3F3F1)
- val errorRed = Color(0xFFD93036)
- val lightRed = Color(0xFFFFEFED)
- val tealTint = Color(0xFFE4F5F2)
-val lightGreen=   Color(0xFFA7F3D0)
-val doubleSoftSurface=Color(0xFFECFDF5)
-val lightGrey=Color(0xffefeeeb)
-val starYellow=Color(0xffF5B544)
-val brown=Color(0xff6b4c14)
-val black1=Color(0xFF202322)
+val primary: Color
+    @Composable get() = LennyTheme.colors.primary
+
+val text_black: Color
+    @Composable get() = LennyTheme.colors.textBlack
+
+val text_gray: Color
+    @Composable get() = LennyTheme.colors.textGray
+
+val softTextGray: Color
+    @Composable get() = LennyTheme.colors.softTextGray
+
+val background: Color
+    @Composable get() = LennyTheme.colors.background
+
+val primaryDark: Color
+    @Composable get() = LennyTheme.colors.primaryDark
+
+val text: Color
+    @Composable get() = LennyTheme.colors.text
+
+val secondaryText: Color
+    @Composable get() = LennyTheme.colors.secondaryText
+
+val border: Color
+    @Composable get() = LennyTheme.colors.border
+
+val surface: Color
+    @Composable get() = LennyTheme.colors.surface
+
+val splashSurface: Color
+    @Composable get() = LennyTheme.colors.splashSurface
+
+val darkerSurface: Color
+    @Composable get() = LennyTheme.colors.darkerSurface
+
+val softSurface: Color
+    @Composable get() = LennyTheme.colors.softSurface
+
+val errorRed: Color
+    @Composable get() = LennyTheme.colors.errorRed
+
+val lightRed: Color
+    @Composable get() = LennyTheme.colors.lightRed
+
+val tealTint: Color
+    @Composable get() = LennyTheme.colors.tealTint
+
+val lightGreen: Color
+    @Composable get() = LennyTheme.colors.lightGreen
+
+val doubleSoftSurface: Color
+    @Composable get() = LennyTheme.colors.doubleSoftSurface
+
+val lightGrey: Color
+    @Composable get() = LennyTheme.colors.lightGrey
+
+val starYellow: Color
+    @Composable get() = LennyTheme.colors.starYellow
+
+val brown: Color
+    @Composable get() = LennyTheme.colors.brown
+
+val black1: Color
+    @Composable get() = LennyTheme.colors.black1

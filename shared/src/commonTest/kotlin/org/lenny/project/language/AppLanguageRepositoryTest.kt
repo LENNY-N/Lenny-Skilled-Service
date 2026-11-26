@@ -189,4 +189,7 @@ internal class LanguageAccounts : ProfileAccountRepository {
     override suspend fun saveAvailability(availability: ProviderWeeklyAvailability) = availability
     override suspend fun submitEvidence(role: ProfileRole, type: String, fileName: String, mimeType: String, bytes: ByteArray): ProfileVerification = error("Unused")
     override suspend fun downloadEvidence(id: String): ByteArray = error("Unused")
+    override suspend fun updateProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String): ByteArray = bytes
+    override suspend fun getProfilePhoto(): ByteArray? = null
+    override suspend fun deleteAccount() {}
 }

@@ -96,10 +96,7 @@ internal class ProviderSetupRepositoryImpl(
     }
 
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile {
-        val dto = service.saveProviderProfile(ProviderProfileRequest(
-            profile.fullName, profile.email, profile.phone, profile.experienceYears, profile.skills,
-            profile.serviceArea, profile.pricingSummary, profile.professionalDescription, profile.portfolioSummary
-        )).requireSuccess().body<ProviderProfileResponse>()
+        val dto = service.saveProviderProfile(profile.toProfileRequest()).requireSuccess().body<ProviderProfileResponse>()
         check(dto.accountId == accountId())
         if (dto.fullName.isNullOrBlank() || dto.email.isNullOrBlank() ||
             (!profile.phone.isNullOrBlank() && dto.phone.isNullOrBlank())) {
@@ -165,7 +162,8 @@ internal class ProviderSetupRepositoryImpl(
 
     private fun ProviderProfileResponse.toDomain() = ProviderProfessionalProfile(
         fullName.orEmpty(), email.orEmpty(), phone, experienceYears, skills, serviceArea,
-        pricingSummary, professionalDescription, portfolioSummary, resolvePhotoUrl(), resolvePhotoBytes()
+        pricingSummary, professionalDescription, portfolioSummary, resolvePhotoUrl(), resolvePhotoBytes(),
+        qualifications?.map { it.toDomain() }, previousWork?.map { it.toDomain() }
     )
 
     private fun ProviderAvailabilityDto.toDomain() = ProviderWeeklyAvailability(

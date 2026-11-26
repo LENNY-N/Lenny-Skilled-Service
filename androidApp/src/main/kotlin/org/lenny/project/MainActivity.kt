@@ -47,14 +47,16 @@ class MainActivity : ComponentActivity() {
             "NETWORK_TEST",
             "Source APK: ${info.sourceDir}"
         )
-        enableEdgeToEdge(  statusBarStyle = SystemBarStyle.light(
-            Color.Transparent.toArgb(),
-            Color.Transparent.toArgb()
-        ),
-            navigationBarStyle = SystemBarStyle.light(
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
                 Color.Transparent.toArgb(),
                 Color.Transparent.toArgb()
-            ))
+            ),
+            navigationBarStyle = SystemBarStyle.auto(
+                Color.Transparent.toArgb(),
+                Color.Transparent.toArgb()
+            )
+        )
         super.onCreate(savedInstanceState)
 
         setContent {

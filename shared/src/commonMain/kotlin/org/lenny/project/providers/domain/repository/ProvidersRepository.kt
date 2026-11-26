@@ -14,4 +14,6 @@ interface ProvidersRepository {
     ): Result<List<Provider>>
 
     suspend fun getProvider(providerId: String): Result<Provider>
+
+    suspend fun getProfilePhoto(path: String): ByteArray = throw UnsupportedOperationException()
 }

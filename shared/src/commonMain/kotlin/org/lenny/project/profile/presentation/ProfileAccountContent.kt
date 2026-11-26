@@ -1,13 +1,19 @@
 package org.lenny.project.profile.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.write
@@ -23,6 +29,14 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.profile.components.*
 import org.lenny.project.profile.domain.*
 import org.lenny.project.setup.domain.model.*
+import org.lenny.project.theme.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.theme.presentation.ThemeSelectorDialog
+import org.lenny.project.theme.presentation.ThemeSelectorUiEvent
+import org.lenny.project.theme.presentation.ThemeSelectorViewModel
+import org.lenny.project.theme.presentation.labelResource
+import org.lenny.project.utils.components.ShimmerBox
 
 internal fun ProfileError.resource(): StringResource = when (this) {
     ProfileError.LOAD_FAILED -> Res.string.profile_load_failed
@@ -38,6 +52,7 @@ internal fun ProfileError.resource(): StringResource = when (this) {
     ProfileError.INVALID_SCHEDULE -> Res.string.profile_invalid_schedule
     ProfileError.INVALID_DOCUMENT -> Res.string.profile_invalid_document
     ProfileError.UNAVAILABLE -> Res.string.profile_unavailable
+    ProfileError.DELETE_FAILED -> Res.string.profile_delete_account_failed
 }
 
 @Composable
@@ -45,7 +60,11 @@ internal fun ProfileFieldError(error: ProfileError) = ErrorText(stringResource(e
 
 @Composable
 fun ProfileSectionStatus(section: ProfileSection<*>, onRetry: () -> Unit) {
-    if (section.isLoading || section.isSaving) CircularProgressIndicator(Modifier.size(24.dp))
+    if (section.isLoading && section.original == null) {
+        ShimmerBox(Modifier.fillMaxWidth().height(40.dp), RoundedCornerShape(8.dp))
+    } else if (section.isSaving) {
+        CircularProgressIndicator(Modifier.size(24.dp))
+    }
     section.error?.let { ProfileFieldError(it) }
     if (section.original == null && !section.isLoading) {
         TextButton(onClick = onRetry) { Text(stringResource(Res.string.profile_retry)) }
@@ -58,8 +77,12 @@ internal fun ProfileAccountContent(
     controller: ProfileAccountController,
     onHelp: () -> Unit,
     onLogout: () -> Unit,
-    onSaved: suspend () -> Unit
+    onAccountDeleted: () -> Unit,
+    onSaved: suspend () -> Unit,
+    themeViewModel: ThemeSelectorViewModel = koinViewModel()
 ) {
+    val themeState by themeViewModel.uiState.collectAsStateWithLifecycle()
+    ThemeSelectorDialog(themeState, themeViewModel::onEvent)
     var dialog by remember { mutableStateOf<String?>(null) }
     var documentType by remember { mutableStateOf("") }
     var document by remember { mutableStateOf<PlatformFile?>(null) }
@@ -88,6 +111,7 @@ internal fun ProfileAccountContent(
         }
     }
     val currentOnSaved by rememberUpdatedState(onSaved)
+    val currentOnAccountDeleted by rememberUpdatedState(onAccountDeleted)
     LaunchedEffect(controller) {
         controller.effects.collect { effect ->
             when (effect) {
@@ -109,6 +133,11 @@ internal fun ProfileAccountContent(
                 is ProfileAccountEffect.PhotoUpdated -> {
                     currentOnSaved()
                 }
+
+                ProfileAccountEffect.AccountDeleted -> {
+                    dialog = null
+                    currentOnAccountDeleted()
+                }
             }
         }
     }
@@ -124,16 +153,20 @@ internal fun ProfileAccountContent(
             isVerified = verification.status == "VERIFIED"
         )
     }
-    IdentitySection(
-        documentUi,
-        { idEvidence?.let { controller.onEvent(ProfileAccountUiEvent.DownloadEvidence(it)) } ?: run { dialog = "evidence" } },
-        {
-            documentType = "National ID"
-            dialog = "upload"
-        },
-        stringResource(Res.string.edit_profile_replace_re_upload)
-    )
-    ProfileSectionStatus(state.verification, retry)
+    if (state.verification.isLoading && state.verification.original == null) {
+        ShimmerBox(Modifier.fillMaxWidth().height(92.dp), RoundedCornerShape(12.dp))
+    } else {
+        IdentitySection(
+            documentUi,
+            { idEvidence?.let { controller.onEvent(ProfileAccountUiEvent.DownloadEvidence(it)) } ?: run { dialog = "evidence" } },
+            {
+                documentType = "National ID"
+                dialog = "upload"
+            },
+            stringResource(Res.string.edit_profile_replace_re_upload)
+        )
+        ProfileSectionStatus(state.verification, retry)
+    }
     if (state.isDownloading) CircularProgressIndicator(Modifier.size(24.dp))
     Section(stringResource(Res.string.edit_profile_settings)) {
         SettingsRow(
@@ -141,7 +174,15 @@ internal fun ProfileAccountContent(
             stringResource(Res.string.profile_preferences_hint),
             stringResource(Res.string.edit_profile_chevron),
             { dialog = "preferences" })
-        ProfileSectionStatus(state.preferences, retry)
+        if (state.preferences.error != null) {
+            ProfileSectionStatus(state.preferences, retry)
+        }
+        SettingsRow(
+            stringResource(Res.string.theme_setting_title),
+            stringResource(Res.string.theme_setting_hint),
+            stringResource(themeState.themeState.theme.labelResource()),
+            { themeViewModel.onEvent(ThemeSelectorUiEvent.Open) }
+        )
         SettingsRow(
             stringResource(Res.string.edit_profile_help_support),
             stringResource(Res.string.edit_profile_faqs_contact_assistance),
@@ -153,6 +194,16 @@ internal fun ProfileAccountContent(
             stringResource(Res.string.edit_profile_end_current_session),
             stringResource(Res.string.edit_profile_chevron),
             onLogout,
+            destructive = true
+        )
+        SettingsRow(
+            stringResource(Res.string.edit_profile_delete_account),
+            stringResource(Res.string.edit_profile_delete_account_hint),
+            stringResource(Res.string.edit_profile_chevron),
+            {
+                controller.onEvent(ProfileAccountUiEvent.ClearDeleteAccountError)
+                dialog = "delete_account"
+            },
             destructive = true
         )
     }
@@ -284,9 +335,57 @@ internal fun ProfileAccountContent(
                 }
             }
         }
+
+        "delete_account" -> AlertDialog(
+            onDismissRequest = {
+                if (!state.isDeletingAccount) {
+                    controller.onEvent(ProfileAccountUiEvent.ClearDeleteAccountError)
+                    dialog = null
+                }
+            },
+            title = { Text(stringResource(Res.string.profile_delete_account_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.profile_delete_account_body))
+                    state.deleteAccountError?.let { ProfileFieldError(it) }
+                    if (state.isDeletingAccount) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp))
+                            Text(stringResource(Res.string.profile_delete_account_deleting))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { controller.onEvent(ProfileAccountUiEvent.DeleteAccount) },
+                    enabled = !state.isDeletingAccount
+                ) {
+                    Text(
+                        text = stringResource(Res.string.profile_delete_account_confirm),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        controller.onEvent(ProfileAccountUiEvent.ClearDeleteAccountError)
+                        dialog = null
+                    },
+                    enabled = !state.isDeletingAccount
+                ) {
+                    Text(stringResource(Res.string.profile_delete_account_cancel))
+                }
+            }
+        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileCategoriesContent(
     state: ProfileAccountUiState,
@@ -294,16 +393,63 @@ internal fun ProfileCategoriesContent(
 ) {
     var show by remember { mutableStateOf(false) }
     val section = state.categories
-    SmallLabel(stringResource(Res.string.profile_categories))
-    TextButton(onClick = { show = true }) {
-        Text(
-            stringResource(
-                Res.string.profile_categories_count,
-                section.draft.orEmpty().size
-            )
-        )
+    val isLoadingCategories = section.isLoading && section.original == null
+    val selectedIds = section.draft.orEmpty()
+    val mainCategories = state.categoryOptions.filter { category ->
+        category.id in selectedIds || category.subcategories.any { sub -> sub.id in selectedIds }
     }
-    ProfileSectionStatus(section) { controller.onEvent(ProfileAccountUiEvent.Retry) }
+    SmallLabel(stringResource(Res.string.profile_categories))
+    if (isLoadingCategories) {
+        ShimmerBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(8.dp))
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, border, RoundedCornerShape(8.dp))
+                .clickable { show = true }
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (mainCategories.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    mainCategories.forEach { category ->
+                        Text(
+                            text = category.name,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = primary,
+                            modifier = Modifier
+                                .background(tealTint, RoundedCornerShape(20.dp))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = if (selectedIds.isNotEmpty()) {
+                        stringResource(Res.string.profile_categories_count, selectedIds.size)
+                    } else {
+                        stringResource(Res.string.edit_profile_not_configured)
+                    },
+                    fontSize = 12.sp,
+                    color = secondaryText,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = stringResource(Res.string.edit_profile_manage),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = primary
+            )
+        }
+        ProfileSectionStatus(section) { controller.onEvent(ProfileAccountUiEvent.Retry) }
+    }
     if (show) ProfileDialog(stringResource(Res.string.profile_categories), { show = false }) {
         Text(stringResource(Res.string.profile_categories_hint))
         if (state.categoryOptions.isEmpty()) Text(stringResource(Res.string.profile_no_categories))
@@ -319,6 +465,27 @@ internal fun ProfileCategoriesContent(
                     enabled = section.original != null && !section.isSaving && (selected || section.draft.orEmpty().size < 20)
                 )
                 Text(category.name)
+            }
+            category.subcategories.forEach { subcategory ->
+                val subSelected = subcategory.id in section.draft.orEmpty()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 16.dp)
+                ) {
+                    Checkbox(
+                        subSelected,
+                        { checked ->
+                            val ids = section.draft.orEmpty()
+                            controller.onEvent(
+                                ProfileAccountUiEvent.CategoriesChanged(
+                                    if (checked) ids + subcategory.id else ids - subcategory.id
+                                )
+                            )
+                        },
+                        enabled = section.original != null && !section.isSaving && (subSelected || section.draft.orEmpty().size < 20)
+                    )
+                    Text(subcategory.name)
+                }
             }
         }
         ProfileSectionStatus(section) { controller.onEvent(ProfileAccountUiEvent.Retry) }

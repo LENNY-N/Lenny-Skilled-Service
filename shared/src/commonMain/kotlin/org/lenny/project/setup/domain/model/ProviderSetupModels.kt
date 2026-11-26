@@ -14,7 +14,9 @@ data class ProviderProfessionalProfile(
     val professionalDescription: String,
     val portfolioSummary: String? = null,
     val profilePhotoUrl: String? = null,
-    val profilePhotoBytes: ByteArray? = null
+    val profilePhotoBytes: ByteArray? = null,
+    val qualifications: List<ProviderQualification>? = null,
+    val previousWork: List<ProviderPreviousWork>? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -30,6 +32,8 @@ data class ProviderProfessionalProfile(
         if (professionalDescription != other.professionalDescription) return false
         if (portfolioSummary != other.portfolioSummary) return false
         if (profilePhotoUrl != other.profilePhotoUrl) return false
+        if (qualifications != other.qualifications) return false
+        if (previousWork != other.previousWork) return false
         if (profilePhotoBytes != null) {
             if (other.profilePhotoBytes == null) return false
             if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
@@ -49,6 +53,8 @@ data class ProviderProfessionalProfile(
         result = 31 * result + (portfolioSummary?.hashCode() ?: 0)
         result = 31 * result + (profilePhotoUrl?.hashCode() ?: 0)
         result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
+        result = 31 * result + (qualifications?.hashCode() ?: 0)
+        result = 31 * result + (previousWork?.hashCode() ?: 0)
         return result
     }
 }
@@ -66,10 +72,10 @@ data class ProviderWeeklyAvailability(
 )
 
 @Serializable
-data class ProviderQualification(val title: String, val issuer: String)
+data class ProviderQualification(val title: String, val issuer: String, val awardedYear: Int? = null)
 
 @Serializable
-data class ProviderPreviousWork(val title: String, val description: String)
+data class ProviderPreviousWork(val title: String, val description: String, val imageUrl: String? = null)
 
 @Serializable
 data class ProviderExperienceDraft(
@@ -77,11 +83,21 @@ data class ProviderExperienceDraft(
     val qualifications: List<ProviderQualification> = emptyList(),
     val work: List<ProviderPreviousWork> = emptyList()
 ) {
-    fun portfolioSummary(): String = buildList {
+    internal fun legacyPortfolioSummary(): String = buildList {
         if (summary.isNotBlank()) add(summary.trim())
         qualifications.forEach { add(listOf(it.title.trim(), it.issuer.trim()).filter(String::isNotBlank).joinToString(" - ")) }
         work.forEach { add(listOf(it.title.trim(), it.description.trim()).filter(String::isNotBlank).joinToString(": ")) }
     }.joinToString("\n\n")
+}
+
+internal fun ProviderProfessionalProfile.restoreExperience(local: ProviderExperienceDraft): ProviderExperienceDraft {
+    val canRecoverLegacyLists = portfolioSummary.orEmpty() == local.legacyPortfolioSummary() &&
+        qualifications.isNullOrEmpty() && previousWork.isNullOrEmpty()
+    return ProviderExperienceDraft(
+        summary = if (canRecoverLegacyLists) local.summary else portfolioSummary ?: local.summary,
+        qualifications = if (canRecoverLegacyLists) local.qualifications else qualifications ?: local.qualifications,
+        work = if (canRecoverLegacyLists) local.work else previousWork ?: local.work
+    )
 }
 
 @Serializable

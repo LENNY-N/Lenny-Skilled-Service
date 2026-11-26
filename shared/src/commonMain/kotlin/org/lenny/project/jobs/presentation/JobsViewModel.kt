@@ -4,28 +4,67 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import org.lenny.project.customers.domain.CustomerProfileTarget
+import org.lenny.project.customers.domain.ProviderCustomersRepository
+import org.lenny.project.customers.presentation.CustomerProfileUiState
 import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.canCancelPosting
+import org.lenny.project.providers.domain.repository.ProvidersRepository
+import org.lenny.project.jobs.domain.model.isPendingInvitation
 import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.domain.repository.JobsRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JobsViewModel(
-    repository: JobsRepository,
-    role: JobsRole,
-    accountId: String
+    private val repository: JobsRepository,
+    private val role: JobsRole,
+    accountId: String,
+    private val detail: JobsDetailTarget? = null,
+    private val providersRepository: ProvidersRepository? = null,
+    private val customersRepository: ProviderCustomersRepository? = null
 ) : ViewModel() {
+    private val providerTab = MutableStateFlow(org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING)
     private val selectedTab = MutableStateFlow(JobsTab.INVITED)
+    private val updateState = MutableStateFlow(JobsUiState(isLoading = false))
     private val retries = MutableStateFlow(0)
+    private val customerJobs = mutableMapOf<CustomerProfileTarget, Job>()
     private val effectChannel = Channel<JobsEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
 
     private val requests = retries.flatMapLatest {
         flow {
             emit(JobsUiState())
-            emitAll(repository.observeJobs(role, accountId).map { jobs ->
-                JobsUiState(jobs = jobs, isLoading = false)
+            val source = if (detail == null) repository.observeJobs(role, accountId)
+            else flow { emit(listOfNotNull(if (detail.bookingId != null) repository.getProviderBooking(detail.bookingId)
+                else repository.getRequest(detail.requestId, role, detail.invitationId))) }
+            emitAll(source.map { jobs ->
+                val profiles = mutableMapOf<String, org.lenny.project.home.Provider>()
+                val failures = mutableSetOf<String>()
+                jobs.mapNotNull { it.providerId }.distinct().forEach { id ->
+                    val result = providersRepository?.getProvider(id)
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    result?.getOrNull()?.let { profiles[id] = it } ?: failures.add(id)
+                }
+                var bookingsFailed = false
+                val bookings = if (role == JobsRole.PROVIDER && detail == null && accountId.isNotBlank()) try {
+                    repository.getProviderBookings()
+                } catch (error: CancellationException) { throw error }
+                catch (_: Exception) { bookingsFailed = true; emptyList() } else emptyList()
+                val submitted = if (role == JobsRole.PROVIDER) repository.getSubmittedProposals() else emptyMap()
+                val submittedIds = if (role == JobsRole.PROVIDER) {
+                    submitted.keys + repository.getSubmittedConflictRequestIds()
+                } else emptySet()
+                if (role == JobsRole.PROVIDER && detail == null && customersRepository != null) {
+                    loadCustomers((jobs + bookings).map { CustomerProfileTarget(it.id, it.invitationId) }.distinct())
+                }
+                JobsUiState(jobs = jobs, bookings = bookings, bookingsFailed = bookingsFailed,
+                    isLoading = false, providers = profiles, providerFailures = failures,
+                    submittedProposals = submitted, submittedRequestIds = submittedIds)
             })
         }.catch { error ->
             if (error is CancellationException) throw error
@@ -33,17 +72,119 @@ class JobsViewModel(
         }
     }
 
-    val uiState: StateFlow<JobsUiState> = combine(requests, selectedTab) { state, tab ->
-        state.copy(selectedTab = tab)
+    val uiState: StateFlow<JobsUiState> = combine(requests, selectedTab, updateState, providerTab) { state, tab, update, providerSelection ->
+        state.copy(
+            selectedTab = tab,
+            providerTab = providerSelection,
+            isUpdating = update.isUpdating,
+            updateFailed = update.updateFailed,
+            images = update.images,
+            customers = update.customers
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), JobsUiState())
 
     fun onEvent(event: JobsUiEvent) {
         when (event) {
+            is JobsUiEvent.ProviderTabSelected -> providerTab.value = event.tab
             is JobsUiEvent.TabSelected -> selectedTab.value = event.tab
-            is JobsUiEvent.JobClicked -> if (uiState.value.visibleJobs.any { it.id == event.jobId }) {
-                effectChannel.trySend(JobsEffect.OpenJob(event.jobId))
-            }
+            is JobsUiEvent.JobClicked -> (if (role == JobsRole.PROVIDER) uiState.value.visibleProviderJobs else uiState.value.visibleJobs)
+                .firstOrNull { (it.bookingId ?: it.id) == event.jobId }?.let {
+                    effectChannel.trySend(it.bookingId?.let { id -> JobsEffect.OpenBooking(id) } ?: JobsEffect.OpenJob(it.id, it.invitationId))
+                }
+            is JobsUiEvent.LoadImage -> loadImage(event.attachmentId)
             JobsUiEvent.Retry -> retries.update { it + 1 }
+            JobsUiEvent.CancelRequest -> {
+                val job = uiState.value.jobs.firstOrNull() ?: return
+                if (detail != null && role == JobsRole.CUSTOMER && (job.isPendingInvitation || job.canCancelPosting)) {
+                    updateRequest { repository.cancelRequest(detail.requestId) }
+                }
+            }
+            is JobsUiEvent.RespondToInvitation -> {
+                val job = uiState.value.jobs.firstOrNull() ?: return
+                val invitationId = detail?.invitationId ?: return
+                if (role == JobsRole.PROVIDER && job.isPendingInvitation) {
+                    updateRequest { repository.respondToInvitation(invitationId, event.accept) }
+                }
+            }
+        }
+    }
+
+    private fun loadCustomers(targets: List<CustomerProfileTarget>) {
+        val repository = customersRepository ?: return
+        targets.forEach { target ->
+            if (target.requestId.isBlank() && target.invitationId.isNullOrBlank()) return@forEach
+            val existing = updateState.value.customers[target]
+            if (customerJobs[target]?.isActive == true) return@forEach
+            if (existing != null && !existing.failed && !existing.photoFailed) return@forEach
+
+            customerJobs[target] = viewModelScope.launch {
+                val cachedProfile = existing?.profile
+                if (cachedProfile == null) {
+                    updateState.update {
+                        it.copy(customers = it.customers + (target to CustomerProfileUiState(isLoading = true)))
+                    }
+                }
+                val profile = cachedProfile ?: try {
+                    repository.getProfile(target)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    updateState.update {
+                        it.copy(customers = it.customers + (target to CustomerProfileUiState(isLoading = false, failed = true)))
+                    }
+                    return@launch
+                }
+                if (!profile.hasPhoto) {
+                    updateState.update {
+                        it.copy(customers = it.customers + (target to CustomerProfileUiState(isLoading = false, profile = profile)))
+                    }
+                    return@launch
+                }
+                updateState.update {
+                    it.copy(customers = it.customers + (target to CustomerProfileUiState(isLoading = false, profile = profile, photoLoading = true)))
+                }
+                val photoState = try {
+                    CustomerProfileUiState(isLoading = false, profile = profile, photo = repository.getPhoto(target))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    CustomerProfileUiState(isLoading = false, profile = profile, photoFailed = true)
+                }
+                updateState.update {
+                    it.copy(customers = it.customers + (target to photoState))
+                }
+            }
+        }
+    }
+
+    private fun loadImage(id: String) {
+        if (uiState.value.jobs.none { job -> job.attachments.any { it.id == id && it.contentType.startsWith("image/") } }) return
+        val existing = updateState.value.images[id]
+        if (existing != null && !existing.failed) return
+        updateState.update { it.copy(images = it.images + (id to RequestImageState())) }
+        viewModelScope.launch {
+            val image = try {
+                RequestImageState(bytes = repository.loadImage(id), loading = false)
+            } catch (error: CancellationException) { throw error }
+            catch (_: Exception) { RequestImageState(loading = false, failed = true) }
+            updateState.update { it.copy(images = it.images + (id to image)) }
+        }
+    }
+
+    private fun updateRequest(action: suspend () -> Unit) {
+        if (updateState.value.isUpdating) return
+        updateState.update { it.copy(isUpdating = true, updateFailed = false) }
+        viewModelScope.launch {
+            try {
+                action()
+                retries.update { it + 1 }
+                updateState.update { it.copy(isUpdating = false, updateFailed = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                retries.update { it + 1 }
+                updateState.update { it.copy(isUpdating = false, updateFailed = true) }
+            }
         }
     }
 }

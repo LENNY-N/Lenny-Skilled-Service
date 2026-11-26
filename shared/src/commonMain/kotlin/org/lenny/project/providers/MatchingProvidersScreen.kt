@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
-import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.*
 import lenny.shared.generated.resources.filter_icon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
@@ -154,60 +154,6 @@ val mockProviders = listOf(
     )
 )
 
-/**
- * Shared filtering logic.
- *
- * Used for both the provider list and the live
- * provider count inside the filter bottom sheet.
- */
-fun Provider.matchesFilters(
-    filters: FilterState
-): Boolean {
-
-    val areaMatches =
-        filters.selectedAreas.isEmpty() ||
-                filters.selectedAreas.any { selectedArea ->
-                    area.contains(
-                        selectedArea,
-                        ignoreCase = true
-                    )
-                }
-
-    val availabilityMatches =
-        when (filters.availability) {
-            "Today (< 24h)" -> isAvailable
-            "Tomorrow" -> availableTomorrow
-            "This Weekend" -> availableThisWeekend
-            "Flexible" -> flexibleAvailability
-            else -> true
-        }
-
-    val experienceMatches =
-        when (filters.experienceLevel) {
-            "2+ years" -> experienceYears >= 2
-            "5+ years" -> experienceYears >= 5
-            "10+ years" -> experienceYears >= 10
-            else -> true
-        }
-
-    val rateMatches =
-        when (filters.startingRate) {
-            "Under ETB 400" -> hourlyRate < 400
-            "ETB 400 - 600" -> hourlyRate in 400..600
-            "ETB 600+" -> hourlyRate > 600
-            else -> true
-        }
-
-    return areaMatches &&
-            availabilityMatches &&
-            experienceMatches &&
-            rateMatches &&
-            rating >= filters.minRating &&
-            distanceKm <= filters.maxDistanceKm &&
-            hourlyRate <= filters.maxHourlyRate &&
-            (!filters.availableOnly || isAvailable)
-}
-
 @Composable
 fun MatchingProvidersScreen(
     jobDraft: JobDraft? = null,
@@ -220,7 +166,10 @@ fun MatchingProvidersScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(jobDraft) {
-        viewModel.onEvent(MatchingProvidersUiEvent.Load(jobDraft?.category, jobDraft?.area))
+        viewModel.onEvent(MatchingProvidersUiEvent.Load(
+            jobDraft?.categoryId?.ifBlank { null },
+            jobDraft?.area?.substringBefore(',')?.trim()?.ifBlank { null }
+        ))
     }
 
     var showFilter by remember {
@@ -230,7 +179,6 @@ fun MatchingProvidersScreen(
     val sortOptions = listOf(
         "Rating: High to Low",
         "Rating: Low to High",
-        "Nearest First",
         "Price: Low to High"
     )
 
@@ -313,7 +261,7 @@ fun MatchingProvidersScreen(
                         )
                     }
 
-                    Row(
+                    if (!uiState.isLoading && !uiState.loadFailed) Row(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(tealTint)
@@ -403,6 +351,7 @@ fun MatchingProvidersScreen(
                 ) { provider ->
                     MatchingProviderCard(
                         provider = provider,
+                        categoryId = jobDraft?.categoryId,
                         onInvite = {
                             onInviteClick(provider)
                         },
@@ -414,7 +363,13 @@ fun MatchingProvidersScreen(
             }
 
             // Empty state
-            if (!uiState.isLoading && uiState.filteredProviders.isEmpty()) {
+            if (uiState.loadFailed) {
+                item {
+                    org.lenny.project.jobs.MarketplaceLoadState(loading = false, failed = true) {
+                        viewModel.onEvent(MatchingProvidersUiEvent.Retry)
+                    }
+                }
+            } else if (!uiState.isLoading && uiState.filteredProviders.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier
@@ -432,21 +387,27 @@ fun MatchingProvidersScreen(
                             color = text
                         )
 
-                        Text(
-                            text = stringResource(Res.string.providers_try_adjusting_your_filters),
-                            fontSize = 12.sp,
-                            color = secondaryText
-                        )
-
-                        TextButton(
-                            onClick = {
-                                viewModel.onEvent(MatchingProvidersUiEvent.FilterChanged(FilterState()))
-                            }
-                        ) {
+                        if (uiState.providers.isEmpty()) {
                             Text(
-                                text = stringResource(Res.string.providers_reset_filters),
-                                color = primary
+                                text = stringResource(Res.string.marketplace_no_provider_matches),
+                                fontSize = 12.sp,
+                                color = secondaryText
                             )
+                            if (jobDraft != null) TextButton(onClick = onEditRequest) {
+                                Text(stringResource(Res.string.marketplace_edit_search))
+                            }
+                            // here is the change category or area
+                        } else {
+                            Text(
+                                text = stringResource(Res.string.providers_try_adjusting_your_filters),
+                                fontSize = 12.sp,
+                                color = secondaryText
+                            )
+                            TextButton(onClick = {
+                                viewModel.onEvent(MatchingProvidersUiEvent.FilterChanged(FilterState()))
+                            }) {
+                                Text(stringResource(Res.string.providers_reset_filters), color = primary)
+                            }
                         }
                     }
                 }
@@ -458,6 +419,8 @@ fun MatchingProvidersScreen(
     if (showFilter) {
         ProviderFilterSheet(
             current = uiState.filterState,
+            availableAreas = uiState.providers.flatMap { it.serviceAreas + listOfNotNull(it.publicDistrict) + it.area.split(',') }
+                .map(String::trim).filter(String::isNotBlank).distinct().sorted(),
             providerCount = { candidateFilters ->
                 uiState.providers.count { provider ->
                     provider.matchesFilters(candidateFilters)

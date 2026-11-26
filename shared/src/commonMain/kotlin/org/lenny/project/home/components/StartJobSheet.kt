@@ -36,7 +36,7 @@ fun StartJobSheet(
 ) {
 
     val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = false
+        skipPartiallyExpanded = true
     )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -46,17 +46,19 @@ fun StartJobSheet(
             topEnd = 24.dp
         ),
         sheetState = sheetState,
-        modifier = Modifier
-    ) {
+//        modifier = Modifier.fillMaxHeight(0.7f),
+
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(0.7f)
                 .padding(
                     start = 20.dp,
                     end = 20.dp,
                     bottom = 28.dp
                 )
-                .fillMaxHeight(),
+                ,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(

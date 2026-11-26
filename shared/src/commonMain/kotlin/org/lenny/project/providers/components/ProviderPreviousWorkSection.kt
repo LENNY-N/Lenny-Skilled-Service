@@ -5,6 +5,7 @@ import lenny.shared.generated.resources.customer_home_see_all
 import lenny.shared.generated.resources.provider_setup_work
 import lenny.shared.generated.resources.providers_swipe_to_view_recent_verified_installations
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.public_provider_work_gallery_hint
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,7 +26,8 @@ fun ProviderPreviousWorkSection(
     work: List<org.lenny.project.providers.components.ProviderWorkItem>,
     onViewWork: (org.lenny.project.providers.components.ProviderWorkItem) -> Unit,
     modifier: Modifier = Modifier,
-    onSeeAll: () -> Unit = {}
+    onSeeAll: (() -> Unit)? = null,
+    showSampleContent: Boolean = true
 ) {
     if (work.isEmpty()) return
 
@@ -47,7 +49,7 @@ fun ProviderPreviousWorkSection(
                 color = text
             )
 
-            Text(
+            if (onSeeAll != null) Text(
                 text = stringResource(Res.string.customer_home_see_all),
                 modifier = Modifier.clickable(onClick = onSeeAll),
                 fontSize = 11.sp,
@@ -56,7 +58,8 @@ fun ProviderPreviousWorkSection(
         }
 
         Text(
-            text = stringResource(Res.string.providers_swipe_to_view_recent_verified_installations),
+            text = stringResource(if (showSampleContent) Res.string.providers_swipe_to_view_recent_verified_installations
+                else Res.string.public_provider_work_gallery_hint),
             modifier = Modifier.padding(horizontal = 16.dp),
             fontSize = 11.sp,
             color = secondaryText
@@ -73,7 +76,7 @@ fun ProviderPreviousWorkSection(
              PreviousWorkGalleryCard(
                     item = item,
                     onClick = { onViewWork(item) },
-                    modifier = Modifier.width(235.dp)
+                    modifier = Modifier.width(276.dp)
                 )
             }
         }

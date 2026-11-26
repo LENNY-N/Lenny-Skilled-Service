@@ -22,7 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.sink_work_image
+import lenny.shared.generated.resources.second_camera_icon
+import coil3.compose.rememberAsyncImagePainter
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.JobPhoto
@@ -67,9 +68,16 @@ fun InvitationAttachedMedia(
                         .background(border),
                     contentAlignment = Alignment.Center
                 ) {
-                    val painter = photoPainter(photo)
+                    val painter = photo.drawableResource ?: photoPainter(photo)
 
-                    if (painter != null) {
+                    if (photo.bytes != null) {
+                        Image(
+                            painter = rememberAsyncImagePainter(photo.bytes),
+                            contentDescription = photo.label,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else if (painter != null) {
                         Image(
                             painter = painterResource(painter),
                             contentDescription = photo.label,
@@ -78,7 +86,7 @@ fun InvitationAttachedMedia(
                         )
                     } else {
                         Icon(
-                            painter = painterResource(Res.drawable.sink_work_image),
+                            painter = painterResource(Res.drawable.second_camera_icon),
                             contentDescription = null,
                             tint = secondaryText,
                             modifier = Modifier.size(28.dp)

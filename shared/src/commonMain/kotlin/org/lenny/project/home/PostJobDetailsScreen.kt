@@ -8,10 +8,14 @@ import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewMode
 @Composable
 fun PostJobDetailsScreen(
     viewModel: ServiceDetailsViewModel = koinViewModel(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    submitting: Boolean = false,
+    submissionFeedback: @Composable () -> Unit = {}
 ) {
     ServiceDetailsScreen(
         viewModel = viewModel,
-        modifier = modifier
+        modifier = modifier,
+        submitting = submitting,
+        submissionFeedback = submissionFeedback
     )
 }

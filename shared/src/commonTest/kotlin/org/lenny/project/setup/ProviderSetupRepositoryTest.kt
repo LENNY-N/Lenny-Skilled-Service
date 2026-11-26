@@ -1,5 +1,8 @@
 package org.lenny.project.setup
 
+import org.lenny.project.profile.data.ProviderProfileRepositoryImpl
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -143,6 +146,64 @@ class ProviderSetupRepositoryTest {
     }
 
     @Test
+    fun structuredPortfolioSurvivesSavingSetupAndEditingAnUnrelatedProfileField() = runTest {
+        var savedProfile = Json.parseToJsonElement(profileResponse).jsonObject
+        val session = ProviderSetupFakeSession()
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/api/v1/providers/me/profile", request.url.encodedPath)
+            if (request.method == HttpMethod.Put) {
+                val payload = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+                assertTrue("qualifications" in payload)
+                assertTrue("previousWork" in payload)
+                assertFalse("cv" in payload)
+                assertFalse("supportingDocuments" in payload)
+                savedProfile = JsonObject(savedProfile + payload)
+            }
+            respond(JsonObject(savedProfile + ("profilePhotoAvailable" to JsonPrimitive(false))).toString(), headers = jsonHeaders)
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val service = Service(client, session)
+            val setup = ProviderSetupRepositoryImpl(service, session, ProviderSetupMemoryPreferences(), ProviderSetupMemoryAppPreferences())
+            val request = profile().copy(
+                portfolioSummary = "Renovations and repairs.",
+                qualifications = listOf(ProviderQualification("Trade certificate", "", 2021)),
+                previousWork = listOf(ProviderPreviousWork("Kitchen repair", "Replaced pipes.", "https://example.test/work.jpg"))
+            )
+
+            val saved = setup.saveProfile(request)
+            assertEquals(request.qualifications, saved.qualifications)
+            assertEquals(request.previousWork, saved.previousWork)
+
+            val account = ProviderProfileRepositoryImpl(service, session)
+            val original = account.getProfile()
+            val edited = account.saveProfile(original.copy(professionalDescription = "Updated professional bio."))
+            assertEquals("Updated professional bio.", edited.professionalDescription)
+            assertEquals(request.portfolioSummary, edited.portfolioSummary)
+            assertEquals(request.qualifications, edited.qualifications)
+            assertEquals(request.previousWork, edited.previousWork)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun recoversLegacyStructuredDraftFromFlattenedOverview() {
+        val local = ProviderExperienceDraft(
+            summary = "Repairs",
+            qualifications = listOf(ProviderQualification("Certificate", "TVET")),
+            work = listOf(ProviderPreviousWork("New drain", "Replaced the drain."))
+        )
+        val legacy = profile().copy(
+            portfolioSummary = local.legacyPortfolioSummary(),
+            qualifications = emptyList(),
+            previousWork = emptyList()
+        )
+        assertEquals(local, legacy.restoreExperience(local))
+        val published = legacy.copy(portfolioSummary = "Updated on another device")
+        assertEquals(ProviderExperienceDraft(summary = "Updated on another device"), published.restoreExperience(local))
+    }
+
+    @Test
     fun verificationUsesMultipartFilesAndRequiresMatchingServerEvidence() = runTest {
         var validConfirmation = true
         val client = HttpClient(MockEngine { request ->
@@ -155,12 +216,17 @@ class ProviderSetupRepositoryTest {
             assertTrue(body.contains("application/pdf"))
             assertTrue(body.contains("%PDF-provider-test"))
             assertTrue(body.contains("provider-evidence-0"))
-            val identifier = if (validConfirmation) "provider-evidence-0" else "unrelated"
-            respond("""{"id":"verification","subjectUserId":"provider","status":"PENDING","submissions":[{"id":"submission","submittedAt":"now","evidence":[{"id":"evidence","identifier":"$identifier"}]}]}""", headers = jsonHeaders)
+            assertTrue(body.contains("\"type\":\"CV\""))
+            assertTrue(body.contains("%PDF-provider-resume"))
+            val cvIdentifier = if (validConfirmation) "provider-evidence-1" else "unrelated"
+            respond("""{"id":"verification","subjectUserId":"provider","status":"PENDING","submissions":[{"id":"submission","submittedAt":"now","evidence":[{"id":"evidence","identifier":"provider-evidence-0"},{"id":"cv","identifier":"$cvIdentifier"}]}]}""", headers = jsonHeaders)
         }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
         try {
             val repository = repository(client)
-            val files = listOf(ProviderEvidence("Government ID", "provider-evidence-0", "document.pdf", "application/pdf", "%PDF-provider-test".encodeToByteArray()))
+            val files = listOf(
+                ProviderEvidence("Government ID", "provider-evidence-0", "document.pdf", "application/pdf", "%PDF-provider-test".encodeToByteArray()),
+                ProviderEvidence("CV", "provider-evidence-1", "resume.pdf", "application/pdf", "%PDF-provider-resume".encodeToByteArray())
+            )
             repository.submitVerification(files)
             validConfirmation = false
             assertEquals(ProviderSetupException.Reason.INVALID_RESPONSE,

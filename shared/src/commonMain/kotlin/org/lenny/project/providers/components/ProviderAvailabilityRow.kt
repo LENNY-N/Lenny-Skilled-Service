@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.DrawableResource
@@ -26,12 +27,13 @@ import org.lenny.project.theme.*
 fun ProviderAvailabilityRow(
     slot: org.lenny.project.providers.components.ProviderAvailabilitySlot,
     icon: DrawableResource,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    titleFontSize: TextUnit = 15.sp
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(softSurface)
             .padding(horizontal = 11.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -39,7 +41,7 @@ fun ProviderAvailabilityRow(
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(37.dp)
                 .clip(CircleShape)
                 .background(tealTint),
             contentAlignment = Alignment.Center
@@ -58,27 +60,28 @@ fun ProviderAvailabilityRow(
         ) {
             Text(
                 text = "${slot.date} · ${slot.time}",
-                fontSize = 12.sp,
+                fontSize = titleFontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = text,
                 maxLines = 2
             )
 
-            Text(
+            if (slot.description.isNotBlank()) Text(
                 text = slot.description,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 color = secondaryText
             )
         }
 
-        Surface(
+        val isOpen = slot.isOpen
+        if (isOpen != null) Surface(
             shape = RoundedCornerShape(5.dp),
             color = surface
         ) {
             Text(
-                text = if (slot.isOpen) stringResource(Res.string.providers_open) else stringResource(Res.string.providers_booked),
+                text = if (isOpen) stringResource(Res.string.providers_open) else stringResource(Res.string.providers_booked),
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                color = if (slot.isOpen) primary else secondaryText,
+                color = if (isOpen) primary else secondaryText,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold
             )

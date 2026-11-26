@@ -6,6 +6,7 @@ package org.lenny.project.profile.presentation
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,7 +28,10 @@ import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.profile.components.ProfileAvailabilityBottomSheet
+import org.lenny.project.profile.components.ProfileScreenSkeleton
 import org.lenny.project.profile.components.SmallLabel
+import org.lenny.project.utils.components.ShimmerBox
+import org.lenny.project.utils.components.ShimmerCircle
 
 @Composable
 fun CustomerEditProfileScreen(
@@ -77,6 +81,8 @@ fun CustomerEditProfileScreen(
             ?: remember { mutableStateOf(null) }
         val showCustomerAvatar =
             customerAvatar != null && customerAvatarState !is AsyncImagePainter.State.Error
+        val isCustomerAvatarLoading =
+            customerImageModel != null && customerAvatarState is AsyncImagePainter.State.Loading
         LaunchedEffect(customerAvatarState) {
             if (customerAvatarState is AsyncImagePainter.State.Error) {
                 val err = (customerAvatarState as AsyncImagePainter.State.Error).result.throwable
@@ -84,7 +90,7 @@ fun CustomerEditProfileScreen(
             }
         }
         Box(Modifier.fillMaxSize()) {
-            if (state.isLoading && state.original == null) CircularProgressIndicator()
+            if (state.isLoading && state.original == null) ProfileScreenSkeleton()
             else if (state.original == null) ProfileLoadError(state.error) {
                 viewModel.onEvent(
                     CustomerProfileUiEvent.Retry
@@ -98,31 +104,37 @@ fun CustomerEditProfileScreen(
                 avatar = if (showCustomerAvatar) customerAvatar else null,
                 isSaving = state.isSaving,
                 errorMessage = state.error?.let { stringResource(it.resource()) },
-                hasUnsavedChanges = state.hasUnsavedChanges, fieldErrors = state.fieldErrors,
+                hasUnsavedChanges = state.hasUnsavedChanges,
+                fieldErrors = state.fieldErrors,
+                isAvatarLoading = isCustomerAvatarLoading,
                 locationContent = {
                     var expanded by remember { mutableStateOf(false) }
                     SmallLabel(stringResource(Res.string.edit_profile_location))
-                    Box {
-                        OutlinedButton(onClick = { expanded = true }, enabled = !state.isSaving) {
-                            Text(state.draft.location.ifBlank { stringResource(Res.string.edit_profile_location) })
-                        }
-                        DropdownMenu(
-                            expanded,
-                            { expanded = false },
-                            modifier = Modifier.heightIn(max = 280.dp)
-                        ) {
-                            state.districts.forEach { area ->
-                                DropdownMenuItem(text = { Text(area.name) }, onClick = {
-                                    viewModel.onEvent(
-                                        CustomerProfileUiEvent.DraftChanged(
-                                            state.draft.copy(
-                                                location = area.name,
-                                                serviceAreaId = area.id
+                    if (state.isLoadingDetails && state.districts.isEmpty()) {
+                        ShimmerBox(Modifier.width(180.dp).height(40.dp), RoundedCornerShape(8.dp))
+                    } else {
+                        Box {
+                            OutlinedButton(onClick = { expanded = true }, enabled = !state.isSaving) {
+                                Text(state.draft.location.ifBlank { stringResource(Res.string.edit_profile_location) })
+                            }
+                            DropdownMenu(
+                                expanded,
+                                { expanded = false },
+                                modifier = Modifier.heightIn(max = 280.dp)
+                            ) {
+                                state.districts.forEach { area ->
+                                    DropdownMenuItem(text = { Text(area.name) }, onClick = {
+                                        viewModel.onEvent(
+                                            CustomerProfileUiEvent.DraftChanged(
+                                                state.draft.copy(
+                                                    location = area.name,
+                                                    serviceAreaId = area.id
+                                                )
                                             )
                                         )
-                                    )
-                                    expanded = false
-                                })
+                                        expanded = false
+                                    })
+                                }
                             }
                         }
                     }
@@ -133,6 +145,7 @@ fun CustomerEditProfileScreen(
                         viewModel.account,
                         onUnavailable,
                         { requestLeave(onLogout) },
+                        onLogout,
                         onSaved
                     )
                 }
@@ -209,6 +222,8 @@ fun ProviderEditProfileScreen(
         )
     }
     val showProviderAvatar = avatar != null && avatarState !is AsyncImagePainter.State.Error
+    val isProviderAvatarLoading =
+        providerImageModel != null && avatarState is AsyncImagePainter.State.Loading
     LaunchedEffect(avatarState) {
         if (avatarState is AsyncImagePainter.State.Error) {
             val err = (avatarState as AsyncImagePainter.State.Error).result.throwable
@@ -228,7 +243,8 @@ fun ProviderEditProfileScreen(
         register = registerLeaveGuard
     ) { requestLeave ->
         Box(Modifier.fillMaxSize()) {
-            if (state.original == null) ProfileLoadError(state.error) {
+            if (state.isLoading && state.original == null) ProfileScreenSkeleton()
+            else if (state.original == null) ProfileLoadError(state.error) {
                 viewModel.onEvent(
                     ProviderProfileUiEvent.Retry
                 )
@@ -254,6 +270,7 @@ fun ProviderEditProfileScreen(
                     else "${certs.first().fileName} (+${certs.size - 1})"
                 },
                 certificateVerified = accountState.verification.original?.status == "VERIFIED",
+                portfolioCount = accountState.verification.original?.portfolioItems?.size?.takeIf { it > 0 },
                 onManagePortfolio = onUnavailable,
                 workingHours = accountState.availability.original?.let {
                     stringResource(
@@ -263,9 +280,20 @@ fun ProviderEditProfileScreen(
                 }
                     ?: stringResource(Res.string.edit_profile_not_configured),
                 activeService = accountState.availability.original?.available == true,
+                availability = accountState.availability.original,
+                selectedSubcategories = accountState.categoryOptions
+                    .flatMap { it.subcategories }
+                    .filter { it.id in accountState.categories.draft.orEmpty() }
+                    .map { it.name },
                 isSaving = state.isSaving,
                 errorMessage = state.error?.let { stringResource(it.resource()) },
-                hasUnsavedChanges = state.hasUnsavedChanges, fieldErrors = state.fieldErrors,
+                hasUnsavedChanges = state.hasUnsavedChanges,
+                fieldErrors = state.fieldErrors,
+                districts = state.districts,
+                isAvatarLoading = isProviderAvatarLoading,
+                isDetailsLoading = state.isLoadingDetails,
+                isAvailabilityLoading = accountState.availability.isLoading && accountState.availability.original == null,
+                isVerificationLoading = accountState.verification.isLoading && accountState.verification.original == null,
                 categoryContent = { ProfileCategoriesContent(accountState, viewModel.account) },
                 accountContent = {
                     ProfileAccountContent(
@@ -273,6 +301,7 @@ fun ProviderEditProfileScreen(
                         viewModel.account,
                         onUnavailable,
                         { requestLeave(onLogout) },
+                        onLogout,
                         onSaved
                     )
                 },
@@ -344,7 +373,7 @@ private fun ProfilePhotoPreviewDialog(
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        CircularProgressIndicator()
+                        ShimmerCircle(160.dp)
                     }
                 }
                 error?.let { ProfileFieldError(it) }

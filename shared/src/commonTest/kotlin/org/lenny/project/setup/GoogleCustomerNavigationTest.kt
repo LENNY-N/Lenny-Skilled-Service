@@ -28,6 +28,11 @@ class GoogleCustomerNavigationTest {
             override suspend fun login(email: String, password: String): LoginResult = error("unused")
             override suspend fun signUpCustomer(email: String, password: String): SignUpResult = error("unused")
             override suspend fun signUpServiceProvider(email: String, password: String): SignUpResult = error("unused")
+            override suspend fun requestPhoneCode(phone: String, isSignUp: Boolean, requestedRole: AccountRole?): PhoneCodeResult = error("unused")
+            override suspend fun verifyPhoneCode(challengeId: String, code: String): PhoneVerificationResult = error("unused")
+            override suspend fun registerWithVerifiedPhone(verificationToken: String, role: AccountRole): LoginResult = error("unused")
+            override suspend fun loginWithVerifiedPhone(verificationToken: String): LoginResult = error("unused")
+            override suspend fun authenticateWithPhone(challengeId: String, code: String): PhoneAuthenticationResult = error("unused")
         }
         try {
             for ((complete, pending, expected) in listOf(

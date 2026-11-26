@@ -41,6 +41,11 @@ class ProviderSetupNavigationTest {
             override suspend fun loginWithGoogle(idToken: String, requestedRole: AccountRole?): LoginResult = error("Not used by this test")
             override suspend fun login(email: String, password: String): LoginResult = error("Not used")
             override suspend fun restoreSession() = session.currentUser.value
+            override suspend fun requestPhoneCode(phone: String, isSignUp: Boolean, requestedRole: AccountRole?): PhoneCodeResult = error("Not used")
+            override suspend fun verifyPhoneCode(challengeId: String, code: String): PhoneVerificationResult = error("Not used")
+            override suspend fun registerWithVerifiedPhone(verificationToken: String, role: AccountRole): LoginResult = error("Not used")
+            override suspend fun loginWithVerifiedPhone(verificationToken: String): LoginResult = error("Not used")
+            override suspend fun authenticateWithPhone(challengeId: String, code: String): PhoneAuthenticationResult = error("Not used")
         }
         try {
             val repo = ProviderSetupFakeRepository()

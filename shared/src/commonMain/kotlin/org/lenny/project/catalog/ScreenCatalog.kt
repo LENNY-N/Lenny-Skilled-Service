@@ -90,12 +90,12 @@ import org.lenny.project.theme.*
  * Screen Categories for catalog filtering
  */
 enum class ScreenCategory(val label: String, val badgeColor: Color) {
-    ALL("All Screens", primary),
+    ALL("All Screens", Color(0xFFE67E22)),
     ONBOARDING("Onboarding", Color(0xFFE67E22)),
     AUTH("Authentication", Color(0xFF2980B9)),
     SETUP("Profile Setup", Color(0xFF27AE60)),
     FLOWS("Full Flows", Color(0xFF8E44AD)),
-    JOBS("Customer Jobs", primaryDark)
+    JOBS("Customer Jobs", Color(0xFFE67E22))
 
 }
 

@@ -2,6 +2,7 @@ package org.lenny.project.home.presentation.servicedetails
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.lenny.project.core.db.DistrictDao
@@ -38,24 +39,15 @@ class ServiceDetailsViewModel(
 
     init {
         viewModelScope.launch {
-            repository.observeCategories().collect { categories ->
-                _uiState.update { current ->
-                    val resolvedCategory = current.category.ifBlank {
-                        categories.firstOrNull()?.name.orEmpty()
-                    }
-                    val services = getServicesForCategory(resolvedCategory, categories)
-                    val resolvedService = current.service.ifBlank {
-                        services.firstOrNull().orEmpty()
-                    }
-                    current.copy(
-                        categories = categories,
-                        category = resolvedCategory,
-                        availableServices = services,
-                        service = resolvedService,
-                        isLoadingCategories = false
-                    )
+            repository.observeCategories()
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    _uiState.update { it.copy(isLoadingCategories = false, categoriesLoadFailed = true) }
                 }
-            }
+                .collect { categories ->
+                    if (categories.isEmpty() && _uiState.value.isLoadingCategories) refreshCategories()
+                    else updateCategories(categories)
+                }
         }
 
         if (districtDao != null) {
@@ -72,11 +64,45 @@ class ServiceDetailsViewModel(
         }
     }
 
+    private fun updateCategories(categories: List<HomeCategory>) {
+        _uiState.update { current ->
+            val selected = categories.firstOrNull { it.id == current.categoryId }
+                ?: categories.firstOrNull { it.name.equals(current.category, true) || it.englishName.equals(current.category, true) }
+                ?: categories.firstOrNull()
+            val name = selected?.name.orEmpty()
+            val services = getServicesForCategory(name, categories)
+            current.copy(
+                categories = categories,
+                category = name,
+                categoryId = selected?.id.orEmpty(),
+                availableServices = if (selected == null) emptyList() else services,
+                service = current.service.takeIf { it in services }
+                    ?: services.firstOrNull().orEmpty().takeIf { selected != null }.orEmpty(),
+                isLoadingCategories = false,
+                categoriesLoadFailed = false
+            )
+        }
+    }
+
+    private suspend fun refreshCategories() {
+        _uiState.update { it.copy(isLoadingCategories = true, categoriesLoadFailed = false) }
+        try {
+            updateCategories(repository.getCategories())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            _uiState.update { it.copy(isLoadingCategories = false, categoriesLoadFailed = true) }
+        }
+    }
+
     fun takeNavigation(): ServiceDetailsNavigation? =
         _uiState.getAndUpdate { it.copy(navigation = null) }.navigation
 
     fun onEvent(event: ServiceDetailsUiEvent) {
         when (event) {
+            ServiceDetailsUiEvent.RetryCategories -> if (!_uiState.value.isLoadingCategories) {
+                viewModelScope.launch { refreshCategories() }
+            }
             is ServiceDetailsUiEvent.InitDraft -> {
                 if (!initialized) {
                     initialized = true
@@ -84,13 +110,16 @@ class ServiceDetailsViewModel(
                         val initialCat = event.draft.category.ifBlank {
                             current.categories.firstOrNull()?.name.orEmpty()
                         }
-                        val services = getServicesForCategory(initialCat, current.categories)
+                        val selected = current.categories.firstOrNull { it.id == event.draft.categoryId }
+                            ?: current.categories.firstOrNull { it.name.equals(initialCat, true) || it.englishName.equals(initialCat, true) }
+                        val services = getServicesForCategory(selected?.name ?: initialCat, current.categories)
                         val initialService = event.draft.service.ifBlank {
                             services.firstOrNull().orEmpty()
                         }
                         current.copy(
                             title = event.draft.title,
-                            category = initialCat,
+                            category = selected?.name ?: initialCat,
+                            categoryId = selected?.id ?: event.draft.categoryId,
                             service = initialService,
                             availableServices = services,
                             tags = event.draft.tags,
@@ -102,6 +131,7 @@ class ServiceDetailsViewModel(
                             budgetMax = event.draft.budgetMax.ifBlank { "1200" },
                             area = event.draft.area.ifBlank { "Bole, Addis Ababa" },
                             instructions = event.draft.instructions,
+                            exactLocation = event.draft.exactLocation,
                             photos = event.draft.photos,
                             isPostJob = event.isPostJob,
                             aiPrefilled = event.draft.aiPrefilled
@@ -115,6 +145,7 @@ class ServiceDetailsViewModel(
                 _uiState.update { current ->
                     current.copy(
                         category = event.category,
+                        categoryId = current.categories.firstOrNull { it.name == event.category }?.id.orEmpty(),
                         availableServices = services,
                         service = services.firstOrNull().orEmpty(),
                         tags = emptyList(),
@@ -153,6 +184,7 @@ class ServiceDetailsViewModel(
             is ServiceDetailsUiEvent.BudgetMinChanged -> _uiState.update { it.copy(budgetMin = event.budgetMin) }
             is ServiceDetailsUiEvent.BudgetMaxChanged -> _uiState.update { it.copy(budgetMax = event.budgetMax) }
             is ServiceDetailsUiEvent.AreaChanged -> _uiState.update { it.copy(area = event.area, showAreaPicker = false) }
+            is ServiceDetailsUiEvent.ExactLocationChanged -> _uiState.update { it.copy(exactLocation = event.address) }
             is ServiceDetailsUiEvent.InstructionsChanged -> _uiState.update { it.copy(instructions = event.instructions) }
             is ServiceDetailsUiEvent.PhotoAdded -> _uiState.update { it.copy(photos = it.photos + event.photo) }
             is ServiceDetailsUiEvent.PhotoRemoved -> _uiState.update {

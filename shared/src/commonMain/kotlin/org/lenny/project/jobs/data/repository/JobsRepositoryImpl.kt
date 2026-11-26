@@ -1,41 +1,195 @@
 package org.lenny.project.jobs.data.repository
 
 import io.ktor.client.call.body
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
-import org.lenny.project.jobs.data.dto.CreateServiceRequestRequest
-import org.lenny.project.jobs.data.dto.CustomerServiceRequestResponse
-import org.lenny.project.jobs.domain.model.JobRequest
-import org.lenny.project.jobs.domain.model.JobsRole
-import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.core.db.CategoryDao
+import org.lenny.project.jobs.data.dto.*
+import org.lenny.project.jobs.domain.model.*
 import org.lenny.project.jobs.domain.repository.JobsRepository
 
 internal class JobsRepositoryImpl(
-    private val service: Service
+    private val service: Service,
+    private val categoryDao: CategoryDao,
+    private val sessionManager: SessionManager? = null,
+    private val submittedProposalsStore: SubmittedProposalsStore = InMemorySubmittedProposalsStore()
 ) : JobsRepository {
+    override suspend fun getProviderBookings(): List<JobRequest> =
+        allPages<ProviderBookingResponse>(service::getProviderBookings).map { it.toDomain() }
 
-    private val localRequests = MutableStateFlow<List<JobRequest>>(emptyList())
-    private var nextLocalId = 0L
+    override suspend fun getProviderBooking(bookingId: String): JobRequest? {
+        val response = service.getProviderBooking(bookingId)
+        return if (response.status.value == 404) null else response.checked().body<ProviderBookingResponse>().toDomain()
+    }
 
-    override fun observeJobs(role: JobsRole, accountId: String): Flow<List<JobRequest>> =
-        localRequests.map { jobs ->
-            if (accountId.isBlank()) emptyList() else jobs.filter { job ->
-                when (role) {
-                    JobsRole.CUSTOMER -> job.customerId == accountId
-                    JobsRole.PROVIDER -> job.customerId != accountId &&
-                        (job.kind == JobsTab.POSTED || job.providerId == accountId)
-                }
+    override suspend fun getCustomerBookings(status: String?): List<CustomerBooking> = coroutineScope {
+        val bookingsDeferred = async {
+            allPages<CustomerBookingResponse> { page, size -> service.getCustomerBookings(page, size, status) }
+        }
+        val requestsDeferred = async {
+            try {
+                allPages<CustomerServiceRequestResponse>(service::getCustomerServiceRequests).associateBy { it.id }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyMap()
             }
         }
+        val requestsById = requestsDeferred.await()
+        bookingsDeferred.await().map { booking ->
+            booking.toDomain(request = requestsById[booking.requestId])
+        }
+    }
 
-    override fun add(request: JobRequest): String {
-        val id = if (request.id.isNotBlank()) request.id else "local-job-${++nextLocalId}"
-        localRequests.update { listOf(request.copy(id = id)) + it }
-        return id
+    override suspend fun getCustomerBooking(bookingId: String): CustomerBooking? = coroutineScope {
+        val response = service.getCustomerBooking(bookingId)
+        if (response.status.value == 404) return@coroutineScope null
+        val booking = response.checked().body<CustomerBookingResponse>()
+        val requestDeferred = async {
+            try {
+                val requestResponse = service.getCustomerServiceRequestDetails(booking.requestId)
+                if (requestResponse.status.isSuccess()) requestResponse.body<CustomerServiceRequestResponse>() else null
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val proposalDeferred = async {
+            try {
+                val proposalResponse = service.getCustomerProposal(booking.proposalId)
+                if (proposalResponse.status.isSuccess()) proposalResponse.body<CustomerProposalResponse>().proposal else null
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+        }
+        booking.toDomain(request = requestDeferred.await(), proposal = proposalDeferred.await())
+    }
+
+    private suspend fun CustomerBookingResponse.toDomain(
+        request: CustomerServiceRequestResponse? = null,
+        proposal: ProposalResponse? = null
+    ): CustomerBooking {
+        val category = request?.categoryId?.takeIf { it.isNotBlank() }?.let { categoryName(it) }.orEmpty()
+        val resolvedTitle = request?.title?.trim()?.takeIf { it.isNotBlank() } ?: category
+        return CustomerBooking(
+            id = id,
+            requestId = requestId,
+            proposalId = proposalId,
+            providerId = providerId,
+            status = status,
+            agreedPrice = agreedPrice,
+            currency = currency,
+            description = description.ifBlank { request?.description.orEmpty() },
+            generalArea = generalArea.ifBlank { request?.generalArea.orEmpty() },
+            exactLocation = exactLocation.ifBlank { request?.exactLocation.orEmpty() },
+            scheduledStart = scheduledStart,
+            scheduledEnd = scheduledEnd,
+            title = resolvedTitle,
+            category = category,
+            conditions = proposal?.conditions.orEmpty(),
+            expectedTimeline = proposal?.expectedTimeline.orEmpty(),
+            specialInstructions = request?.specialInstructions.orEmpty()
+        )
+    }
+
+    private suspend fun ProviderBookingResponse.toDomain(): JobRequest {
+        val local = scheduledLocalStart ?: (kotlin.time.Instant.parse(scheduledStart) + kotlin.time.Duration.parse("3h")).toString()
+        return JobRequest(
+            id = requestId, bookingId = id, kind = JobsTab.POSTED, customerId = customerId,
+            customerName = customerName.orEmpty(), title = title, category = categoryName(categoryId),
+            description = description, location = generalArea, exactLocation = exactLocation,
+            preferredDate = local.substringBefore('T'), timeWindow = local.substringAfter('T').take(5),
+            budgetMin = agreedPrice.toString().removeSuffix(".0"), budgetMax = agreedPrice.toString().removeSuffix(".0"), status = status
+        )
+    }
+
+    override suspend fun loadImage(attachmentId: String): ByteArray =
+        service.downloadRequestAttachment(attachmentId).checked().body()
+
+    override suspend fun uploadImage(requestId: String, photoId: Int, bytes: ByteArray) {
+        require(bytes.isNotEmpty())
+        val extension = when {
+            bytes.size >= 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "jpg"
+            bytes.size >= 8 && bytes.take(4).toByteArray().contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)) -> "png"
+            bytes.size >= 12 && bytes.copyOfRange(8, 12).decodeToString() == "WEBP" -> "webp"
+            bytes.size >= 6 && bytes.copyOfRange(0, 3).decodeToString() == "GIF" -> "gif"
+            bytes.size >= 12 && bytes.copyOfRange(4, 8).decodeToString() == "ftyp" -> "heic"
+            else -> error("Unsupported image format")
+        }
+        val filename = "request-photo-$photoId.$extension"
+        // Reconcile with the server as an upload can succeed even if its response is lost.
+        val existing = service.getCustomerServiceRequestDetails(requestId).checked().body<CustomerServiceRequestResponse>()
+        if (existing.attachments.any { it.originalFilename == filename }) return
+        val type = if (extension == "jpg") "image/jpeg" else "image/$extension"
+        service.uploadRequestAttachment(requestId, bytes, filename, type).checked()
+    }
+
+    override fun observeJobs(role: JobsRole, accountId: String) = flow {
+        if (accountId.isBlank()) {
+            emit(emptyList())
+            return@flow
+        }
+        val jobs = when (role) {
+            JobsRole.CUSTOMER -> allPages<CustomerServiceRequestResponse>(service::getCustomerServiceRequests)
+                .map { it.toDomain(accountId) }
+            JobsRole.PROVIDER -> coroutineScope {
+                val invitations = async {
+                    allPages<ProviderInvitationResponse>(service::getProviderInvitations).map { it.toDomain() }
+                }
+                val postings = async {
+                    allPages<ProviderJobResponse>(service::getMatchedJobs).map { it.toDomain() }
+                }
+                invitations.await() + postings.await()
+            }
+        }
+        emit(jobs)
+    }
+
+    override suspend fun getRequest(requestId: String, role: JobsRole, invitationId: String?): JobRequest? =
+        when {
+            role == JobsRole.CUSTOMER -> {
+                val response = service.getCustomerServiceRequestDetails(requestId)
+                if (response.status.value == 404) null
+                else response.checked().body<CustomerServiceRequestResponse>().toDomain()
+            }
+            invitationId != null -> {
+                val response = service.getProviderInvitationDetails(invitationId)
+                if (response.status.value == 404) null
+                else response.checked().body<ProviderInvitationResponse>().toDomain()
+                    .takeIf { it.id == requestId }
+            }
+            else -> allPages<ProviderJobResponse>(service::getMatchedJobs)
+                .firstOrNull { it.id == requestId }?.toDomain()
+                ?: try {
+                    getProviderBookings().firstOrNull { it.id == requestId }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+        }
+
+    override suspend fun cancelRequest(requestId: String) {
+        service.cancelCustomerServiceRequest(requestId).checked()
+    }
+
+    override suspend fun respondToInvitation(invitationId: String, accept: Boolean) {
+        if (accept) service.acceptProviderInvitation(invitationId).checked()
+        else service.declineProviderInvitation(invitationId).checked()
     }
 
     override suspend fun createDirectInvitation(
@@ -50,29 +204,273 @@ internal class JobsRepositoryImpl(
         budgetMin: Double?,
         budgetMax: Double?,
         urgency: String?,
-        specialInstructions: String?
-    ): Result<String> = runCatching {
-        val request = CreateServiceRequestRequest(
-            type = "DIRECT_INVITATION",
-            providerId = providerId,
-            categoryId = categoryId,
-            description = description.ifBlank { "Direct Service Invitation" },
-            exactLocation = exactLocation.ifBlank { generalArea.ifBlank { "Addis Ababa" } },
-            generalArea = generalArea.ifBlank { "Addis Ababa" },
-            preferredDate = preferredDate,
-            preferredStartTime = preferredStartTime,
-            preferredEndTime = preferredEndTime,
-            budgetMin = budgetMin,
-            budgetMax = budgetMax,
-            urgency = urgency,
-            specialInstructions = specialInstructions
+        specialInstructions: String?,
+        title: String?
+    ): Result<String> = try {
+        val input = ServiceRequestInput(
+            categoryId, description, generalArea, exactLocation, preferredDate,
+            preferredStartTime, preferredEndTime, budgetMin, budgetMax, urgency, specialInstructions, title
         )
-
-        val response = service.createCustomerServiceRequest(request)
-        if (!response.status.isSuccess()) {
-            throw IllegalStateException("Failed to send invitation: HTTP ${response.status.value}")
-        }
-        val data = response.body<CustomerServiceRequestResponse>()
-        data.id
+        Result.success(createRequest(input, type = "DIRECT_INVITATION", providerId = providerId))
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
     }
+
+    override suspend fun createPosting(input: ServiceRequestInput): String =
+        createRequest(input, type = "JOB_POSTING")
+
+    private suspend fun createRequest(input: ServiceRequestInput, type: String, providerId: String? = null): String {
+        val description = input.description.trim()
+        require(description.length in MIN_SERVICE_DESCRIPTION_LENGTH..4000)
+        val request = CreateServiceRequestRequest(
+            type = type,
+            categoryId = input.categoryId,
+            description = description,
+            title = input.title,
+            exactLocation = input.exactLocation,
+            generalArea = input.generalArea,
+            preferredDate = input.preferredDate,
+            providerId = providerId,
+            preferredStartTime = input.preferredStartTime,
+            preferredEndTime = input.preferredEndTime,
+            budgetMin = input.budgetMin,
+            budgetMax = input.budgetMax,
+            urgency = input.urgency,
+            specialInstructions = input.specialInstructions
+        )
+        val isInvitation = type == "DIRECT_INVITATION"
+        val response = try {
+            service.createCustomerServiceRequest(request)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (isInvitation) logInvitationFailure("transport", error)
+            throw error
+        }
+        if (!response.status.isSuccess()) {
+            val body = try {
+                response.bodyAsText()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            val problem = parseInvitationProblem(body)
+            val diagnostic = invitationRejectionLog(response.status.value, problem, input, providerId)
+            println(if (isInvitation) diagnostic else diagnostic.replace("LennyInvitation:", "LennyPosting:"))
+            throw MarketplaceApiException(response.status.value, problem.invitationErrorCode())
+        }
+
+        response.checked()
+        return try {
+            response.body<CreatedRequest>().id
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (isInvitation) logInvitationFailure("response_decode", error, response.status.value)
+            throw error
+        }
+    }
+
+    override suspend fun requestPublication(requestId: String) {
+        service.requestPublication(requestId).checked()
+    }
+
+    override suspend fun getPostingFee(requestId: String): PostingFee =
+        service.getPostingFee(requestId).checked().body<PostingFeeResponse>().let {
+            PostingFee(it.amount, it.currency, it.status)
+        }
+
+    override suspend fun startPostingPayment(requestId: String): PostingPayment =
+        service.startPostingPayment(requestId).checked().body<PostingPaymentResponse>().let {
+            PostingPayment(it.checkoutUrl?.takeIf { url -> url.startsWith("https://", ignoreCase = true) })
+        }
+
+    override suspend fun getProposals(requestId: String): List<JobProposal> =
+        allPages<CustomerProposalResponse> { page, size -> service.getCustomerProposals(requestId, page, size) }
+            .map { response -> response.proposal.toDomain(requestId) }
+
+    override suspend fun submitProposal(requestId: String, proposal: ProposalInput): JobProposal {
+        val created = service.submitProposal(
+            requestId, ProposalRequest(proposal.proposedPrice, proposal.expectedTimeline, proposal.providerMessage)
+        ).checked().body<ProposalResponse>().toDomain(fallbackRequestId = requestId)
+        submittedProposalsStore.saveProposal(currentAccountId(), requestId, created)
+        return created
+    }
+
+    override suspend fun withdrawProposal(proposalId: String, requestId: String?): JobProposal {
+        val withdrawn = service.withdrawProposal(proposalId).checked().body<ProposalResponse>()
+            .toDomain(fallbackRequestId = requestId.orEmpty())
+        val targetRequestId = withdrawn.requestId.ifBlank { requestId.orEmpty() }
+        if (targetRequestId.isNotBlank()) {
+            val accountId = currentAccountId()
+            submittedProposalsStore.removeProposal(accountId, targetRequestId)
+            submittedProposalsStore.clearConflict(accountId, targetRequestId)
+        }
+        return withdrawn
+    }
+
+    override suspend fun getSubmittedProposal(requestId: String): JobProposal? =
+        fetchProviderProposalsFromServer()?.get(requestId)
+            ?: submittedProposalsStore.getProposal(currentAccountId(), requestId)
+
+    override suspend fun getSubmittedProposals(): Map<String, JobProposal> =
+        fetchProviderProposalsFromServer()
+            ?: submittedProposalsStore.getProposals(currentAccountId())
+
+    private suspend fun fetchProviderProposalsFromServer(): Map<String, JobProposal>? = try {
+        val items = allPages<ProposalResponse>(service::getProviderProposals)
+            .map { it.toDomain() }
+            .filter { it.requestId.isNotBlank() && it.status != "WITHDRAWN" }
+        val byRequest = linkedMapOf<String, JobProposal>()
+        for (proposal in items) {
+            val existing = byRequest[proposal.requestId]
+            if (existing == null || proposal.createdAt >= existing.createdAt) {
+                byRequest[proposal.requestId] = proposal
+            }
+        }
+        submittedProposalsStore.replaceProposals(currentAccountId(), byRequest)
+        byRequest
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
+
+    override suspend fun getSubmittedConflictRequestIds(): Set<String> =
+        submittedProposalsStore.getConflictRequestIds(currentAccountId())
+
+    override suspend fun markProposalSubmittedConflict(requestId: String) {
+        submittedProposalsStore.markConflict(currentAccountId(), requestId)
+    }
+
+    private suspend fun currentAccountId(): String =
+        sessionManager?.restoreUser()?.id ?: sessionManager?.currentUser?.value?.id.orEmpty()
+
+    private fun ProposalResponse.toDomain(fallbackRequestId: String = "") = JobProposal(
+        id = id,
+        providerId = providerId,
+        proposedPrice = proposedPrice,
+        expectedTimeline = expectedTimeline,
+        providerMessage = providerMessage,
+        status = status,
+        createdAt = createdAt,
+        requestId = requestId.ifBlank { fallbackRequestId },
+        conditions = conditions
+    )
+
+    override suspend fun acceptProposal(proposalId: String, window: BookingWindow): BookingWindow {
+        val response = service.acceptProposal(
+            proposalId,
+            AcceptProposalRequest(window.scheduledStart, window.scheduledEnd)
+        ).checked()
+        val created = runCatching { response.body<AcceptProposalBookingResponse>() }.getOrNull()
+        return if (created != null && created.scheduledStart.isNotBlank()) {
+            BookingWindow(created.scheduledStart, created.scheduledEnd ?: window.scheduledEnd)
+        } else {
+            window
+        }
+    }
+
+    private suspend fun categoryName(categoryId: String): String =
+        categoryDao.getAll().firstOrNull { it.id == categoryId }?.nameEn.orEmpty()
+
+    private suspend fun CustomerServiceRequestResponse.toDomain(accountId: String = "") = JobRequest(
+        id = id,
+        kind = if (type == "DIRECT_INVITATION") JobsTab.INVITED else JobsTab.POSTED,
+        customerId = accountId,
+        customerName = "",
+        providerId = providerId,
+        title = title?.trim()?.takeIf { it.isNotBlank() } ?: categoryName(categoryId),
+        category = categoryName(categoryId),
+        attachments = attachments.map { RequestAttachment(it.id, it.originalFilename, it.contentType) },
+        description = description.orEmpty(),
+        location = generalArea,
+        preferredDate = preferredDate,
+        timeWindow = schedule(preferredStartTime, preferredEndTime),
+        budgetMin = budgetMin?.toString().orEmpty(),
+        budgetMax = budgetMax?.toString().orEmpty(),
+        instructions = specialInstructions.orEmpty(),
+        status = status,
+        invitationStatus = invitationStatus,
+        exactLocation = exactLocation
+    )
+
+    private suspend fun ProviderInvitationResponse.toDomain() = JobRequest(
+        id = requestId,
+        kind = JobsTab.INVITED,
+        customerId = customerId,
+        customerName = customerName.orEmpty(),
+        title = title?.trim()?.takeIf { it.isNotBlank() } ?: categoryName(categoryId),
+        category = categoryName(categoryId),
+        attachments = attachments.map { RequestAttachment(it.id, it.originalFilename, it.contentType) },
+        description = description.orEmpty(),
+        location = generalArea,
+        preferredDate = preferredDate,
+        timeWindow = schedule(preferredStartTime, preferredEndTime),
+        budgetMin = budgetMin?.toString().orEmpty(),
+        budgetMax = budgetMax?.toString().orEmpty(),
+        instructions = specialInstructions.orEmpty(),
+        status = invitationStatus,
+        invitationId = invitationId,
+        postedAt = createdAt,
+        invitationStatus = invitationStatus,
+        myProposalId = myProposal?.id,
+        myProposalStatus = myProposal?.status
+    )
+
+    private suspend fun ProviderJobResponse.toDomain() = JobRequest(
+        id = id,
+        kind = JobsTab.POSTED,
+        customerId = customerId,
+        customerName = customerName.orEmpty(),
+        title = title?.trim()?.takeIf { it.isNotBlank() } ?: categoryName(categoryId),
+        category = categoryName(categoryId),
+        attachments = attachments.map { RequestAttachment(it.id, it.originalFilename, it.contentType) },
+        description = description.orEmpty(),
+        location = generalArea,
+        preferredDate = preferredDate,
+        timeWindow = schedule(preferredStartTime, preferredEndTime),
+        budgetMin = budgetMin?.toString().orEmpty(),
+        budgetMax = budgetMax?.toString().orEmpty(),
+        instructions = specialInstructions.orEmpty(),
+        status = status,
+        postedAt = publishedAt,
+        myProposalId = myProposal?.id,
+        myProposalStatus = myProposal?.status
+    )
+
+    private fun schedule(start: String?, end: String?): String = listOfNotNull(start, end).joinToString(" - ")
+
+    private fun HttpResponse.checked(): HttpResponse {
+        if (!status.isSuccess()) throw MarketplaceApiException(status.value)
+        return this
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private suspend inline fun <reified T> allPages(
+        crossinline fetch: suspend (page: Int, size: Int) -> HttpResponse
+    ): List<T> = buildList {
+        var page = 0
+        do {
+            val body = fetch(page++, 20).checked().body<JsonElement>()
+            if (body is JsonArray) {
+                addAll(json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(
+                    kotlinx.serialization.serializer<T>()
+                ), body))
+                break
+            }
+            val result = json.decodeFromJsonElement(kotlinx.serialization.serializer<Page<T>>(), body)
+            addAll(result.items)
+        } while (result.hasNext)
+    }
+
+    @Serializable
+    private data class Page<T>(val items: List<T>, val hasNext: Boolean = false)
+
+    @Serializable
+    private data class CreatedRequest(val id: String)
 }

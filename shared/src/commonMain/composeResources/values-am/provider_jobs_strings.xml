@@ -1,0 +1,33 @@
+<resources>
+    <string name="provider_jobs_active">ንቁ</string>
+    <string name="provider_jobs_pending">በመጠባበቅ ላይ</string>
+    <string name="provider_jobs_history">ታሪክ</string>
+    <string name="provider_jobs_empty_active">እስካሁን ንቁ ሥራዎች የሉም።</string>
+    <string name="provider_jobs_empty_pending">በመጠባበቅ ላይ ያሉ ሥራዎች ወይም ግብዣዎች የሉም።</string>
+    <string name="provider_jobs_empty_history">ያጠናቀቁዋቸው እና የተዘጉ ሥራዎች እዚህ ይታያሉ።</string>
+    <string name="provider_job_details">የሥራ ዝርዝሮች</string>
+    <string name="provider_job_description">የሥራ መግለጫ</string>
+    <string name="provider_job_reference">የሥራ መለያ #%1$s</string>
+    <string name="provider_job_posted">የተለጠፈው %1$s</string>
+    <string name="provider_customer_area">ደንበኛ · %1$s</string>
+    <string name="provider_preferred_time">የተመረጠ ጊዜ</string>
+    <string name="provider_agreed_price">የተስማሙበት ዋጋ</string>
+    <string name="provider_customer_photos">የደንበኛ ፎቶዎች (%1$d)</string>
+    <string name="provider_job_privacy">የደንበኛው የእውቂያ ዝርዝሮች እና ትክክለኛ አድራሻ ቀጠሮው ሲረጋገጥ ብቻ ይጋራሉ።</string>
+    <string name="provider_send_proposal">ሀሳብ ላክ</string>
+    <string name="provider_proposal_sending">በመላክ ላይ…</string>
+    <string name="provider_proposed_price">ያቀረቡት ዋጋ (ብር) *</string>
+    <string name="provider_currency">ብር</string>
+    <string name="provider_expected_duration">የሚፈጀው ጊዜ *</string>
+    <string name="provider_duration_hint">ለምሳሌ፦ 2–3 ሰዓት</string>
+    <string name="provider_message_to_customer">ለደንበኛ መልእክት *</string>
+    <string name="provider_visible_on_review">በግምገማ ጊዜ የሚታይ</string>
+    <string name="provider_message_hint">ደንበኛው ይህን መልእክት ከእርስዎ ሀሳብ ጋር ይገመግማል።</string>
+    <string name="provider_customer_budget_hint">የደንበኛ በጀት፦ %1$s</string>
+    <string name="provider_job_completed">የተጠናቀቀ</string>
+    <string name="provider_job_confirmed">የተረጋገጠ</string>
+    <string name="provider_job_in_progress">በሥራ ላይ</string>
+    <string name="provider_job_expired">ጊዜው ያለፈበት</string>
+    <string name="provider_job_withdrawn">የተመለሰ</string>
+    <string name="provider_job_price">%1$s ብር</string>
+</resources>

@@ -35,6 +35,9 @@ import lenny.shared.generated.resources.star_icon
 import lenny.shared.generated.resources.verified_icon_2
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.Provider
+import org.lenny.project.providers.components.ProviderAvatar
+import org.lenny.project.providers.components.displayName
+import org.lenny.project.providers.components.mainCategoryLabel
 import org.lenny.project.theme.*
 
 @Composable
@@ -60,28 +63,21 @@ fun ProviderInvitationCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.size(54.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .background(tealTint),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (profilePhoto != null) {
-                            Image(
-                                painter = profilePhoto,
-                                contentDescription = provider.name,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
-                        } else {
-                            Text(
-                                text = provider.name.take(1).uppercase(),
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = primary
-                            )
-                        }
+                    val avatarModifier = Modifier.size(50.dp).clip(CircleShape).background(tealTint)
+                    if (profilePhoto != null) {
+                        Image(
+                            painter = profilePhoto,
+                            contentDescription = provider.displayName(),
+                            modifier = avatarModifier,
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        ProviderAvatar(
+                            provider = provider,
+                            modifier = avatarModifier,
+                            showInitial = true,
+                            initialSize = 21.sp
+                        )
                     }
 
                     if (provider.isVerified) {
@@ -105,7 +101,7 @@ fun ProviderInvitationCard(
 
                 Column {
                     Text(
-                        text = provider.name,
+                        text = provider.displayName(),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = text,
@@ -114,7 +110,7 @@ fun ProviderInvitationCard(
                     )
 
                     Text(
-                        text = provider.trade,
+                        text = provider.mainCategoryLabel(),
                         fontSize = 11.sp,
                         color = secondaryText
                     )

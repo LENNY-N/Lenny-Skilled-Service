@@ -28,6 +28,7 @@ import lenny.shared.generated.resources.message_icon
 import lenny.shared.generated.resources.notification_icon
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.theme.*
+import org.lenny.project.utils.components.ShimmerLine
 
 @Composable
 fun ProviderHomeHeader(
@@ -37,7 +38,8 @@ fun ProviderHomeHeader(
     onChangeDistrict: () -> Unit = {},
     onMessagesClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false
 ) {
     val firstName = providerName.trim().split(Regex("\\s+")).firstOrNull()?.takeIf(String::isNotBlank)
     Row(
@@ -47,35 +49,18 @@ fun ProviderHomeHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = firstName?.let { stringResource(Res.string.customer_home_greeting_name, it) }
-                    ?: stringResource(Res.string.customer_home_greeting),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = text,
-                letterSpacing = (-0.5).sp
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.clickable { onChangeDistrict() }
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.main_location_icon),
-                    contentDescription = null,
-                    tint = secondaryText,
-                    modifier = Modifier.size(12.dp)
-                )
-
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (isLoading && firstName == null) {
+                ShimmerLine(fraction = 0.5f, height = 20.dp)
+            } else {
                 Text(
-                    text = district.trim().ifBlank { stringResource(Res.string.customer_home_location_missing) },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = secondaryText
+                    text = firstName?.let { stringResource(Res.string.customer_home_greeting_name, it) }
+                        ?: stringResource(Res.string.customer_home_greeting),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = text,
+                    letterSpacing = (-0.5).sp
                 )
-
             }
         }
 

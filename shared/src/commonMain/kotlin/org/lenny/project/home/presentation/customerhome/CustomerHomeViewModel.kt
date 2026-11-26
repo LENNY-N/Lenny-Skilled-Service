@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,17 +13,26 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.lenny.project.home.CustomerJob
+import org.lenny.project.home.JobStatus
+import org.lenny.project.home.Provider
 import org.lenny.project.home.domain.repository.CustomerHomeRepository
+import org.lenny.project.jobs.domain.model.CustomerBooking
+import org.lenny.project.jobs.domain.repository.JobsRepository
 import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.providers.domain.repository.ProvidersRepository
 
 class CustomerHomeViewModel(
     private val repository: CustomerHomeRepository,
-    store: MainSessionStore? = null
+    store: MainSessionStore? = null,
+    private val jobsRepository: JobsRepository? = null,
+    private val providersRepository: ProvidersRepository? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(CustomerHomeUiState())
     val uiState: StateFlow<CustomerHomeUiState> = _state.asStateFlow()
     private var profileJob: Job? = null
     private var categoriesJob: Job? = null
+    private var bookedJobsJob: Job? = null
 
     init {
         if (store != null) {
@@ -58,21 +69,29 @@ class CustomerHomeViewModel(
         }
         loadProfile()
         loadCategories()
+        loadBookedJobs()
     }
 
     fun onEvent(event: CustomerHomeUiEvent) {
         if (_state.value.navigation == CustomerHomeNavigation.Logout) return
         when (event) {
             CustomerHomeUiEvent.LogoutClicked -> navigate(CustomerHomeNavigation.Logout)
-            CustomerHomeUiEvent.Refresh -> { loadProfile(); loadCategories() }
+            CustomerHomeUiEvent.Refresh -> { loadProfile(); loadCategories(); loadBookedJobs() }
+            CustomerHomeUiEvent.RefreshBookedJobs,
+            CustomerHomeUiEvent.RetryBookedJobs -> loadBookedJobs()
             CustomerHomeUiEvent.RetryProfile -> loadProfile()
             CustomerHomeUiEvent.RetryCategories -> loadCategories()
             CustomerHomeUiEvent.PostJobClicked -> navigate(CustomerHomeNavigation.PostJob)
             CustomerHomeUiEvent.FindProviderClicked -> navigate(CustomerHomeNavigation.FindProvider)
-            is CustomerHomeUiEvent.JobClicked -> navigate(CustomerHomeNavigation.OpenJob(event.job))
+            CustomerHomeUiEvent.SeeAllJobsClicked -> navigate(CustomerHomeNavigation.OpenAllJobs)
+            is CustomerHomeUiEvent.JobClicked -> {
+                if (!event.job.id.isNullOrBlank()) {
+                    navigate(CustomerHomeNavigation.OpenJob(event.job))
+                }
+            }
             is CustomerHomeUiEvent.CategoryClicked -> {
                 if (event.category in _state.value.categories) {
-                    navigate(CustomerHomeNavigation.OpenCategory(event.category.englishName))
+                    navigate(CustomerHomeNavigation.OpenCategory(event.category.englishName, event.category.id))
                 }
             }
         }
@@ -144,4 +163,54 @@ class CustomerHomeViewModel(
             }
         }
     }
+
+    private fun loadBookedJobs() {
+        val jobsRepo = jobsRepository ?: return
+        if (bookedJobsJob?.isActive == true) return
+        bookedJobsJob = viewModelScope.launch {
+            _state.update { it.copy(isLoadingBookedJobs = true, bookedJobsLoadFailed = false) }
+            try {
+                val activeBookings = jobsRepo.getCustomerBookings()
+                    .filter { it.isActiveForCustomerHome }
+                val providers = resolveProviders(activeBookings)
+                val cards = activeBookings.map { booking -> booking.toCustomerJob(providers[booking.providerId]) }
+                _state.update { it.copy(bookedJobs = cards) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(bookedJobsLoadFailed = true) }
+            } finally {
+                _state.update { it.copy(isLoadingBookedJobs = false) }
+            }
+        }
+    }
+
+    private suspend fun resolveProviders(bookings: List<CustomerBooking>): Map<String, Provider> {
+        val repo = providersRepository ?: return emptyMap()
+        val ids = bookings.mapNotNull { it.providerId.takeIf(String::isNotBlank) }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        return coroutineScope {
+            ids.map { id ->
+                id to async {
+                    try {
+                        repo.getProvider(id).getOrNull()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }.mapNotNull { (id, deferred) -> deferred.await()?.let { id to it } }.toMap()
+        }
+    }
+
+    private fun CustomerBooking.toCustomerJob(provider: Provider?): CustomerJob = CustomerJob(
+        id = id,
+        title = title.ifBlank { description.lineSequence().firstOrNull()?.trim().orEmpty() },
+        provider = provider?.name?.takeIf { provider.hasPublicName && it.isNotBlank() }.orEmpty(),
+        trade = provider?.trade?.takeIf { it.isNotBlank() } ?: category,
+        status = statusOptionLabel,
+        schedule = scheduleSummary,
+        inProgress = jobStatus == JobStatus.IN_PROGRESS
+    )
 }

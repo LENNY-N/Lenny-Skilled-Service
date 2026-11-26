@@ -1,12 +1,13 @@
 package org.lenny.project.providers.components
 
 import org.jetbrains.compose.resources.stringResource
+import coil3.compose.SubcomposeAsyncImage
+import org.lenny.project.utils.components.shimmer
 import lenny.shared.generated.resources.providers_no_photo
 import lenny.shared.generated.resources.providers_verified_work
 import lenny.shared.generated.resources.providers_view_full_details
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -34,6 +35,7 @@ fun PreviousWorkGalleryCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
+        onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         color = surface,
@@ -43,29 +45,10 @@ fun PreviousWorkGalleryCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(145.dp)
-                    .clickable(onClick = onClick)
+                    .height(172.dp)
                     .background(softSurface)
             ) {
-                if (item.image != null) {
-                    Image(
-                        painter = painterResource(item.image),
-                        contentDescription = item.title,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            stringResource(Res.string.providers_no_photo),
-                            fontSize = 12.sp,
-                            color = secondaryText
-                        )
-                    }
-                }
+                ProviderWorkImage(item, Modifier.fillMaxSize())
 
                 if (item.verified) {
                     Row(
@@ -112,14 +95,41 @@ fun PreviousWorkGalleryCard(
 
                 Text(
                     text = stringResource(Res.string.providers_view_full_details),
-                    modifier = Modifier
-                        .clickable(onClick = onClick)
-                        .padding(vertical = 4.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = primary
                 )
             }
         }
+    }
+}
+
+
+@Composable
+internal fun ProviderWorkImage(item: ProviderWorkItem, modifier: Modifier = Modifier) {
+    when {
+        item.imageUrl != null -> SubcomposeAsyncImage(
+            model = item.imageUrl,
+            contentDescription = item.title,
+            modifier = modifier,
+            contentScale = ContentScale.Crop,
+            loading = { Box(Modifier.fillMaxSize().shimmer()) },
+            error = { WorkPhotoPlaceholder(Modifier.fillMaxSize()) }
+        )
+        item.image != null -> Image(
+            painter = painterResource(item.image),
+            contentDescription = item.title,
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
+        else -> WorkPhotoPlaceholder(modifier)
+    }
+}
+
+@Composable
+private fun WorkPhotoPlaceholder(modifier: Modifier) {
+    Box(modifier.background(softSurface), contentAlignment = Alignment.Center) {
+        Text(stringResource(Res.string.providers_no_photo), fontSize = 12.sp, color = secondaryText)
     }
 }

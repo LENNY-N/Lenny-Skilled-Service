@@ -37,7 +37,8 @@ import org.lenny.project.theme.primary
 fun JobPostingFeeCard(
     feeAmount: Int = 100,
     currency: String = stringResource(Res.string.home_etb),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    displayAmount: String = feeAmount.toString()
 ) {
     // Redesigned elevated card container with soft gradient and teal accent border
     Box(
@@ -149,7 +150,7 @@ fun JobPostingFeeCard(
                             modifier = Modifier.padding(bottom = 2.dp)
                         )
                         Text(
-                            text = feeAmount.toString(),
+                            text = displayAmount,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF111827),

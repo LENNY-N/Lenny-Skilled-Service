@@ -120,9 +120,10 @@ fun JobPostingFlow(
                         showFindProviderFlow = true
                     }
                     is CustomerHomeNavigation.OpenJob -> showProposalsFlow = true
+                    CustomerHomeNavigation.OpenAllJobs -> Unit
                     is CustomerHomeNavigation.OpenCategory -> {
                         isPostJobFlow = false
-                        draft = draft.copy(category = navigation.name, title = "", tags = emptyList())
+                        draft = draft.copy(category = navigation.name, categoryId = navigation.categoryId, title = "", tags = emptyList())
                         page = JobFlowPage.DETAILS
                     }
                     null -> Unit

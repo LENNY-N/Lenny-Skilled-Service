@@ -1,0 +1,33 @@
+<resources>
+    <string name="provider_jobs_active">Active</string>
+    <string name="provider_jobs_pending">Pending</string>
+    <string name="provider_jobs_history">History</string>
+    <string name="provider_jobs_empty_active">No active jobs yet.</string>
+    <string name="provider_jobs_empty_pending">No pending jobs or invitations.</string>
+    <string name="provider_jobs_empty_history">Your completed and closed jobs will appear here.</string>
+    <string name="provider_job_details">Job Details</string>
+    <string name="provider_job_description">Job Description</string>
+    <string name="provider_job_reference">Job ID #%1$s</string>
+    <string name="provider_job_posted">Posted %1$s</string>
+    <string name="provider_customer_area">Customer · %1$s</string>
+    <string name="provider_preferred_time">Preferred Time</string>
+    <string name="provider_agreed_price">Agreed price</string>
+    <string name="provider_customer_photos">Customer photos (%1$d)</string>
+    <string name="provider_job_privacy">Customer contact details and the precise address are shared only when a booking is confirmed.</string>
+    <string name="provider_send_proposal">Send Proposal</string>
+    <string name="provider_proposal_sending">Sending…</string>
+    <string name="provider_proposed_price">Your Proposed Price (ETB) *</string>
+    <string name="provider_currency">ETB</string>
+    <string name="provider_expected_duration">Expected Duration *</string>
+    <string name="provider_duration_hint">e.g. 2–3 hours</string>
+    <string name="provider_message_to_customer">Message to Customer *</string>
+    <string name="provider_visible_on_review">Visible on review</string>
+    <string name="provider_message_hint">The customer will review this message with your proposal.</string>
+    <string name="provider_customer_budget_hint">Customer budget: %1$s</string>
+    <string name="provider_job_completed">Completed</string>
+    <string name="provider_job_confirmed">Confirmed</string>
+    <string name="provider_job_in_progress">In progress</string>
+    <string name="provider_job_expired">Expired</string>
+    <string name="provider_job_withdrawn">Withdrawn</string>
+    <string name="provider_job_price">ETB %1$s</string>
+</resources>

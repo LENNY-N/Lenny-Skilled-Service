@@ -1,0 +1,274 @@
+package org.lenny.project.proposals.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.MissingFieldException
+import org.lenny.project.home.Proposal
+import org.lenny.project.jobs.domain.model.BookingWindow
+import org.lenny.project.jobs.domain.model.JobProposal
+import org.lenny.project.jobs.domain.model.JobRequest
+import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.MarketplaceApiException
+import org.lenny.project.jobs.domain.model.ProposalInput
+import org.lenny.project.jobs.domain.model.bookingWindow
+import org.lenny.project.jobs.domain.model.acceptsProposals
+import org.lenny.project.jobs.domain.repository.JobsRepository
+import org.lenny.project.jobs.presentation.addisDate
+import org.lenny.project.jobs.presentation.validServiceDate
+import org.lenny.project.providers.domain.repository.ProvidersRepository
+import org.lenny.project.setup.domain.model.normalizeProviderTime
+
+internal data class JobProposalsUiState(
+    val job: JobRequest? = null,
+    val proposals: List<Proposal> = emptyList(),
+    val submittedProposal: JobProposal? = null,
+    val submittedWithoutLocalDetails: Boolean = false,
+    val isLoading: Boolean = true,
+    val isSubmitting: Boolean = false,
+    val loadFailed: Boolean = false,
+    val error: ProposalError? = null,
+    val price: String = "",
+    val timeline: String = "",
+    val message: String = "",
+    val date: String = "",
+    val start: String = "",
+    val end: String = ""
+)
+
+internal enum class ProposalError { INVALID_PROPOSAL, INVALID_WINDOW, CONFLICT, SUBMISSION_FAILED }
+
+internal sealed interface JobProposalsUiEvent {
+    data class Load(val requestId: String, val role: JobsRole, val invitationId: String? = null) : JobProposalsUiEvent
+    data object Refresh : JobProposalsUiEvent
+    data class PriceChanged(val value: String) : JobProposalsUiEvent
+    data class TimelineChanged(val value: String) : JobProposalsUiEvent
+    data class MessageChanged(val value: String) : JobProposalsUiEvent
+    data class DateChanged(val value: String) : JobProposalsUiEvent
+    data class StartChanged(val value: String) : JobProposalsUiEvent
+    data class EndChanged(val value: String) : JobProposalsUiEvent
+    data object Submit : JobProposalsUiEvent
+    data object Withdraw : JobProposalsUiEvent
+    data class Book(val proposalId: String) : JobProposalsUiEvent
+}
+
+internal sealed interface JobProposalsEffect {
+    data object Submitted : JobProposalsEffect
+    data object Withdrawn : JobProposalsEffect
+    data class Booked(val proposal: Proposal, val window: BookingWindow) : JobProposalsEffect
+}
+
+internal class JobProposalsViewModel(
+    private val repository: JobsRepository,
+    private val providers: ProvidersRepository
+) : ViewModel() {
+    private val state = MutableStateFlow(JobProposalsUiState())
+    val uiState = state.asStateFlow()
+    private val effectsChannel = Channel<JobProposalsEffect>(Channel.BUFFERED)
+    val effects = effectsChannel.receiveAsFlow()
+    private var target: JobProposalsUiEvent.Load? = null
+    private var completed = false
+    private var loadJob: Job? = null
+
+    fun onEvent(event: JobProposalsUiEvent) {
+        when (event) {
+            is JobProposalsUiEvent.Load -> if (target != event) {
+                target = event
+                completed = false
+                load(event)
+            }
+            JobProposalsUiEvent.Refresh -> target?.let(::load)
+            is JobProposalsUiEvent.PriceChanged -> state.update { it.copy(price = event.value) }
+            is JobProposalsUiEvent.TimelineChanged -> state.update { it.copy(timeline = event.value) }
+            is JobProposalsUiEvent.MessageChanged -> state.update { it.copy(message = event.value) }
+            is JobProposalsUiEvent.DateChanged -> state.update { it.copy(date = event.value, error = null) }
+            is JobProposalsUiEvent.StartChanged -> state.update { it.copy(start = event.value, error = null) }
+            is JobProposalsUiEvent.EndChanged -> state.update { it.copy(end = event.value, error = null) }
+            JobProposalsUiEvent.Submit -> submit()
+            JobProposalsUiEvent.Withdraw -> withdraw()
+            is JobProposalsUiEvent.Book -> book(event.proposalId)
+        }
+    }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    private fun load(target: JobProposalsUiEvent.Load) {
+        state.update { it.copy(isLoading = true, loadFailed = false) }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            var phase = "request"
+            try {
+                val job = repository.getRequest(target.requestId, target.role, target.invitationId)
+                val submittedProposal = if (target.role == JobsRole.PROVIDER) {
+                    repository.getSubmittedProposal(target.requestId)
+                } else null
+                val hasSubmittedConflict = target.role == JobsRole.PROVIDER &&
+                    submittedProposal == null &&
+                    target.requestId in repository.getSubmittedConflictRequestIds()
+                val proposals = if (job != null && target.role == JobsRole.CUSTOMER) {
+                    val providerDetails = mutableMapOf<String, org.lenny.project.home.Provider>()
+                    phase = "proposals"
+                    repository.getProposals(job.id).map { proposal ->
+                        phase = "provider"
+                        val provider = providerDetails[proposal.providerId] ?: providers.getProvider(proposal.providerId)
+                            .getOrThrow().also { providerDetails[proposal.providerId] = it }
+                        Proposal(
+                            id = proposal.id,
+                            provider = provider,
+                            jobTitle = job.title,
+                            expectedTimeline = proposal.expectedTimeline,
+                            providerMessage = proposal.providerMessage,
+                            additionalConditions = proposal.conditions.orEmpty(),
+                            jobLocation = job.location,
+                            jobCategory = job.category,
+                            scopeDescription = job.description,
+                            budget = listOf(job.budgetMin, job.budgetMax).filter { it.isNotBlank() }.joinToString(" - "),
+                            receivedAt = proposal.createdAt,
+                            postedTimeAgo = "",
+                            priceText = proposal.proposedPrice.toString().removeSuffix(".0"),
+                            canAccept = proposal.status in setOf("PENDING", "SUBMITTED") &&
+                                job.acceptsProposals,
+                            isOpenForProposals = job.status == "OPEN"
+                        )
+                    }
+                } else emptyList()
+                val preferredTimes = job?.timeWindow?.let(::parsePreferredTimeWindow)
+                state.update {
+                    it.copy(
+                        job = job,
+                        proposals = proposals,
+                        submittedProposal = submittedProposal,
+                        submittedWithoutLocalDetails = hasSubmittedConflict,
+                        isLoading = false,
+                        date = it.date.ifBlank { job?.preferredDate.orEmpty() },
+                        start = it.start.ifBlank { preferredTimes?.first.orEmpty() },
+                        end = it.end.ifBlank { preferredTimes?.second.orEmpty() }
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val missingFields = generateSequence<Throwable>(error) { it.cause }
+                    .filterIsInstance<MissingFieldException>().firstOrNull()?.missingFields
+                    ?.filter { it.matches(Regex("[A-Za-z][A-Za-z0-9_]*")) }.orEmpty()
+                println("LennyProposals: phase=$phase exception=${error::class.simpleName} status=${(error as? MarketplaceApiException)?.status} missingFields=$missingFields")
+                state.update { it.copy(isLoading = false, loadFailed = true) }
+            }
+        }
+    }
+
+    private fun submit() {
+        val current = state.value
+        val request = target?.takeIf { it.role == JobsRole.PROVIDER } ?: return
+        val job = current.job ?: return
+        if (!job.acceptsProposals || current.submittedProposal != null || current.submittedWithoutLocalDetails) return
+        val price = current.price.trim().toDoubleOrNull()
+        if (price == null || !price.isFinite() || price <= 0 || current.timeline.isBlank() || current.message.isBlank()) {
+            state.update { it.copy(error = ProposalError.INVALID_PROPOSAL) }
+            return
+        }
+        mutate(onConflict = {
+            repository.markProposalSubmittedConflict(request.requestId)
+            state.update { it.copy(submittedWithoutLocalDetails = true) }
+        }) {
+            val created = repository.submitProposal(
+                request.requestId,
+                ProposalInput(price, current.timeline.trim(), current.message.trim())
+            )
+            state.update { it.copy(submittedProposal = created, submittedWithoutLocalDetails = false) }
+            JobProposalsEffect.Submitted
+        }
+    }
+
+    private fun withdraw() {
+        val current = state.value
+        val request = target?.takeIf { it.role == JobsRole.PROVIDER } ?: return
+        val proposal = current.submittedProposal ?: return
+        if (proposal.status !in setOf("PENDING", "SUBMITTED")) return
+        mutate {
+            repository.withdrawProposal(proposal.id, request.requestId)
+            state.update { it.copy(submittedProposal = null, submittedWithoutLocalDetails = false) }
+            JobProposalsEffect.Withdrawn
+        }
+    }
+
+    private fun book(id: String) {
+        val current = state.value
+        val proposal = current.proposals.firstOrNull { it.id == id && it.canAccept } ?: return
+        /*
+        val window = bookingWindow(current.date, current.start.trim(), current.end.trim(), proposal.provider.bookingHours)
+        if (window == null) {
+            state.update { it.copy(error = ProposalError.INVALID_WINDOW) }
+            return
+        }
+        */
+        val window = buildDefaultBookingWindow(current.job, current.date, current.start, current.end)
+        mutate {
+            val confirmedWindow = repository.acceptProposal(proposal.id, window)
+            JobProposalsEffect.Booked(proposal, confirmedWindow)
+        }
+    }
+
+    private fun buildDefaultBookingWindow(
+        job: JobRequest?,
+        fallbackDate: String,
+        fallbackStart: String,
+        fallbackEnd: String
+    ): BookingWindow {
+        val date = listOfNotNull(job?.preferredDate, fallbackDate)
+            .map(String::trim)
+            .firstOrNull { validServiceDate(it) }
+            ?: addisDate()
+        val preferredTimes = job?.timeWindow?.let(::parsePreferredTimeWindow)
+        val singleStart = job?.timeWindow?.let { normalizeProviderTime(it)?.take(5) }
+        val start = preferredTimes?.first
+            ?: singleStart
+            ?: fallbackStart.trim().takeIf { normalizeProviderTime(it) != null }?.let { normalizeProviderTime(it)?.take(5) }
+            ?: "09:00"
+        val end = preferredTimes?.second
+            ?: fallbackEnd.trim().takeIf { normalizeProviderTime(it) != null }?.let { normalizeProviderTime(it)?.take(5) }
+        return BookingWindow(
+            scheduledStart = "${date}T${start.take(5)}:00+03:00",
+            scheduledEnd = end?.let { "${date}T${it.take(5)}:00+03:00" }
+        )
+    }
+
+    private fun mutate(
+        onConflict: (suspend () -> Unit)? = null,
+        action: suspend () -> JobProposalsEffect
+    ) {
+        if (state.value.isSubmitting || completed) return
+        state.update { it.copy(isSubmitting = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val effect = action()
+                completed = true
+                effectsChannel.send(effect)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val reason = if ((error as? MarketplaceApiException)?.status == 409) {
+                    ProposalError.CONFLICT
+                } else ProposalError.SUBMISSION_FAILED
+                if (reason == ProposalError.CONFLICT) {
+                    onConflict?.invoke()
+                }
+                state.update { it.copy(error = reason) }
+                if (reason == ProposalError.CONFLICT) target?.let(::load)
+            } finally {
+                state.update { it.copy(isSubmitting = false) }
+            }
+        }
+    }
+
+    private fun parsePreferredTimeWindow(timeWindow: String): Pair<String, String>? {
+        val parts = timeWindow.split(" - ").mapNotNull { normalizeProviderTime(it)?.take(5) }
+        return if (parts.size == 2 && parts[0] < parts[1]) parts[0] to parts[1] else null
+    }
+}

@@ -5,10 +5,6 @@ import org.lenny.project.language.presentation.LanguageSelectorViewModel
 import org.lenny.project.language.presentation.LanguageSelectorUiEvent
 import org.lenny.project.language.presentation.LanguageSelectorDialog
 import org.jetbrains.compose.resources.stringResource
-import lenny.shared.generated.resources.home_3_new_jobs_broadcast_in_bole_within_3_km_of_your_location
-import lenny.shared.generated.resources.home_customers_have_invited_you_directly_to_review_their_service_requests
-import lenny.shared.generated.resources.home_direct_invitations_2_pending
-import lenny.shared.generated.resources.home_nearby_plumbing_requests
 import lenny.shared.generated.resources.home_search
 import lenny.shared.generated.resources.home_search_available_jobs
 import androidx.compose.foundation.background
@@ -40,6 +36,15 @@ import org.lenny.project.home.presentation.providerhome.*
 import org.lenny.project.home.components.ProviderHomeHeader
 import org.lenny.project.home.components.ProviderJobCard
 import org.lenny.project.theme.*
+import org.lenny.project.customers.domain.CustomerProfileTarget
+import org.lenny.project.jobs.MarketplaceLoadState
+import org.lenny.project.jobs.components.JobRequestCardSkeleton
+import org.lenny.project.jobs.components.ProviderJobRequestCard
+import org.lenny.project.jobs.domain.model.JobRequest
+import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.jobs.domain.model.isPendingInvitation
+import org.lenny.project.jobs.presentation.JobsUiState
+import lenny.shared.generated.resources.*
 
 private val mockProviderJobs = listOf(
     ActiveJob(
@@ -97,7 +102,10 @@ private val mockProviderJobs = listOf(
 @Composable
 fun ProviderHomeScreen(
     viewModel: ProviderHomeViewModel = koinViewModel(),
-    languageViewModel: LanguageSelectorViewModel = koinViewModel()
+    languageViewModel: LanguageSelectorViewModel = koinViewModel(),
+    jobsState: JobsUiState? = null,
+    onOpenRequest: (JobRequest) -> Unit = {},
+    onRetryJobs: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
@@ -131,13 +139,11 @@ fun ProviderHomeScreen(
             ProviderHomeHeader(
                 providerName = state.header.fullName.orEmpty(),
                 district = state.header.district.orEmpty(),
-                onChangeDistrict = { onEvent(ProviderHomeUiEvent.ChangeDistrictClicked) }
+                onChangeDistrict = { onEvent(ProviderHomeUiEvent.ChangeDistrictClicked) },
+                isLoading = state.isLoadingProfile
             )
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                if (state.isLoadingProfile) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                if (state.profileLoadFailed) {
+            if (state.profileLoadFailed) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Text(
                         stringResource(Res.string.customer_home_profile_failed),
                         color = MaterialTheme.colorScheme.error
@@ -224,7 +230,8 @@ fun ProviderHomeScreen(
                                     color = if (isSelected) primary else secondaryText
                                 )
 
-                                if (tabTitle == "Invites") {
+                                val pendingInvitations = jobsState?.jobs?.count { it.isPendingInvitation } ?: 0
+                                if (tabTitle == "Invites" && pendingInvitations > 0) {
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
@@ -232,7 +239,7 @@ fun ProviderHomeScreen(
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = "2",
+                                            text = pendingInvitations.toString(),
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = primary
@@ -261,58 +268,27 @@ fun ProviderHomeScreen(
                         }
                     }
 
-                    1 -> {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = surface,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, border),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.home_nearby_plumbing_requests),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = text
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.home_3_new_jobs_broadcast_in_bole_within_3_km_of_your_location),
-                                        fontSize = 12.sp,
-                                        color = secondaryText
-                                    )
-                                }
+                    1, 2 -> {
+                        val tab = if (state.selectedTab == 1) JobsTab.POSTED else JobsTab.INVITED
+                        val requests = jobsState?.jobs.orEmpty().filter { it.kind == tab }
+                        when {
+                            jobsState?.isLoading == true -> items(3) {
+                                JobRequestCardSkeleton()
                             }
-                        }
-                    }
-
-                    2 -> {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = surface,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, border),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.home_direct_invitations_2_pending),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = text
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.home_customers_have_invited_you_directly_to_review_their_service_requests),
-                                        fontSize = 12.sp,
-                                        color = secondaryText
-                                    )
-                                }
+                            jobsState?.loadFailed == true -> item {
+                                MarketplaceLoadState(loading = false, failed = true, onRetry = onRetryJobs)
+                            }
+                            requests.isEmpty() -> item {
+                                Text(stringResource(if (tab == JobsTab.POSTED) {
+                                    Res.string.jobs_list_provider_posted_empty
+                                } else Res.string.jobs_list_provider_invited_empty))
+                            }
+                            else -> items(requests, key = { it.id }) { request ->
+                                ProviderJobRequestCard(
+                                    job = request,
+                                    onClick = { onOpenRequest(request) },
+                                    customer = jobsState?.customers?.get(CustomerProfileTarget(request.id, request.invitationId))
+                                )
                             }
                         }
                     }

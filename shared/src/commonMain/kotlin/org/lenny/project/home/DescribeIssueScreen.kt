@@ -9,6 +9,8 @@ import lenny.shared.generated.resources.home_describe_the_issue_where_it_occurs_
 import lenny.shared.generated.resources.home_describe_what_you_need
 import lenny.shared.generated.resources.home_our_system_matches_the_description_to_relevant_trade_specialties_before_you
 import lenny.shared.generated.resources.home_suggest_service
+import lenny.shared.generated.resources.marketplace_description_required
+import org.lenny.project.jobs.domain.model.MIN_SERVICE_DESCRIPTION_LENGTH
 import lenny.shared.generated.resources.home_tell_us_about_the_problem_or_service_you_need_and_we_ll_help_identify_the_r
 import lenny.shared.generated.resources.home_what_happens_next
 
@@ -67,7 +69,7 @@ fun DescribeIssueScreen(
                         horizontal = 16.dp,
                         vertical = 14.dp
                     ),
-                    enabled = description.isNotBlank()
+                    enabled = description.trim().length >= MIN_SERVICE_DESCRIPTION_LENGTH
                 )
             }
         }
@@ -117,12 +119,15 @@ fun DescribeIssueScreen(
                     lineHeight = 19.sp
                 ),
                 supportingText = {
-                    Text(
-                        "${description.length}/500",
-                        modifier = Modifier.fillMaxWidth(),
-                        fontSize = 10.sp,
-                        color = secondaryText
-                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(Res.string.marketplace_description_required, MIN_SERVICE_DESCRIPTION_LENGTH),
+                            modifier = Modifier.weight(1f),
+                            fontSize = 10.sp,
+                            color = secondaryText
+                        )
+                        Text("${description.length}/500", fontSize = 10.sp, color = secondaryText)
+                    }
                 },
                 shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(

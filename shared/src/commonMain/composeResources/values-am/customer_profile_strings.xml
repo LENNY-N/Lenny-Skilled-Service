@@ -1,0 +1,12 @@
+<resources>
+    <string name="customer_profile_title">የደንበኛ ማህደር</string>
+    <string name="customer_profile_retry">የደንበኛውን ዝርዝር እንደገና ጫን</string>
+    <string name="customer_photo_retry">ፎቶውን እንደገና ጫን</string>
+    <string name="customer_profile_unavailable">የደንበኛው ማህደር አይገኝም። እባክዎ እንደገና ይሞክሩ።</string>
+    <string name="customer_rating_label">የደንበኛ ደረጃ</string>
+    <string name="customer_rating_value">%1$s (%2$d)</string>
+    <string name="customer_no_reviews">እስካሁን ግምገማ የለም</string>
+    <string name="customer_rating_unavailable">ደረጃ አይገኝም</string>
+    <string name="customer_profile_area">አጠቃላይ አካባቢ</string>
+    <string name="customer_profile_reviews">ግምገማዎች፦ %1$d</string>
+</resources>

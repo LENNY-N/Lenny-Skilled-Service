@@ -1,0 +1,164 @@
+package org.lenny.project.jobs.presentation
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.lenny.project.home.JobDraft
+import org.lenny.project.jobs.domain.model.JobRequest
+import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.MarketplaceApiException
+import org.lenny.project.jobs.domain.model.PostingFee
+import org.lenny.project.jobs.domain.repository.JobsRepository
+
+internal data class PostingUiState(
+    val request: JobRequest? = null,
+    val fee: PostingFee? = null,
+    val checkoutUrl: String? = null,
+    val paymentStarted: Boolean = false,
+    val isWorking: Boolean = false,
+    val error: PostingError? = null
+)
+
+internal enum class PostingError { INVALID_REQUEST, ACTION_FAILED, PAYMENT_UNAVAILABLE, PHOTO_UPLOAD_FAILED }
+
+internal sealed interface PostingUiEvent {
+    data class CreateDraft(val draft: JobDraft) : PostingUiEvent
+    data class Open(val requestId: String) : PostingUiEvent
+    data object Refresh : PostingUiEvent
+    data object Pay : PostingUiEvent
+}
+
+internal sealed interface PostingEffect {
+    data class DraftCreated(val requestId: String) : PostingEffect
+    data class Published(val requestId: String) : PostingEffect
+    data class OpenCheckout(val url: String) : PostingEffect
+}
+
+internal class PostingViewModel(
+    private val repository: JobsRepository,
+    private val savedState: SavedStateHandle
+) : ViewModel() {
+    private val state = MutableStateFlow(PostingUiState(
+        checkoutUrl = savedState.get<String>("checkoutUrl"),
+        paymentStarted = savedState.get<Boolean>("paymentStarted") == true
+    ))
+    val uiState = state.asStateFlow()
+    private val effect = Channel<PostingEffect>(Channel.BUFFERED)
+    val effects = effect.receiveAsFlow()
+
+    private var activeRequestId: String? = null
+    private var published = false
+
+    fun onEvent(event: PostingUiEvent) {
+        when (event) {
+            is PostingUiEvent.CreateDraft -> createDraft(event.draft)
+            is PostingUiEvent.Open -> if (activeRequestId != event.requestId) {
+                activeRequestId = event.requestId
+                refresh(event.requestId)
+            }
+            PostingUiEvent.Refresh -> activeRequestId?.let(::refresh)
+            PostingUiEvent.Pay -> activeRequestId?.let(::pay)
+        }
+    }
+
+    private fun createDraft(draft: JobDraft) {
+        val input = draft.toServiceRequestInput { reason -> println("LennyPosting: phase=validation reason=$reason") }
+        if (input == null) {
+            state.update { it.copy(error = PostingError.INVALID_REQUEST) }
+            return
+        }
+        runAction("create_draft") {
+            val id = savedState.get<String>("createdDraftId") ?: repository.createPosting(input).also {
+                savedState["createdDraftId"] = it
+            }
+            val uploaded = savedState.get<IntArray>("uploadedPhotoIds")?.toMutableSet() ?: mutableSetOf()
+            for (photo in draft.photos) {
+                if (photo.id in uploaded || photo.bytes == null) continue
+                repository.uploadImage(id, photo.id, photo.bytes)
+                uploaded += photo.id
+                savedState["uploadedPhotoIds"] = uploaded.toIntArray()
+            }
+            effect.send(PostingEffect.DraftCreated(id))
+        }
+    }
+
+    private fun refresh(id: String) = runAction("load_or_publish") {
+        val request = repository.getRequest(id, JobsRole.CUSTOMER) ?: error("Missing posting")
+        if (request.status == "OPEN") {
+            if (!published) {
+                published = true
+                effect.send(PostingEffect.Published(id))
+            }
+            return@runAction
+        }
+
+        state.update { it.copy(request = request, fee = null) }
+        if (request.status == "DRAFT") {
+            repository.requestPublication(id)
+            val updated = repository.getRequest(id, JobsRole.CUSTOMER) ?: error("Missing posting")
+            if (updated.status == "OPEN") {
+                published = true
+                effect.send(PostingEffect.Published(id))
+                return@runAction
+            }
+            state.update { it.copy(request = updated) }
+        }
+        if (state.value.request?.status == "AWAITING_POSTING_FEE") {
+            val fee = repository.getPostingFee(id)
+            if (fee.status in setOf("FAILED", "EXPIRED", "CANCELLED", "CANCELED")) {
+                savedState.remove<String>("checkoutUrl")
+                savedState.remove<Boolean>("paymentStarted")
+                state.update { it.copy(fee = fee, checkoutUrl = null, paymentStarted = false) }
+            } else {
+                state.update { it.copy(fee = fee) }
+            }
+        }
+    }
+
+    private fun pay(id: String) = runAction("start_payment") {
+        val current = state.value
+        if (current.request?.status != "AWAITING_POSTING_FEE" || current.fee == null) return@runAction
+        current.checkoutUrl?.let {
+            effect.send(PostingEffect.OpenCheckout(it))
+            return@runAction
+        }
+        if (current.paymentStarted || current.fee.status in setOf("PAID", "PROCESSING", "VERIFIED")) {
+            return@runAction
+        }
+        val url = repository.startPostingPayment(id).checkoutUrl
+        savedState["checkoutUrl"] = url
+        savedState["paymentStarted"] = true
+        state.update { it.copy(paymentStarted = true, checkoutUrl = url) }
+        url?.let { effect.send(PostingEffect.OpenCheckout(it)) }
+    }
+
+    private fun runAction(phase: String, action: suspend () -> Unit) {
+        if (state.value.isWorking) return
+        state.update { it.copy(isWorking = true, error = null) }
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val apiError = error as? MarketplaceApiException
+                println("LennyPosting: phase=$phase exception=${error::class.simpleName} status=${apiError?.status} code=${apiError?.code} cause=${error.cause?.let { it::class.simpleName }}")
+                val reason = if (apiError?.status == 503) {
+                    PostingError.PAYMENT_UNAVAILABLE
+                } else if (phase == "create_draft" && savedState.get<String>("createdDraftId") != null) {
+                    PostingError.PHOTO_UPLOAD_FAILED
+                } else PostingError.ACTION_FAILED
+                state.update { it.copy(error = reason) }
+            } finally {
+                state.update { it.copy(isWorking = false) }
+            }
+        }
+    }
+}

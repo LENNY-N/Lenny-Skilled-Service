@@ -1,0 +1,5 @@
+<resources>
+    <string name="jobs_card_your_posted_job">Your posted job</string>
+    <string name="jobs_card_invited_provider">Invited provider</string>
+    <string name="jobs_card_customer_title">My requests</string>
+</resources>

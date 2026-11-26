@@ -47,7 +47,8 @@ fun ProviderFilterSheet(
     current: FilterState,
     onApply: (FilterState) -> Unit,
     onDismiss: () -> Unit,
-    providerCount: (FilterState) -> Int
+    providerCount: (FilterState) -> Int,
+    availableAreas: List<String> = emptyList()
 ) {
     var filters by remember(current) {
         mutableStateOf(current)
@@ -151,14 +152,7 @@ fun ProviderFilterSheet(
                         stringResource(Res.string.providers_service_area_sub_city)
                     )
 
-                    val areas = listOf(
-                        "Bole",
-                        "Kirkos",
-                        "Yeka",
-                        "Arada",
-                        "Nifas Silk",
-                        "Lideta"
-                    )
+                    val areas = availableAreas
 
                     FlowRow(
                         horizontalArrangement =

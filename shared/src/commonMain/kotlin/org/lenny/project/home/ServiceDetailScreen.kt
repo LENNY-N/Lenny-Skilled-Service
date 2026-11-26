@@ -19,7 +19,6 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
-import kotlin.time.Clock
 import kotlinx.coroutines.launch
 import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -30,6 +29,7 @@ import org.lenny.project.home.components.*
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiState
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
+import org.lenny.project.jobs.domain.model.MIN_SERVICE_DESCRIPTION_LENGTH
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 import org.lenny.project.utils.localizedOptionLabel
@@ -37,7 +37,9 @@ import org.lenny.project.utils.localizedOptionLabel
 @Composable
 fun ServiceDetailsScreen(
     viewModel: ServiceDetailsViewModel = koinViewModel(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    submitting: Boolean = false,
+    submissionFeedback: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
@@ -66,7 +68,9 @@ fun ServiceDetailsScreen(
         state = state,
         onEvent = viewModel::onEvent,
         onPickPhoto = { photoPickerLauncher.launch() },
-        modifier = modifier
+        modifier = modifier,
+        submitting = submitting,
+        submissionFeedback = submissionFeedback
     )
 }
 
@@ -75,7 +79,9 @@ fun ServiceDetailsContent(
     state: ServiceDetailsUiState,
     onEvent: (ServiceDetailsUiEvent) -> Unit,
     onPickPhoto: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    submitting: Boolean = false,
+    submissionFeedback: @Composable () -> Unit = {}
 ) {
     if (state.showDatePicker) {
         AppDatePickerDialog(
@@ -163,9 +169,10 @@ fun ServiceDetailsContent(
                                 onEvent(ServiceDetailsUiEvent.FindProvidersClicked)
                             }
                         },
-                        enabled = state.title.isNotBlank() &&
-                                state.category.isNotBlank() &&
-                                state.description.isNotBlank()
+                        enabled = !submitting && state.title.isNotBlank() &&
+                            state.categories.any { it.id == state.categoryId } &&
+                            state.exactLocation.isNotBlank() &&
+                            state.description.trim().length >= MIN_SERVICE_DESCRIPTION_LENGTH
                     )
                 }
             }
@@ -179,6 +186,7 @@ fun ServiceDetailsContent(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            submissionFeedback()
             // Header
             ServiceFormLabel(
                 title = stringResource(Res.string.home_service_details),
@@ -233,17 +241,26 @@ fun ServiceDetailsContent(
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ServiceFormLabel(stringResource(Res.string.home_service_category))
-                    val categoryOptions = state.categories.map { it.name }.ifEmpty {
-                        listOf("Plumbing", "Electrical", "Cleaning", "Appliances", "Painting", "Carpentry")
-                    }
-                    ServiceDropdown(
-                        value = state.category.ifBlank { categoryOptions.firstOrNull().orEmpty() },
-                        options = categoryOptions,
-                        optionLabel = { localizedOptionLabel(it) },
-                        onChange = { selectedCategory ->
-                            onEvent(ServiceDetailsUiEvent.CategoryChanged(selectedCategory))
+                    when {
+                        state.isLoadingCategories -> org.lenny.project.utils.components.ShimmerBox(
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        state.categories.isEmpty() -> {
+                            val message = if (state.categoriesLoadFailed) Res.string.customer_home_categories_failed
+                            else Res.string.customer_home_categories_empty
+                            Text(stringResource(message))
+                            TextButton(onClick = { onEvent(ServiceDetailsUiEvent.RetryCategories) }) {
+                                Text(stringResource(Res.string.customer_home_retry))
+                            }
                         }
-                    )
+                        else -> ServiceDropdown(
+                            value = state.category,
+                            options = state.categories.map { it.name },
+                            optionLabel = { localizedOptionLabel(it) },
+                            onChange = { onEvent(ServiceDetailsUiEvent.CategoryChanged(it)) }
+                        )
+                    }
                 }
 
 
@@ -261,6 +278,7 @@ fun ServiceDetailsContent(
             ServiceFormCard {
                 ServiceFormLabel(
                     title = stringResource(Res.string.home_describe_the_service),
+                    subtitle = stringResource(Res.string.marketplace_description_required, MIN_SERVICE_DESCRIPTION_LENGTH),
                     trailing = "${state.description.length}/500"
                 )
 
@@ -469,6 +487,15 @@ fun ServiceDetailsContent(
                 )
             }
 
+            ServiceFormCard {
+                ServiceFormLabel(title = stringResource(Res.string.marketplace_private_address))
+                OutlinedTextField(
+                    value = state.exactLocation,
+                    onValueChange = { onEvent(ServiceDetailsUiEvent.ExactLocationChanged(it)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             // 6. Special instructions
             ServiceFormCard {
                 ServiceFormLabel(
@@ -522,10 +549,6 @@ fun ServiceDetailsContent(
                         }
                     }
                 }
-            }
-
-            if (state.isPostJob) {
-                JobPostingFeeCard(feeAmount = state.postingFee)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -585,21 +608,19 @@ private fun ServiceClickableField(
 }
 
 @Composable
-private fun AppDatePickerDialog(
+internal fun AppDatePickerDialog(
     initialDate: String,
     onDateSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val nowMillis = remember { Clock.System.now().toEpochMilliseconds() }
-    val todayFormatted = remember(nowMillis) { formatEpochMillisToDate(nowMillis) }
-    val todayParts = remember(todayFormatted) { todayFormatted.split("-").mapNotNull { it.toIntOrNull() } }
-    val todayYear = if (todayParts.size >= 3) todayParts[0] else 2026
-    val todayMonth = if (todayParts.size >= 3) todayParts[1] else 11
-    val todayDay = if (todayParts.size >= 3) todayParts[2] else 23
-
-    var currentYear by remember { mutableStateOf(todayYear) }
-    var currentMonth by remember { mutableStateOf(todayMonth) }
-    var selectedDay by remember { mutableStateOf<Int?>(todayDay) }
+    val todayFormatted = remember { org.lenny.project.jobs.presentation.addisDate() }
+    val todayParts = remember(todayFormatted) { todayFormatted.split("-").map(String::toInt) }
+    val (todayYear, todayMonth, todayDay) = todayParts
+    val initialParts = initialDate.takeIf { org.lenny.project.jobs.presentation.validServiceDate(it) }
+        ?.split("-")?.map(String::toInt) ?: todayParts
+    var currentYear by remember { mutableStateOf(initialParts[0]) }
+    var currentMonth by remember { mutableStateOf(initialParts[1]) }
+    var selectedDay by remember { mutableStateOf<Int?>(initialParts[2]) }
 
     val monthNames = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -642,12 +663,12 @@ private fun AppDatePickerDialog(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable {
-                                    val targetMillis = when (preset) {
-                                        "Today" -> nowMillis
-                                        "Tomorrow" -> nowMillis + 86400000L
-                                        else -> nowMillis + (86400000L * 7)
+                                    val daysAhead = when (preset) {
+                                        "Today" -> 0
+                                        "Tomorrow" -> 1
+                                        else -> 7
                                     }
-                                    val formatted = formatEpochMillisToDate(targetMillis)
+                                    val formatted = org.lenny.project.jobs.presentation.addisDate(daysAhead)
                                     val p = formatted.split("-").mapNotNull { it.toIntOrNull() }
                                     if (p.size >= 3) {
                                         currentYear = p[0]
@@ -820,7 +841,7 @@ private fun AppDatePickerDialog(
 }
 
 @Composable
-private fun AppTimePickerDialog(
+internal fun AppTimePickerDialog(
     initialTimeWindow: String,
     onTimeWindowSelected: (String) -> Unit,
     onDismiss: () -> Unit
@@ -1037,23 +1058,6 @@ private fun DistrictSelectionDialog(
         },
         containerColor = surface
     )
-}
-
-private fun formatEpochMillisToDate(millis: Long): String {
-    val days = (millis / 86400000L).toInt()
-    val z = days + 719468
-    val era = (if (z >= 0) z else z - 146096) / 146097
-    val doe = z - era * 146097
-    val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
-    var y = yoe + era * 400
-    val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
-    val mp = (5 * doy + 2) / 153
-    val d = doy - (153 * mp + 2) / 5 + 1
-    val m = mp + (if (mp < 10) 3 else -9)
-    y += (if (m <= 2) 1 else 0)
-    val mm = if (m < 10) "0$m" else "$m"
-    val dd = if (d < 10) "0$d" else "$d"
-    return "$y-$mm-$dd"
 }
 
 private fun getDaysInMonth(year: Int, month: Int): Int {

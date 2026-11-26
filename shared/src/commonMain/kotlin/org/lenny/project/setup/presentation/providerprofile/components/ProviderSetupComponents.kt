@@ -3,6 +3,7 @@ package org.lenny.project.setup.presentation.providerprofile.components
 import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewModel
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,6 +14,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.setup.components.UploadedFileCard
+import org.lenny.project.utils.components.ShimmerBox
+import org.lenny.project.utils.components.ShimmerLine
 
 @Composable
 internal fun ProviderSetupFilePicker(viewModel: ProviderSetupViewModel) {
@@ -43,8 +46,7 @@ internal fun ProviderSetupStatus(
     onEvent: (ProviderSetupUiEvent) -> Unit
 ) {
     if (state.isInitializing) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text(stringResource(Res.string.provider_setup_loading))
+        ProviderSetupShimmerBlock()
     }
     ProviderErrorText(if (state.initializationFailed) ProviderSetupError.LOAD_FAILED else error)
     if (state.initializationFailed || error == ProviderSetupError.LOAD_FAILED) {
@@ -55,9 +57,21 @@ internal fun ProviderSetupStatus(
 }
 
 @Composable
+internal fun ProviderSetupShimmerBlock(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ShimmerLine(0.45f, 16.dp)
+        ShimmerBox(Modifier.fillMaxWidth().height(50.dp), RoundedCornerShape(8.dp))
+        ShimmerBox(Modifier.fillMaxWidth().height(50.dp), RoundedCornerShape(8.dp))
+    }
+}
+
+@Composable
 internal fun ProviderErrorText(error: ProviderSetupError?) {
     if (error == null) return
     val resource = when (error) {
+        ProviderSetupError.INVALID_PORTFOLIO_ENTRY -> Res.string.provider_setup_error_portfolio_entry
+        ProviderSetupError.PORTFOLIO_LIMIT -> Res.string.provider_setup_error_portfolio_limit
+        ProviderSetupError.PORTFOLIO_SAVE_UNCONFIRMED -> Res.string.provider_setup_error_portfolio_confirmation
         ProviderSetupError.INVALID_PHOTO -> Res.string.provider_setup_error_photo
         ProviderSetupError.PHOTO_READ_FAILED -> Res.string.provider_setup_error_photo_read
         ProviderSetupError.INVALID_COVERAGE -> Res.string.provider_setup_error_coverage

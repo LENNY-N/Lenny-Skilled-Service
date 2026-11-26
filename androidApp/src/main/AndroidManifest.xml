@@ -15,6 +15,7 @@
         <meta-data android:name="org.lenny.project.GOOGLE_WEB_CLIENT_ID" android:value="${googleWebClientId}" />
         <activity
             android:exported="true"
+            android:configChanges="uiMode"
             android:name=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

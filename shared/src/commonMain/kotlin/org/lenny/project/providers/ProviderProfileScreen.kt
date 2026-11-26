@@ -4,6 +4,9 @@ import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.providers_general_service_area_coverage_in_addis_ababa
 import lenny.shared.generated.resources.providers_invite_to_job
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import org.lenny.project.providers.components.ProviderWorkImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,7 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringArrayResource
+import org.lenny.project.providers.components.ProviderDetailCard
+import org.lenny.project.providers.domain.model.ProviderUpcomingSlot
+import org.lenny.project.jobs.bookingDayLabel
 import lenny.shared.generated.resources.calendar_icon
 import lenny.shared.generated.resources.calendar_icon_3
 import lenny.shared.generated.resources.call_icon
@@ -64,15 +71,46 @@ fun ProviderProfileScreen(
     provider: Provider,
     jobDraft: JobDraft? = null,
     onBack: () -> Unit,
-    onInvite: (Provider) -> Unit
+    onInvite: (Provider) -> Unit,
+    showInvite: Boolean = true,
+    showSampleContent: Boolean = true
 ) {
+    ProviderProfileContent(provider, onBack, onInvite, showInvite, showSampleContent)
+}
+
+@Composable
+internal fun ProviderProfileContent(
+    provider: Provider,
+    onBack: () -> Unit,
+    onInvite: (Provider) -> Unit,
+    showInvite: Boolean,
+    showSampleContent: Boolean = false,
+    categoryId: String? = null,
+    upcomingSlots: List<ProviderUpcomingSlot> = emptyList(),
+    availabilityExpanded: Boolean = false,
+    onToggleAvailability: (() -> Unit)? = null,
+    selectedWorkIndex: Int? = null,
+    onViewWork: (Int) -> Unit = {},
+    onDismissWork: () -> Unit = {}
+) {
+    val work = provider.previousWork.mapIndexed { index, sample ->
+        ProviderWorkItem(
+            id = index.toString(),
+            title = sample.title,
+            description = sample.description,
+            imageUrl = sample.imageUrl
+        )
+    }
+    selectedWorkIndex?.let(work::getOrNull)?.let { WorkSampleDialog(it, onDismissWork) }
+
     Scaffold(
         containerColor = background,
         topBar = {
-            TopBar(title = provider.name, onBack = onBack)
+            TopBar(title = stringResource(Res.string.public_provider_profile_title), onBack = onBack)
+
         },
         bottomBar = {
-            Surface(
+            if (showInvite) Surface(
                 color = surface,
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
@@ -97,7 +135,8 @@ fun ProviderProfileScreen(
             // Hero header
             item {ProviderProfileCard(
                     provider = provider,
-                    profilePhoto = Res.drawable.image_abebe,
+                    profilePhoto = Res.drawable.image_abebe.takeIf { showSampleContent },
+                    categoryId = categoryId,
                     modifier = Modifier.padding(horizontal = 16.dp)
 
                 )
@@ -148,7 +187,7 @@ fun ProviderProfileScreen(
             }
 
 // Upcoming Availability
-            item {ProviderAvailabilityCard(
+            if (showSampleContent) item {ProviderAvailabilityCard(
                     slots = listOf(ProviderAvailabilitySlot(
                             id = "1",
                             date = "Oct 13",
@@ -172,9 +211,23 @@ fun ProviderProfileScreen(
                 )
             }
 
+            if (!showSampleContent) {
+                item {
+                    ProviderAvailabilityCard(
+                        slots = upcomingSlots.map { it.toAvailabilityRow() },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        headerIcon = Res.drawable.calendar_icon_3,
+                        clockIcon = Res.drawable.time_icon,
+                        expanded = availabilityExpanded,
+                        onToggle = onToggleAvailability
+                    )
+                }
+            }
+
 // Qualifications & Certifications
-            item {ProviderQualificationsCard(
-                    qualifications = listOf(ProviderQualification(
+            item {
+                ProviderQualificationsCard(
+                    qualifications = if (showSampleContent) listOf(ProviderQualification(
                             id = "1",
                             title = "Sanitary Installation & Domestic Plumbing Certificate",
                             issuer = "Addis Ababa Tegbare-id Polytechnic College",
@@ -187,7 +240,14 @@ fun ProviderProfileScreen(
                             verifiedYear = null,
                             icon = Res.drawable.certificate3_icon
                         )
-                    ),
+                    ) else provider.qualifications.mapIndexed { index, qualification ->
+                        ProviderQualification(
+                            id = index.toString(),
+                            title = qualification.title,
+                            issuer = qualification.issuer,
+                            awardedYear = qualification.awardedYear
+                        )
+                    },
                     modifier = Modifier.padding(horizontal = 16.dp),
                     headerIcon = Res.drawable.certificate_icon,
                     infoIcon = Res.drawable.info_icon
@@ -196,7 +256,8 @@ fun ProviderProfileScreen(
 
 
 // Previous Work
-            item {ProviderPreviousWorkSection(
+            if (showSampleContent) item {
+                ProviderPreviousWorkSection(
                     work =previousWork,
                     onViewWork = { selectedWork ->
                         // Open work details
@@ -207,24 +268,95 @@ fun ProviderProfileScreen(
                 )
             }
 
-// Ratings & Reviews
-            if (provider.reviews.isNotEmpty()) {
-                item {
-                 ProviderReviewsSection(
-                        rating = provider.rating,
-                        reviewCount = provider.reviewCount,
-                        reviews = provider.reviews,
-                        onViewAllReviews = {
-                            // Navigate to all reviews
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp)
+            if (!showSampleContent) item {
+                if (work.isNotEmpty()) {
+                    ProviderPreviousWorkSection(
+                        work = work,
+                        onViewWork = { onViewWork(it.id.toInt()) },
+                        showSampleContent = false
                     )
+                } else {
+                    ProviderDetailCard(
+                        title = stringResource(Res.string.provider_setup_work),
+                        icon = Res.drawable.work_icon,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    ) {
+                        Text(
+                            provider.portfolioSummary ?: stringResource(Res.string.public_provider_no_previous_work),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = secondaryText
+                        )
+                    }
                 }
+            }
+
+            if (!showSampleContent && work.isNotEmpty() && !provider.portfolioSummary.isNullOrBlank()) item {
+                ProviderDetailCard(
+                    title = stringResource(Res.string.provider_setup_portfolio),
+                    icon = Res.drawable.work_icon,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) {
+                    Text(provider.portfolioSummary, style = MaterialTheme.typography.bodyMedium, color = secondaryText)
+                }
+            }
+
+            item {
+                ProviderReviewsSection(
+                    rating = provider.rating,
+                    reviewCount = provider.reviewCount,
+                    reviews = provider.reviews,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
 
             item { Spacer(Modifier.height(80.dp)) }
         }
     }
+}
+
+@Composable
+private fun WorkSampleDialog(work: ProviderWorkItem, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(work.title) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (work.imageUrl != null || work.image != null) {
+                    ProviderWorkImage(work, Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)))
+                }
+                if (work.description.isNotBlank()) Text(work.description)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.public_provider_close_work)) }
+        }
+    )
+}
+
+@Composable
+private fun ProviderUpcomingSlot.toAvailabilityRow(): ProviderAvailabilitySlot {
+    val month = localDate.substring(5, 7).toInt()
+    val day = localDate.substring(8, 10).toInt()
+    val monthNames = stringArrayResource(Res.array.public_provider_month_abbreviations)
+    val date = stringResource(Res.string.public_provider_short_date, monthNames[month - 1], day)
+    return ProviderAvailabilitySlot(
+        id = "$localDate-$startTime-$endTime",
+        date = date,
+        time = stringResource(Res.string.public_provider_time_range, formatSlotTime(startTime), formatSlotTime(endTime)),
+        description = bookingDayLabel(weekday),
+        isOpen = null
+    )
+}
+
+@Composable
+private fun formatSlotTime(time: String): String {
+    val hour = time.substringBefore(':').toInt()
+    val clockHour = (hour % 12).takeUnless { it == 0 } ?: 12
+    val format = if (hour < 12) Res.string.public_provider_time_am else Res.string.public_provider_time_pm
+    return stringResource(format, clockHour, time.substringAfter(':'))
 }
 
 val previousWork = listOf(

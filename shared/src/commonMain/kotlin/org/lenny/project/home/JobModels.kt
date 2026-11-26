@@ -39,7 +39,9 @@ data class JobDraft(
     val icon: DrawableResource= Res.drawable.plumbing_icon,
 
     val photos: List<JobPhoto> = emptyList(),
-    val aiPrefilled: Boolean = false
+    val aiPrefilled: Boolean = false,
+    val categoryId: String = "",
+    val exactLocation: String = ""
 )
 
 data class JobPhoto(
@@ -101,7 +103,16 @@ data class Provider(
     val experienceYears: Int = 0,
     val availableTomorrow: Boolean = false,
     val availableThisWeekend: Boolean = false,
-    val flexibleAvailability: Boolean = false
+    val flexibleAvailability: Boolean = false,
+    val bookingHours: List<org.lenny.project.jobs.domain.model.ProviderBookingHours> = emptyList(),
+    val profilePhotoUrl: String? = null,
+    val profilePhotoPath: String? = null,
+    val hasPublicName: Boolean = true,
+    val publicDistrict: String? = null,
+    val portfolioSummary: String? = null,
+    val qualifications: List<org.lenny.project.setup.domain.model.ProviderQualification> = emptyList(),
+    val previousWork: List<org.lenny.project.setup.domain.model.ProviderPreviousWork> = emptyList(),
+    val mainCategories: List<org.lenny.project.providers.domain.model.ProviderMainCategory> = emptyList()
 )
 
 data class ProviderReview(
@@ -158,7 +169,9 @@ data class Proposal(
     val submittedTimeAgo: String = receivedAt,
     val postedTimeAgo: String = "Posted 2 hours ago",
     val isOpenForProposals: Boolean = true,
-    val isExpanded: Boolean = false
+    val isExpanded: Boolean = false,
+    val priceText: String = proposedPrice.toString(),
+    val canAccept: Boolean = true
 )
 
 // ─── Active Job / Status Models ───────────────────────────────────────────────

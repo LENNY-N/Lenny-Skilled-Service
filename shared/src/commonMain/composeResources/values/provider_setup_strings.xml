@@ -6,7 +6,7 @@
     <string name="provider_setup_experience_intro">Showcase your background, trade credentials, and past work so customers can get to know your services.</string>
     <string name="provider_setup_experience_skip">Skip for Now</string>
     <string name="provider_setup_cv_title">CV / Resume</string>
-    <string name="provider_setup_cv_intro">Add a CV or resume with more about your professional experience.</string>
+    <string name="provider_setup_cv_intro">You can attach a CV or résumé as private verification evidence.</string>
     <string name="provider_setup_cv_format">PDF, JPG, or PNG up to 5 MB</string>
     <string name="provider_setup_experience_files_hint">Files are sent when you submit verification. Select them again if you restart the app before submitting.</string>
     <string name="provider_setup_qualifications_intro">Add relevant certificates, training, or trade qualifications.</string>
@@ -58,7 +58,7 @@
     <string name="provider_setup_saturday">Saturday</string>
     <string name="provider_setup_sunday">Sunday</string>
     <string name="provider_setup_portfolio">Portfolio Summary</string>
-    <string name="provider_setup_portfolio_hint">Experience text is saved in your professional profile. Structured qualifications and previous work are also kept as a local draft on this device.</string>
+    <string name="provider_setup_portfolio_hint">This overview appears on your public profile. Qualifications and previous work appear in their own sections.</string>
     <string name="provider_setup_qualifications">Certifications &amp; Qualifications</string>
     <string name="provider_setup_add_qualification">Add Qualification</string>
     <string name="provider_setup_qualification_title">Qualification</string>
@@ -120,4 +120,10 @@
     <string name="provider_setup_error_photo">Select a JPG or PNG image up to 5 MB.</string>
     <string name="provider_setup_error_photo_read">Unable to open the photo. Please choose another image.</string>
     <string name="provider_setup_error_coverage">Select your service coverage. Use All Addis Ababa or choose fewer districts if the coverage text is too long.</string>
+    <string name="provider_setup_awarded_year_optional">Awarded year (optional)</string>
+    <string name="provider_setup_work_image_url_optional">Public work photo URL (optional)</string>
+    <string name="provider_setup_work_image_url_hint">Use a hosted HTTPS image for your public profile. File attachments are submitted privately for verification.</string>
+    <string name="provider_setup_error_portfolio_entry">Check the text length, awarded year, or HTTPS photo URL.</string>
+    <string name="provider_setup_error_portfolio_limit">You can add up to 20 qualifications and 20 work samples.</string>
+    <string name="provider_setup_error_portfolio_confirmation">Couldn’t confirm that your portfolio was saved. Your entries are ready to retry.</string>
 </resources>

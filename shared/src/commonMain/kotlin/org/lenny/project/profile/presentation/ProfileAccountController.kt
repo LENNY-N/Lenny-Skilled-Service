@@ -31,10 +31,12 @@ data class ProfileAccountUiState(
     val categoryOptions: List<ProviderSetupCategory> = emptyList(),
     val availability: ProfileSection<ProviderWeeklyAvailability> = ProfileSection(),
     val photo: ProfileSection<ByteArray> = ProfileSection(),
-    val isDownloading: Boolean = false
+    val isDownloading: Boolean = false,
+    val isDeletingAccount: Boolean = false,
+    val deleteAccountError: ProfileError? = null
 ) {
     val hasUnsavedChanges get() = preferences.isDirty || categories.isDirty || availability.isDirty
-    val isBusy get() = preferences.isSaving || verification.isSaving || categories.isSaving || availability.isSaving || photo.isSaving || isDownloading
+    val isBusy get() = preferences.isSaving || verification.isSaving || categories.isSaving || availability.isSaving || photo.isSaving || isDownloading || isDeletingAccount
 }
 
 sealed interface ProfileAccountUiEvent {
@@ -51,12 +53,15 @@ sealed interface ProfileAccountUiEvent {
     data class DownloadEvidence(val evidence: ProfileEvidence) : ProfileAccountUiEvent
     data object DocumentFailed : ProfileAccountUiEvent
     data object Discard : ProfileAccountUiEvent
+    data object DeleteAccount : ProfileAccountUiEvent
+    data object ClearDeleteAccountError : ProfileAccountUiEvent
 }
 
 sealed interface ProfileAccountEffect {
     data object Saved : ProfileAccountEffect
     data class PhotoUpdated(val bytes: ByteArray) : ProfileAccountEffect
     data class Downloaded(val fileName: String, val bytes: ByteArray) : ProfileAccountEffect
+    data object AccountDeleted : ProfileAccountEffect
 }
 
 /** Owned by the role's ViewModel and cancelled with its scope. Never changes setup progress. */
@@ -141,6 +146,8 @@ class ProfileAccountController(
                 categories = it.categories.copy(draft = it.categories.original, error = null),
                 availability = it.availability.copy(draft = it.availability.original, error = null),
                 photo = ProfileSection()) }
+            ProfileAccountUiEvent.DeleteAccount -> deleteAccount()
+            ProfileAccountUiEvent.ClearDeleteAccountError -> state.update { it.copy(deleteAccountError = null) }
         }
     }
 
@@ -271,6 +278,27 @@ class ProfileAccountController(
                         )
                     )
                 }
+            }
+        }
+    }
+
+    private fun deleteAccount() {
+        if (state.value.isDeletingAccount) return
+        state.update { it.copy(isDeletingAccount = true, deleteAccountError = null) }
+        scope.launch {
+            try {
+                repository.deleteAccount()
+                state.update { it.copy(isDeletingAccount = false) }
+                effectChannel.send(ProfileAccountEffect.AccountDeleted)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val error = if (e is ProfileRequestException && e.status in setOf(404, 405, 501, 503)) {
+                    ProfileError.UNAVAILABLE
+                } else {
+                    ProfileError.DELETE_FAILED
+                }
+                state.update { it.copy(isDeletingAccount = false, deleteAccountError = error) }
             }
         }
     }

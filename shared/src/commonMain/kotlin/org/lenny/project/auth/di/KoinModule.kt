@@ -3,6 +3,7 @@ package org.lenny.project.auth.di
 import org.lenny.project.core.db.LennyDatabase
 import org.lenny.project.home.di.homeModule
 import org.lenny.project.language.di.languageModule
+import org.lenny.project.theme.di.themeModule
 import org.lenny.project.navigation.session.MainActivityViewModel
 import org.lenny.project.navigation.session.MainSessionStore
 import org.lenny.project.profile.di.profileModule
@@ -36,6 +37,7 @@ fun initializeKoin(
             homeModule,
             profileModule,
             languageModule,
+            themeModule,
             sessionStoreModule,
         )
     }

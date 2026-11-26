@@ -242,6 +242,34 @@ class ProfileManagementTest {
             assertEquals(3, calls)
         } finally { client.close() }
     }
+
+    @Test fun verificationMapsOnboardingAndProfileEvidenceTypes() {
+        val verification = ProfileVerification(
+            status = "PENDING",
+            evidence = listOf(
+                ProfileEvidence("1", "resume.pdf", "CV"),
+                ProfileEvidence("2", "trade-cert.pdf", "QUALIFICATION"),
+                ProfileEvidence("3", "extra-cert.png", "certificate"),
+                ProfileEvidence("4", "work-1.jpg", "WORK_PHOTO"),
+                ProfileEvidence("5", "work-2.jpg", "portfolio"),
+                ProfileEvidence("6", "id.jpg", "national-id")
+            )
+        )
+        assertEquals("resume.pdf", verification.cvDocument?.fileName)
+        assertEquals(listOf("trade-cert.pdf", "extra-cert.png"), verification.certificates.map { it.fileName })
+        assertEquals(listOf("work-1.jpg", "work-2.jpg"), verification.portfolioItems.map { it.fileName })
+        assertEquals("id.jpg", verification.identityDocument?.fileName)
+
+        val withoutExplicitId = ProfileVerification(
+            status = "PENDING",
+            evidence = listOf(
+                ProfileEvidence("1", "resume.pdf", "CV"),
+                ProfileEvidence("2", "trade-cert.pdf", "QUALIFICATION"),
+                ProfileEvidence("3", "work-1.jpg", "WORK_PHOTO")
+            )
+        )
+        assertNull(withoutExplicitId.identityDocument)
+    }
 }
 
 internal class ProfileSession : SessionManager {
@@ -298,4 +326,7 @@ private class AccountFake : ProfileAccountRepository {
     override suspend fun saveCategories(ids: Set<String>): Set<String> { categoryWrites++; return ids }
     override suspend fun getAvailability() = ProviderWeeklyAvailability()
     override suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability { availabilityWrites++; return availability }
+    override suspend fun updateProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String): ByteArray = bytes
+    override suspend fun getProfilePhoto(): ByteArray? = null
+    override suspend fun deleteAccount() {}
 }

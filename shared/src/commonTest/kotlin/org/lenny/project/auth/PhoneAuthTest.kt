@@ -314,6 +314,11 @@ private abstract class BasePhoneRepository : AuthRepository {
     override suspend fun login(email: String, password: String): LoginResult = error("Unexpected email login")
     override suspend fun loginWithGoogle(idToken: String, requestedRole: AccountRole?): LoginResult = error("Unexpected Google login")
     override suspend fun restoreSession(): User? = null
+    override suspend fun requestPhoneCode(phone: String, isSignUp: Boolean, requestedRole: AccountRole?): PhoneCodeResult = error("Unexpected requestPhoneCode")
+    override suspend fun verifyPhoneCode(challengeId: String, code: String): PhoneVerificationResult = error("Unexpected verifyPhoneCode")
+    override suspend fun registerWithVerifiedPhone(verificationToken: String, role: AccountRole): LoginResult = error("Unexpected registerWithVerifiedPhone")
+    override suspend fun loginWithVerifiedPhone(verificationToken: String): LoginResult = error("Unexpected loginWithVerifiedPhone")
+    override suspend fun authenticateWithPhone(challengeId: String, code: String): PhoneAuthenticationResult = error("Unexpected authenticateWithPhone")
 }
 
 private class PhoneRepository : BasePhoneRepository() {
@@ -342,9 +347,7 @@ private class PhoneRepository : BasePhoneRepository() {
         return verifyResult
     }
     override suspend fun verifyPhoneCode(challengeId: String, code: String): PhoneVerificationResult {
-        val result = verifyPhoneCodeResult
-        if (result != null) return result
-        return super.verifyPhoneCode(challengeId, code)
+        return verifyPhoneCodeResult ?: error("Unexpected verifyPhoneCode")
     }
     override suspend fun registerWithVerifiedPhone(verificationToken: String, role: AccountRole): LoginResult {
         registerCalls += verificationToken to role

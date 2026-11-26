@@ -36,7 +36,7 @@ fun ProviderRatingSummary(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(
-            modifier = Modifier.width(105.dp),
+            modifier = if (ratingCounts.isEmpty()) Modifier.fillMaxWidth() else Modifier.width(105.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -58,7 +58,7 @@ fun ProviderRatingSummary(
                 color = secondaryText
             )
         }
-RatingDistribution(
+        if (ratingCounts.isNotEmpty()) RatingDistribution(
             ratingCounts = ratingCounts,
             modifier = Modifier.weight(0.4f)
         )

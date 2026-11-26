@@ -7,6 +7,7 @@
     <string name="edit_profile_phone_number">PHONE NUMBER</string>
     <string name="edit_profile_email_address">EMAIL ADDRESS</string>
     <string name="edit_profile_location">LOCATION</string>
+    <string name="edit_profile_service_area">SERVICE AREA</string>
     <string name="edit_profile_replace_if_expired">Replace if Expired</string>
     <string name="edit_profile_not_configured">Not configured</string>
     <string name="edit_profile_professional_information">Professional Information</string>
@@ -61,4 +62,12 @@
     <string name="edit_profile_chevron">›</string>
     <string name="edit_profile_log_out">Log Out</string>
     <string name="edit_profile_end_current_session">End current session</string>
+    <string name="edit_profile_delete_account">Delete Account</string>
+    <string name="edit_profile_delete_account_hint">Permanently delete your account</string>
+    <string name="profile_delete_account_title">Delete Account</string>
+    <string name="profile_delete_account_body">Are you sure you want to permanently delete your account? This action cannot be undone.</string>
+    <string name="profile_delete_account_confirm">Delete</string>
+    <string name="profile_delete_account_cancel">Cancel</string>
+    <string name="profile_delete_account_deleting">Deleting account…</string>
+    <string name="profile_delete_account_failed">Unable to delete your account. Please try again.</string>
 </resources>

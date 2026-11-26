@@ -16,6 +16,7 @@ interface CustomerProfileRepository {
 interface ProviderProfileRepository {
     suspend fun getProfile(): ProviderProfessionalProfile
     suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile
+    suspend fun getDistricts(): List<ServiceArea> = emptyList()
 }
 
 enum class ProfileRole { CUSTOMER, PROVIDER }
@@ -31,11 +32,25 @@ data class ProfileEvidence(val id: String, val fileName: String, val type: Strin
 data class ProfileVerification(val status: String, val evidence: List<ProfileEvidence>) {
     val identityDocument: ProfileEvidence?
         get() = evidence.firstOrNull { it.type in setOf("national-id", "passport", "kebele-id", "identity-front") }
-            ?: evidence.firstOrNull { !it.type.equals("cv", ignoreCase = true) && !it.type.equals("certificate", ignoreCase = true) }
+            ?: evidence.firstOrNull {
+                !it.type.equals("cv", ignoreCase = true) &&
+                    !it.type.equals("certificate", ignoreCase = true) &&
+                    !it.type.equals("qualification", ignoreCase = true) &&
+                    !it.type.equals("work_photo", ignoreCase = true) &&
+                    !it.type.equals("portfolio", ignoreCase = true)
+            }
     val cvDocument: ProfileEvidence?
         get() = evidence.firstOrNull { it.type.equals("cv", ignoreCase = true) }
     val certificates: List<ProfileEvidence>
-        get() = evidence.filter { it.type.equals("certificate", ignoreCase = true) }
+        get() = evidence.filter {
+            it.type.equals("certificate", ignoreCase = true) ||
+                it.type.equals("qualification", ignoreCase = true)
+        }
+    val portfolioItems: List<ProfileEvidence>
+        get() = evidence.filter {
+            it.type.equals("work_photo", ignoreCase = true) ||
+                it.type.equals("portfolio", ignoreCase = true)
+        }
 }
 
 /** Operations shared by the profile area, independent of onboarding progress. */
@@ -52,6 +67,7 @@ interface ProfileAccountRepository {
     suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability
     suspend fun updateProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String): ByteArray
     suspend fun getProfilePhoto(): ByteArray?
+    suspend fun deleteAccount()
 }
 
 class ProfileRequestException(val status: Int) : Exception("Profile request failed ($status)")

@@ -1,6 +1,7 @@
 package org.lenny.project.providers.components
 
 import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.public_provider_awarded_year
 import lenny.shared.generated.resources.providers_awarded_value
 import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
@@ -65,12 +66,20 @@ fun ProviderQualificationRow(
                 lineHeight = 16.sp
             )
 
-            Text(
+            if (qualification.issuer.isNotBlank()) Text(
                 text = qualification.issuer,
                 fontSize = 10.sp,
                 color = secondaryText,
                 lineHeight = 14.sp
             )
+
+            qualification.awardedYear?.let { year ->
+                Text(
+                    text = stringResource(Res.string.public_provider_awarded_year, year),
+                    fontSize = 11.sp,
+                    color = secondaryText
+                )
+            }
 
             qualification.verifiedYear?.let { year ->
                 Text(

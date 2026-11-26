@@ -21,6 +21,8 @@ import org.lenny.project.auth.domain.validation.isValidEmail
 import org.lenny.project.setup.domain.model.*
 import org.lenny.project.setup.domain.repository.ProviderSetupRepository
 
+private val hostedWorkPhoto = Regex("""https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?#][^\s]*)?""", RegexOption.IGNORE_CASE)
+
 class ProviderSetupViewModel(
     private val repository: ProviderSetupRepository,
     private val sessionManager: SessionManager
@@ -171,9 +173,7 @@ class ProviderSetupViewModel(
                                 error = null
                             ),
                             experience = state.experience.copy(
-                                draft = if (draft == ProviderExperienceDraft()) {
-                                    ProviderExperienceDraft(summary = profile?.portfolioSummary.orEmpty())
-                                } else draft
+                                draft = profile?.restoreExperience(draft) ?: draft
                             )
                         )
                     }
@@ -450,6 +450,7 @@ class ProviderSetupViewModel(
                     editingQualificationIndex = null,
                     qualificationTitle = "",
                     qualificationIssuer = "",
+                    qualificationYear = "",
                     attachmentEditor = if (event.show) attachmentEditor(ProviderDocumentKind.QUALIFICATION) else null,
                     error = null
                 )
@@ -459,20 +460,24 @@ class ProviderSetupViewModel(
                     editingWorkIndex = null,
                     workTitle = "",
                     workDescription = "",
+                    workImageUrl = "",
                     attachmentEditor = if (event.show) attachmentEditor(ProviderDocumentKind.WORK_PHOTO) else null,
                     error = null
                 )
 
                 is ProviderSetupUiEvent.QualificationTitleChanged -> old.copy(qualificationTitle = event.value)
                 is ProviderSetupUiEvent.QualificationIssuerChanged -> old.copy(qualificationIssuer = event.value)
+                is ProviderSetupUiEvent.QualificationYearChanged -> old.copy(qualificationYear = event.value)
                 is ProviderSetupUiEvent.WorkTitleChanged -> old.copy(workTitle = event.value)
                 is ProviderSetupUiEvent.WorkDescriptionChanged -> old.copy(workDescription = event.value)
+                is ProviderSetupUiEvent.WorkImageUrlChanged -> old.copy(workImageUrl = event.value)
                 is ProviderSetupUiEvent.EditQualification -> old.draft.qualifications.getOrNull(
                     event.index
                 )?.let {
                     old.copy(
                         showQualificationForm = true, editingQualificationIndex = event.index,
                         qualificationTitle = it.title, qualificationIssuer = it.issuer,
+                        qualificationYear = it.awardedYear?.toString().orEmpty(),
                         attachmentEditor = attachmentEditor(ProviderDocumentKind.QUALIFICATION, event.index),
                         error = null
                     )
@@ -482,44 +487,14 @@ class ProviderSetupViewModel(
                     old.copy(
                         showWorkForm = true, editingWorkIndex = event.index,
                         workTitle = it.title, workDescription = it.description,
+                        workImageUrl = it.imageUrl.orEmpty(),
                         attachmentEditor = attachmentEditor(ProviderDocumentKind.WORK_PHOTO, event.index),
                         error = null
                     )
                 } ?: old
 
-                ProviderSetupUiEvent.AddQualification -> if (old.qualificationTitle.isBlank()) old.copy(
-                    error = ProviderSetupError.REQUIRED_FIELDS
-                ) else old.copy(
-                    draft = old.draft.copy(
-                        qualifications = old.draft.qualifications.toMutableList().also {
-                            val item = ProviderQualification(
-                                old.qualificationTitle.trim(),
-                                old.qualificationIssuer.trim()
-                            )
-                            val index = old.editingQualificationIndex
-                            if (index != null && index in it.indices) it[index] = item else it.add(
-                                item
-                            )
-                        }.toList()
-                    ),
-                    qualificationTitle = "",
-                    qualificationIssuer = "",
-                    showQualificationForm = false,
-                    editingQualificationIndex = null,
-                    attachmentEditor = null,
-                    error = null
-                )
-
-                ProviderSetupUiEvent.AddWork -> if (old.workTitle.isBlank()) old.copy(error = ProviderSetupError.REQUIRED_FIELDS) else old.copy(
-                    draft = old.draft.copy(work = old.draft.work.toMutableList().also {
-                        val item =
-                            ProviderPreviousWork(old.workTitle.trim(), old.workDescription.trim())
-                        val index = old.editingWorkIndex
-                        if (index != null && index in it.indices) it[index] = item else it.add(item)
-                    }.toList()),
-                    workTitle = "", workDescription = "", showWorkForm = false, editingWorkIndex = null,
-                    attachmentEditor = null, error = null
-                )
+                ProviderSetupUiEvent.AddQualification -> old.saveQualification()
+                ProviderSetupUiEvent.AddWork -> old.saveWorkSample()
 
                 is ProviderSetupUiEvent.RemoveExperienceAttachment -> old.copy(
                     attachmentEditor = old.attachmentEditor?.let { editor ->
@@ -536,10 +511,10 @@ class ProviderSetupViewModel(
                 else -> old
             }
             val updatedFiles = when (event) {
-                ProviderSetupUiEvent.AddQualification -> if (old.qualificationTitle.isNotBlank()) {
+                ProviderSetupUiEvent.AddQualification -> if (updated.error == null) {
                     commitAttachments(files, old.attachmentEditor, ProviderDocumentKind.QUALIFICATION, old.draft.qualifications.size)
                 } else files
-                ProviderSetupUiEvent.AddWork -> if (old.workTitle.isNotBlank()) {
+                ProviderSetupUiEvent.AddWork -> if (updated.error == null) {
                     commitAttachments(files, old.attachmentEditor, ProviderDocumentKind.WORK_PHOTO, old.draft.work.size)
                 } else files
                 is ProviderSetupUiEvent.RemoveQualification -> if (event.index in old.draft.qualifications.indices) {
@@ -552,6 +527,63 @@ class ProviderSetupViewModel(
             }
             state.copy(experience = updated, verification = state.verification.copy(supportingDocuments = updatedFiles))
         }
+    }
+
+    private fun ProviderExperienceState.saveQualification(): ProviderExperienceState {
+        val title = qualificationTitle.trim()
+        val issuer = qualificationIssuer.trim()
+        val yearText = qualificationYear.trim()
+        val year = yearText.toIntOrNull()
+        if (title.isEmpty()) return copy(error = ProviderSetupError.REQUIRED_FIELDS)
+        if (title.length > 160 || issuer.length > 160 || yearText.isNotEmpty() && (year == null || year !in 1900..9999)) {
+            return copy(error = ProviderSetupError.INVALID_PORTFOLIO_ENTRY)
+        }
+        if (editingQualificationIndex == null && draft.qualifications.size >= 20) {
+            return copy(error = ProviderSetupError.PORTFOLIO_LIMIT)
+        }
+        val qualifications = draft.qualifications.toMutableList()
+        val item = ProviderQualification(title, issuer, year)
+        val index = editingQualificationIndex
+        if (index == null) qualifications.add(item) else qualifications[index] = item
+        return copy(
+            draft = draft.copy(qualifications = qualifications.toList()),
+            qualificationTitle = "",
+            qualificationIssuer = "",
+            qualificationYear = "",
+            showQualificationForm = false,
+            editingQualificationIndex = null,
+            attachmentEditor = null,
+            error = null
+        )
+    }
+
+    private fun ProviderExperienceState.saveWorkSample(): ProviderExperienceState {
+        val title = workTitle.trim()
+        val description = workDescription.trim()
+        val imageUrl = workImageUrl.trim().ifBlank { null }
+        if (title.isEmpty()) return copy(error = ProviderSetupError.REQUIRED_FIELDS)
+        if (title.length > 160 || description.length > 2000 ||
+            imageUrl != null && (imageUrl.length > 2048 || !hostedWorkPhoto.matches(imageUrl))
+        ) {
+            return copy(error = ProviderSetupError.INVALID_PORTFOLIO_ENTRY)
+        }
+        if (editingWorkIndex == null && draft.work.size >= 20) {
+            return copy(error = ProviderSetupError.PORTFOLIO_LIMIT)
+        }
+        val work = draft.work.toMutableList()
+        val item = ProviderPreviousWork(title, description, imageUrl)
+        val index = editingWorkIndex
+        if (index == null) work.add(item) else work[index] = item
+        return copy(
+            draft = draft.copy(work = work.toList()),
+            workTitle = "",
+            workDescription = "",
+            workImageUrl = "",
+            showWorkForm = false,
+            editingWorkIndex = null,
+            attachmentEditor = null,
+            error = null
+        )
     }
 
     private fun commitAttachments(
@@ -631,7 +663,9 @@ class ProviderSetupViewModel(
         val request = ProviderProfessionalProfile(
             form.fullName.trim(), form.email.trim(), phone, years, effectiveSkills,
             coverageText, form.pricingSummary.trim(), form.bio.trim(),
-            state.experience.draft.portfolioSummary().takeIf(String::isNotBlank)
+            portfolioSummary = confirmedProfile?.portfolioSummary,
+            qualifications = confirmedProfile?.qualifications,
+            previousWork = confirmedProfile?.previousWork
         )
         if ((request.portfolioSummary?.length ?: 0) > 4000) {
             profileError(ProviderSetupError.SUMMARY_TOO_LONG); return
@@ -762,16 +796,37 @@ class ProviderSetupViewModel(
         if (profile == null) {
             _uiState.update { it.copy(experience = it.experience.copy(error = ProviderSetupError.PROFILE_REQUIRED)) }; return
         }
-        val summary = state.experience.draft.portfolioSummary()
+        val draft = state.experience.draft
+        val summary = draft.summary.trim()
+        if (draft.qualifications.size > 20 || draft.work.size > 20) {
+            _uiState.update { it.copy(experience = it.experience.copy(error = ProviderSetupError.PORTFOLIO_LIMIT)) }
+            return
+        }
         if (summary.length > 4000) {
             _uiState.update { it.copy(experience = it.experience.copy(error = ProviderSetupError.SUMMARY_TOO_LONG)) }; return
         }
         _uiState.update { it.copy(experience = it.experience.copy(isSaving = true, error = null)) }
         viewModelScope.launch {
             try {
-                val request = profile.copy(portfolioSummary = summary.takeIf(String::isNotBlank))
-                if (request != confirmedProfile) confirmedProfile = repository.saveProfile(request)
-                repository.saveExperienceDraft(state.experience.draft)
+                val request = profile.copy(
+                    portfolioSummary = summary,
+                    qualifications = draft.qualifications,
+                    previousWork = draft.work
+                )
+                if (request != confirmedProfile) {
+                    val saved = repository.saveProfile(request)
+                    if (saved.portfolioSummary.orEmpty() != summary ||
+                        saved.qualifications.orEmpty() != draft.qualifications ||
+                        saved.previousWork.orEmpty() != draft.work
+                    ) {
+                        _uiState.update {
+                            it.copy(experience = it.experience.copy(error = ProviderSetupError.PORTFOLIO_SAVE_UNCONFIRMED))
+                        }
+                        return@launch
+                    }
+                    confirmedProfile = saved
+                }
+                repository.saveExperienceDraft(draft.copy(summary = summary))
                 repository.saveProgress(ProviderSetupStep.VERIFICATION)
                 navigate(ProviderSetupStep.VERIFICATION)
             } catch (e: CancellationException) {

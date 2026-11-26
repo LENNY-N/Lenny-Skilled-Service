@@ -96,9 +96,12 @@ fun ActiveJobScaffold(
     issueDescription: String = "",
     conditions: String = "",
     landmark: String = "",
+    generalArea: String = "",
+    durationLabel: String? = null,
 
     // Optional photo and customer metadata
     personPhoto: Painter? = null,
+    avatarContent: (@Composable () -> Unit)? = null,
     customerSubtitle: String = stringResource(Res.string.auth_customer),
 
     // Bottom navigation callback
@@ -175,7 +178,8 @@ fun ActiveJobScaffold(
                         job.provider.trade
                     else
                         customerSubtitle,
-                    photo = personPhoto
+                    photo = personPhoto,
+                    avatarContent = avatarContent
                 )
             }
 
@@ -191,7 +195,8 @@ fun ActiveJobScaffold(
                     job = job,
                     isCustomer = isCustomer,
                     issueDescription = issueDescription,
-                    conditions = conditions
+                    conditions = conditions,
+                    durationLabel = durationLabel
                 )
             }
 
@@ -206,6 +211,7 @@ fun ActiveJobScaffold(
 
                 ActiveJobLocationCard(
                     address = job.address,
+                    generalArea = generalArea,
                     landmark = landmark
                 )
             }
@@ -295,19 +301,24 @@ private fun ActiveJobTitleCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                color = softSurface,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text(
-                    text = "$category · $specialization",
-                    modifier = Modifier.padding(
-                        horizontal = 9.dp,
-                        vertical = 5.dp
-                    ),
-                    fontSize = 10.sp,
-                    color = secondaryText
-                )
+            val categoryLabel = listOf(category, specialization)
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+            if (categoryLabel.isNotBlank()) {
+                Surface(
+                    color = softSurface,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        text = categoryLabel,
+                        modifier = Modifier.padding(
+                            horizontal = 9.dp,
+                            vertical = 5.dp
+                        ),
+                        fontSize = 10.sp,
+                        color = secondaryText
+                    )
+                }
             }
 
             Spacer(Modifier.weight(1f))
@@ -478,7 +489,8 @@ private fun ActiveJobProgressCard(
 private fun ActiveJobPersonCard(
     name: String,
     subtitle: String,
-    photo: Painter? = null
+    photo: Painter? = null,
+    avatarContent: (@Composable () -> Unit)? = null
 ) {
     ActiveJobCard {
         Row(
@@ -492,7 +504,9 @@ private fun ActiveJobPersonCard(
                     .background(tealTint),
                 contentAlignment = Alignment.Center
             ) {
-                if (photo != null) {
+                if (avatarContent != null) {
+                    avatarContent()
+                } else if (photo != null) {
                     Image(
                         painter = photo,
                         contentDescription = name,
@@ -519,11 +533,13 @@ private fun ActiveJobPersonCard(
                     color = text
                 )
 
-                Text(
-                    text = subtitle,
-                    fontSize = 11.sp,
-                    color = secondaryText
-                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = secondaryText
+                    )
+                }
             }
         }
     }
@@ -534,7 +550,8 @@ private fun AgreedServiceDetailsCard(
     job: ActiveJob,
     isCustomer: Boolean,
     issueDescription: String,
-    conditions: String
+    conditions: String,
+    durationLabel: String? = null
 ) {
     ActiveJobCard {
         if (issueDescription.isNotBlank()) {
@@ -588,7 +605,8 @@ private fun AgreedServiceDetailsCard(
                 label = if (isCustomer)
                     stringResource(Res.string.jobs_expected_duration)
                 else stringResource(Res.string.jobs_duration),
-                value = pluralStringResource(Res.plurals.ui_duration_hours, job.estimatedHours, job.estimatedHours),
+                value = durationLabel?.takeIf { it.isNotBlank() }
+                    ?: pluralStringResource(Res.plurals.ui_duration_hours, job.estimatedHours, job.estimatedHours),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -683,7 +701,8 @@ private fun ActiveJobDetailTile(
 @Composable
 private fun ActiveJobLocationCard(
     address: String,
-    landmark: String
+    generalArea: String = "",
+    landmark: String = ""
 ) {
     ActiveJobCard {
         Row(
@@ -718,11 +737,13 @@ private fun ActiveJobLocationCard(
                     color = text
                 )
 
-                Text(
-                    text = "Sub-city Bole, Addis Ababa",
-                    fontSize = 11.sp,
-                    color = secondaryText
-                )
+                if (generalArea.isNotBlank() && generalArea != address) {
+                    Text(
+                        text = generalArea,
+                        fontSize = 11.sp,
+                        color = secondaryText
+                    )
+                }
             }
         }
 

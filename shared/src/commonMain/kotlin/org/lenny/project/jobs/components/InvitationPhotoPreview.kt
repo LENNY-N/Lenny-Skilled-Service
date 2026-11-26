@@ -8,7 +8,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.painter.Painter
+import coil3.compose.rememberAsyncImagePainter
+import org.jetbrains.compose.resources.painterResource
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.second_camera_icon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,7 +23,6 @@ import org.lenny.project.theme.surface
 @Composable
 fun InvitationPhotoPreview(
     photo: JobPhoto,
-    painter: Painter,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -35,7 +37,8 @@ fun InvitationPhotoPreview(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Image(
-                painter = painter,
+                painter = photo.bytes?.let { rememberAsyncImagePainter(it) }
+                    ?: painterResource(photo.drawableResource ?: Res.drawable.second_camera_icon),
                 contentDescription = photo.label,
                 modifier = Modifier
                     .fillMaxWidth()

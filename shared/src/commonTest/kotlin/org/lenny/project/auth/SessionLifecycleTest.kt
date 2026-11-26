@@ -30,6 +30,11 @@ import org.lenny.project.setup.ProviderSetupMemoryAppPreferences
 import org.lenny.project.setup.ProviderSetupMemoryPreferences
 import org.lenny.project.setup.TestPreferences
 import org.lenny.project.setup.domain.repository.CustomerSetupRepositoryImpl
+import org.lenny.project.core.db.CategoryDao
+import org.lenny.project.core.db.CategoryEntity
+import org.lenny.project.core.db.DistrictDao
+import org.lenny.project.core.db.DistrictEntity
+import kotlinx.coroutines.flow.flowOf
 import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -297,7 +302,7 @@ class SessionLifecycleTest {
                 val store = MainSessionStore(
                     session, ProviderSetupMemoryAppPreferences(), langCache,
                     TestPreferences().apply { pending = false }, ProviderSetupMemoryPreferences(),
-                    accounts, langRepo, storeScope
+                    accounts, langRepo, service, FakeCategoryDao(), FakeDistrictDao(), storeScope
                 )
                 try {
                     advanceUntilIdle()
@@ -335,7 +340,7 @@ class SessionLifecycleTest {
                 store = MainSessionStore(
                     session, ProviderSetupMemoryAppPreferences(), langCache,
                     TestPreferences().apply { pending = false }, ProviderSetupMemoryPreferences(),
-                    accounts, langRepo, storeScope
+                    accounts, langRepo, service, FakeCategoryDao(), FakeDistrictDao(), storeScope
                 )
                 try {
                     runCurrent()
@@ -379,4 +384,20 @@ internal class ObservableSessionStorage : SecureTokenStorage {
         user = null
         sessionState.value = SessionState.Unauthenticated
     }
+}
+
+private class FakeCategoryDao : CategoryDao {
+    private val categories = mutableListOf<CategoryEntity>()
+    override fun observeAll(): kotlinx.coroutines.flow.Flow<List<CategoryEntity>> = flowOf(categories)
+    override suspend fun getAll(): List<CategoryEntity> = categories
+    override suspend fun upsertAll(categories: List<CategoryEntity>) { this.categories.addAll(categories) }
+    override suspend fun deleteAll() { categories.clear() }
+}
+
+private class FakeDistrictDao : DistrictDao {
+    private val districts = mutableListOf<DistrictEntity>()
+    override fun observeAll(): kotlinx.coroutines.flow.Flow<List<DistrictEntity>> = flowOf(districts)
+    override suspend fun getAll(): List<DistrictEntity> = districts
+    override suspend fun upsertAll(districts: List<DistrictEntity>) { this.districts.addAll(districts) }
+    override suspend fun deleteAll() { districts.clear() }
 }

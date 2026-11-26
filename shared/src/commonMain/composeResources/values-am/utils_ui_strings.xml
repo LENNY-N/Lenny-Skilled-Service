@@ -1,4 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="utils_service_onboarding">የአገልግሎት ዝግጅት</string>
+    <string name="utils_just_now">አሁን</string>
 </resources>

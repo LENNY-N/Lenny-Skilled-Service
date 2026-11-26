@@ -10,7 +10,7 @@ import org.lenny.project.language.domain.AppLanguage
 
 // Static locals invalidate the resource-reading subtree while retaining its
 // remember/saveable/navigation state. A locale key around the app would reset it.
-private val LocalResourceLocale = staticCompositionLocalOf { AppLanguage.ENGLISH }
+internal val LocalResourceLocale = staticCompositionLocalOf { AppLanguage.ENGLISH }
 
 @Composable
 fun AppLanguageEnvironment(

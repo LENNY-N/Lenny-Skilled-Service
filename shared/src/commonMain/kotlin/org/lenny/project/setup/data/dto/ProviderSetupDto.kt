@@ -2,6 +2,9 @@ package org.lenny.project.setup.data.dto
 
 import kotlinx.serialization.Serializable
 import org.lenny.project.setup.domain.model.ProviderWeekday
+import org.lenny.project.setup.domain.model.ProviderPreviousWork
+import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
+import org.lenny.project.setup.domain.model.ProviderQualification
 
 // Identity fields are the agreed frontend contract for the pending backend update.
 @Serializable
@@ -14,7 +17,9 @@ internal data class ProviderProfileRequest(
     val serviceArea: String,
     val pricingSummary: String,
     val professionalDescription: String,
-    val portfolioSummary: String? = null
+    val portfolioSummary: String? = null,
+    val qualifications: List<ProviderQualificationDto>? = null,
+    val previousWork: List<ProviderWorkSampleDto>? = null
 )
 
 @Serializable
@@ -44,7 +49,9 @@ internal data class ProviderProfileResponse(
     @kotlinx.serialization.SerialName("profile_image") val profileImageSnake: ProfileImageData? = null,
     @kotlinx.serialization.SerialName("profile_picture") val profilePictureSnake: ProfileImageData? = null,
     @kotlinx.serialization.SerialName("avatar_url") val avatarUrlSnake: ProfileImageData? = null,
-    val profilePhotoAvailable: Boolean? = null
+    val profilePhotoAvailable: Boolean? = null,
+    val qualifications: List<ProviderQualificationDto>? = null,
+    val previousWork: List<ProviderWorkSampleDto>? = null
 ) {
     fun resolvePhotoBytes(): ByteArray? =
         profilePhoto?.bytes
@@ -75,6 +82,42 @@ internal data class ProviderProfileResponse(
             ?: profileImageSnake?.url
             ?: avatarUrlSnake?.url
 }
+
+@Serializable
+internal data class ProviderQualificationDto(
+    val title: String,
+    val issuer: String? = null,
+    val awardedYear: Int? = null
+) {
+    fun toDomain() = ProviderQualification(title, issuer.orEmpty(), awardedYear)
+}
+
+@Serializable
+internal data class ProviderWorkSampleDto(
+    val title: String,
+    val description: String,
+    val imageUrl: String? = null
+) {
+    fun toDomain() = ProviderPreviousWork(title, description, imageUrl)
+}
+
+internal fun ProviderProfessionalProfile.toProfileRequest() = ProviderProfileRequest(
+    fullName = fullName,
+    email = email,
+    phone = phone,
+    experienceYears = experienceYears,
+    skills = skills,
+    serviceArea = serviceArea,
+    pricingSummary = pricingSummary,
+    professionalDescription = professionalDescription,
+    portfolioSummary = portfolioSummary,
+    qualifications = qualifications?.map {
+        ProviderQualificationDto(it.title, it.issuer.ifBlank { null }, it.awardedYear)
+    },
+    previousWork = previousWork?.map {
+        ProviderWorkSampleDto(it.title, it.description, it.imageUrl)
+    }
+)
 
 @Serializable
 internal data class ProviderCategoriesRequest(val categoryIds: List<String>)

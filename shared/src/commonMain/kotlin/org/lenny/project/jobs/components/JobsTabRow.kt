@@ -28,7 +28,7 @@ fun JobsTabRow(
     onTabSelected: (JobsTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = softSurface) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = surface) {
         Row(
             modifier = Modifier.fillMaxWidth().selectableGroup().padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -37,8 +37,8 @@ fun JobsTabRow(
                 val selected = selectedTab == tab
                 val label = stringResource(if (tab == JobsTab.INVITED) Res.string.jobs_list_invited else Res.string.jobs_list_posted)
                 Box(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) surface else Color.Transparent)
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) primary else Color.Transparent)
                         .selectable(selected = selected, role = Role.Tab, onClick = { onTabSelected(tab) })
                         .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
@@ -47,7 +47,7 @@ fun JobsTabRow(
                         text = stringResource(Res.string.jobs_list_tab_count, label, counts[tab] ?: 0),
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) primary else secondaryText
+                        color = if (selected) Color.White else secondaryText
                     )
                 }
             }

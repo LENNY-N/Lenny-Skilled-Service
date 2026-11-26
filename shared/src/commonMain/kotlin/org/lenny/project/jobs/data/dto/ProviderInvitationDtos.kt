@@ -7,7 +7,7 @@ internal data class ProviderInvitationResponse(
     val invitationId: String,
     val requestId: String,
     val categoryId: String,
-    val description: String,
+    val description: String? = null,
     val generalArea: String,
     val preferredDate: String,
     val invitationStatus: String,
@@ -18,7 +18,11 @@ internal data class ProviderInvitationResponse(
     val budgetMin: Double? = null,
     val budgetMax: Double? = null,
     val urgency: String? = null,
-    val specialInstructions: String? = null
+    val specialInstructions: String? = null,
+    val customerId: String = "",
+    val customerName: String? = null,
+    val title: String? = null,
+    val myProposal: ProviderProposalSummaryResponse? = null
 )
 
 @Serializable

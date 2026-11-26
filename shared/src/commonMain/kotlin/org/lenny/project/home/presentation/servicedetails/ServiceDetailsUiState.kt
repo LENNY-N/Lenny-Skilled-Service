@@ -14,6 +14,7 @@ sealed interface ServiceDetailsNavigation {
 data class ServiceDetailsUiState(
     val title: String = "",
     val category: String = "",
+    val categoryId: String = "",
     val service: String = "",
     val availableServices: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
@@ -26,11 +27,12 @@ data class ServiceDetailsUiState(
     val area: String = "Bole, Addis Ababa",
     val availableDistricts: List<String> = emptyList(),
     val instructions: String = "",
+    val exactLocation: String = "",
     val photos: List<JobPhoto> = emptyList(),
     val categories: List<HomeCategory> = emptyList(),
     val isPostJob: Boolean = false,
-    val postingFee: Int = 100,
     val isLoadingCategories: Boolean = false,
+    val categoriesLoadFailed: Boolean = false,
     val showDatePicker: Boolean = false,
     val showTimePicker: Boolean = false,
     val showAreaPicker: Boolean = false,
@@ -49,6 +51,8 @@ data class ServiceDetailsUiState(
         return JobDraft(
             title = title,
             category = category,
+            categoryId = categoryId,
+            exactLocation = exactLocation.trim(),
             service = service,
             tags = if (service.isNotBlank() && service !in tags) tags + service else tags,
             description = description,
@@ -66,6 +70,7 @@ data class ServiceDetailsUiState(
 }
 
 sealed interface ServiceDetailsUiEvent {
+    data object RetryCategories : ServiceDetailsUiEvent
     data class InitDraft(val draft: JobDraft, val isPostJob: Boolean) : ServiceDetailsUiEvent
     data class TitleChanged(val title: String) : ServiceDetailsUiEvent
     data class CategoryChanged(val category: String) : ServiceDetailsUiEvent
@@ -79,6 +84,7 @@ sealed interface ServiceDetailsUiEvent {
     data class BudgetMinChanged(val budgetMin: String) : ServiceDetailsUiEvent
     data class BudgetMaxChanged(val budgetMax: String) : ServiceDetailsUiEvent
     data class AreaChanged(val area: String) : ServiceDetailsUiEvent
+    data class ExactLocationChanged(val address: String) : ServiceDetailsUiEvent
     data class InstructionsChanged(val instructions: String) : ServiceDetailsUiEvent
     data class PhotoAdded(val photo: JobPhoto) : ServiceDetailsUiEvent
     data class PhotoRemoved(val photoId: Int) : ServiceDetailsUiEvent

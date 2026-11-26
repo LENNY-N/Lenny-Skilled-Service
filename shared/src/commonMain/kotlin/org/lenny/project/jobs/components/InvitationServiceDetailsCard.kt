@@ -108,6 +108,13 @@ fun InvitationServiceDetailsCard(
                 }
             }
 
+            if (draft.instructions.isNotBlank()) {
+                InvitationSectionLabel(stringResource(Res.string.jobs_special_instructions))
+                InvitationValueBox {
+                    Text(draft.instructions, color = text, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+
             // Schedule
             InvitationValueBox {
                 InvitationDetailLine(

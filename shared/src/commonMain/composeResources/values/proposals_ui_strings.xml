@@ -43,4 +43,7 @@
     <string name="proposals_star_rating">Star Rating</string>
     <string name="proposals_hide_details_2">Hide Details</string>
     <string name="proposals_provider">Provider</string>
+    <string name="proposals_job_label">Job</string>
+    <string name="proposals_coordinate_arrival_direct">Review your job details and prepare for %1$s’s arrival at the scheduled time.</string>
+    <string name="proposals_back_to_home">Back to Home</string>
 </resources>

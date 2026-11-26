@@ -2,6 +2,8 @@ package org.lenny.project.providers.data.dto
 
 import kotlinx.serialization.Serializable
 import org.lenny.project.home.data.dto.CategoryResponse
+import org.lenny.project.setup.data.dto.ProviderQualificationDto
+import org.lenny.project.setup.data.dto.ProviderWorkSampleDto
 
 @Serializable
 internal data class PublicAvailabilityRangeResponse(
@@ -27,7 +29,14 @@ internal data class PublicProviderResponse(
     val profilePhotoUrl: String? = null,
     val skills: List<String> = emptyList(),
     val categories: List<CategoryResponse> = emptyList(),
-    val availability: List<PublicAvailabilityRangeResponse> = emptyList()
+    val availability: List<PublicAvailabilityRangeResponse> = emptyList(),
+    val displayName: String? = null,
+    val fullName: String? = null,
+    val name: String? = null,
+    val districtName: String? = null,
+    val locationName: String? = null,
+    val qualifications: List<ProviderQualificationDto>? = null,
+    val previousWork: List<ProviderWorkSampleDto>? = null
 )
 
 @Serializable

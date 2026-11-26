@@ -16,7 +16,11 @@ import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.home.domain.model.HomeCategory
+import org.lenny.project.language.domain.AppLanguage
+import org.lenny.project.language.presentation.LocalResourceLocale
 import org.lenny.project.theme.*
+import org.lenny.project.utils.components.ShimmerBox
+import org.lenny.project.utils.components.ShimmerLine
 
 @Composable
 fun CustomerHomeCategories(
@@ -27,10 +31,29 @@ fun CustomerHomeCategories(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val language = LocalResourceLocale.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (isLoading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(stringResource(Res.string.customer_home_categories_loading))
+        if (isLoading && categories.isEmpty()) {
+            repeat(2) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(3) {
+                        Column(
+                            modifier = Modifier.weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(surface)
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.size(32.dp),
+                                shape = RoundedCornerShape(9.dp)
+                            )
+                            ShimmerLine(fraction = 0.65f, height = 10.dp)
+                        }
+                    }
+                }
+            }
         }
         if (loadFailed) {
             Text(stringResource(Res.string.customer_home_categories_failed), color = MaterialTheme.colorScheme.error)
@@ -58,7 +81,7 @@ fun CustomerHomeCategories(
                         ) {
                             JobIcon(categoryIcon(category.englishName), size = 19)
                         }
-                        Text(category.name, fontSize = 10.sp, color = text, textAlign = TextAlign.Center)
+                        Text(if (language == AppLanguage.AMHARIC) category.amharicName.ifBlank { category.englishName } else category.englishName, fontSize = 10.sp, color = text, textAlign = TextAlign.Center)
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

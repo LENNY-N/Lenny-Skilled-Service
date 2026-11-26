@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lenny.project.home.Proposal
+import org.lenny.project.providers.components.ProviderAvatar
 import org.lenny.project.theme.*
 
 @Composable
@@ -61,20 +62,15 @@ fun ProposalAccordionCard(
             ) {
                 // Avatar with verified badge
                 Box(modifier = Modifier.size(46.dp)) {
-                    Box(
+                    ProviderAvatar(
+                        provider = proposal.provider,
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(tealTint),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = proposal.provider.name.take(1).uppercase(),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primary
-                        )
-                    }
+                        showInitial = true,
+                        initialSize = 18.sp
+                    )
 
                     if (proposal.provider.isVerified) {
                         Box(

@@ -63,7 +63,7 @@ fun ActiveServiceRequestCard(
 ) {
     Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
         Box(
-            modifier = Modifier.fillMaxWidth(0.01f).height(245.dp)
+            modifier = Modifier.fillMaxWidth(0.01f).height(215.dp)
                 .background(primary, RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
         ) {}
         Column(

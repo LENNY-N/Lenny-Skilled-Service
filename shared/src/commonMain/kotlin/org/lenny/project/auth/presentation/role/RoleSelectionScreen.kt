@@ -38,6 +38,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.auth.components.AuthFooter
 import org.lenny.project.theme.softSurface
+import org.lenny.project.theme.surface
 import org.lenny.project.theme.text
 import org.lenny.project.theme.secondaryText
 
@@ -121,7 +122,7 @@ private fun RoleCard(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Color.White,
+                surface,
                 RoundedCornerShape(13.dp)
             )
             .clickable(onClick = onClick)

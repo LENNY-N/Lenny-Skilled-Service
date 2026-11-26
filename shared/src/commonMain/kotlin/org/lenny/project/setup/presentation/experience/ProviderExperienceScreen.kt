@@ -127,7 +127,7 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
                 QualificationCard(
                     title = item.title,
                     issuer = item.issuer,
-                    issueYear = "",
+                    issueYear = item.awardedYear?.toString().orEmpty(),
                     hasDocument = certificate != null,
                     onEdit = { onEvent(ProviderSetupUiEvent.EditQualification(index)) },
                     onRemove = { onEvent(ProviderSetupUiEvent.RemoveQualification(index)) },
@@ -206,6 +206,12 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
                 onChange = { onEvent(ProviderSetupUiEvent.QualificationIssuerChanged(it)) },
                 enabled = editable
             )
+            ExperienceDialogField(
+                value = experience.qualificationYear,
+                label = stringResource(Res.string.provider_setup_awarded_year_optional),
+                onChange = { onEvent(ProviderSetupUiEvent.QualificationYearChanged(it)) },
+                enabled = editable
+            )
             ExperienceEditorAttachments(experience.attachmentEditor, editable, openAttachment, onEvent)
         }
     }
@@ -230,6 +236,13 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
                 enabled = editable,
                 singleLine = false
             )
+            ExperienceDialogField(
+                value = experience.workImageUrl,
+                label = stringResource(Res.string.provider_setup_work_image_url_optional),
+                onChange = { onEvent(ProviderSetupUiEvent.WorkImageUrlChanged(it)) },
+                enabled = editable
+            )
+            Hint(stringResource(Res.string.provider_setup_work_image_url_hint))
             ExperienceEditorAttachments(experience.attachmentEditor, editable, openAttachment, onEvent)
         }
     }

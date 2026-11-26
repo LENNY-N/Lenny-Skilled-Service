@@ -1,12 +1,9 @@
 package org.lenny.project.home
 
 import lenny.shared.generated.resources.navigation_unable_to_select_document
-import lenny.shared.generated.resources.navigation_provider_not_found
 import lenny.shared.generated.resources.navigation_proposal_not_found
 import lenny.shared.generated.resources.navigation_job_not_found
-import lenny.shared.generated.resources.navigation_accepted_proposal_not_found
 import lenny.shared.generated.resources.navigation_document_size_kb
-import lenny.shared.generated.resources.jobs_etb_value_value
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -31,15 +28,16 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.kitchen_work_image
+import lenny.shared.generated.resources.request_photo_failed
 import lenny.shared.generated.resources.profile_action_unavailable
 import lenny.shared.generated.resources.profile_saved
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
@@ -48,11 +46,13 @@ import org.lenny.project.home.components.HomeBottomBar
 import org.lenny.project.home.components.HomeTab
 import org.lenny.project.home.components.StartJobSheet
 import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
+import org.lenny.project.home.presentation.customerhome.CustomerHomeUiEvent
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsNavigation
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
 import org.lenny.project.home.presentation.providerhome.*
+import org.lenny.project.jobs.CustomerBookingDetailsScreen
 import org.lenny.project.jobs.CustomerConfirmedJobScreen
 import org.lenny.project.jobs.CustomerInProgressJobScreen
 import org.lenny.project.jobs.JobConfirmationScreen
@@ -62,11 +62,19 @@ import org.lenny.project.jobs.ProviderInProgressJobScreen
 import org.lenny.project.jobs.ReviewServiceInvitationScreen
 import org.lenny.project.jobs.JobsScreen
 import org.lenny.project.jobs.JobRequestDetailsScreen
-import org.lenny.project.jobs.toJobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
-import org.lenny.project.jobs.domain.model.JobsTab
-import org.lenny.project.jobs.domain.repository.JobsRepository
-import org.lenny.project.jobs.presentation.JobsViewModel
+import org.lenny.project.jobs.presentation.*
+import org.lenny.project.jobs.LoadProvider
+import org.lenny.project.jobs.MarketplaceLoadState
+import org.lenny.project.jobs.MarketplacePage
+import org.lenny.project.jobs.PostingFeeScreen
+import org.lenny.project.jobs.PostingFeedback
+import org.lenny.project.proposals.BookingScheduleScreen
+import org.lenny.project.proposals.ProposalSubmissionScreen
+import org.lenny.project.proposals.ReviewSubmittedProposalScreen
+import org.lenny.project.proposals.WithJobProposals
+import org.lenny.project.proposals.presentation.*
+import lenny.shared.generated.resources.*
 import org.lenny.project.navigation.appNavigation.HomeStartDestination
 import org.lenny.project.profile.presentation.CustomerEditProfileScreen
 import org.lenny.project.profile.presentation.ProviderEditProfileScreen
@@ -75,8 +83,8 @@ import org.lenny.project.proposals.ProposalAcceptedScreen
 import org.lenny.project.proposals.ProposalDetailsScreen
 import org.lenny.project.proposals.ReceivedProposalsScreen
 import org.lenny.project.providers.MatchingProvidersScreen
-import org.lenny.project.providers.ProviderProfileScreen
-import org.lenny.project.providers.mockProviders
+import org.lenny.project.providers.ProviderProfileContent
+import org.lenny.project.providers.presentation.ProviderDetailsUiEvent
 import org.lenny.project.setup.presentation.availability.ProviderAvailabilityScreen
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetUpIdUploadScreen
 import org.lenny.project.setup.presentation.customerprofile.CustomerProfileSetupScreen
@@ -113,9 +121,7 @@ fun HomeNavigation(
     val mainSessionStore = koinInject<MainSessionStore>()
     val user by mainSessionStore.authUserFlow.collectAsStateWithLifecycle()
     val cachedPreferences by mainSessionStore.appPreferencesFlow.collectAsStateWithLifecycle()
-    val koin = getKoin()
     // A factory instance is retained only for this account's home session.
-    val jobsRepository = remember(user?.id) { koin.get<JobsRepository>() }
     val isJobsDestination = currentDestination?.hasRoute<CustomerJobs>() == true ||
         currentDestination?.hasRoute<ProviderJobs>() == true
     val isProfileDestination = currentDestination?.hasRoute<CustomerEditProfile>() == true ||
@@ -155,13 +161,6 @@ fun HomeNavigation(
             key = "customer-setup-${user?.id}"
         )
     } else null
-    var selectedProposal by remember {
-        mutableStateOf<Proposal?>(null)
-    }
-
-    var acceptedProposalDetails by remember {
-        mutableStateOf<AcceptedProposalDetails?>(null)
-    }
 
     val activeJobs = remember {
         mutableStateMapOf<String, ActiveJob>()
@@ -210,8 +209,6 @@ fun HomeNavigation(
     var isFindProviderFlow by remember {
         mutableStateOf(false)
     }
-    var lastPostedJobId by remember(user?.id) { mutableStateOf<String?>(null) }
-    var lastInvitationId by remember(user?.id) { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = modifier,
@@ -396,6 +393,9 @@ fun HomeNavigation(
 
                 val homeViewModel: CustomerHomeViewModel = koinViewModel()
                 val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+                androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    homeViewModel.onEvent(CustomerHomeUiEvent.RefreshBookedJobs)
+                }
                 LaunchedEffect(homeViewModel, homeState.navigation) {
                     when (val navigation = homeViewModel.takeNavigation()) {
                         CustomerHomeNavigation.Logout -> onLogout()
@@ -409,13 +409,14 @@ fun HomeNavigation(
                             isFindProviderFlow = true
                             showStartJobSheet = true
                         }
+                        CustomerHomeNavigation.OpenAllJobs -> navigateHomeTab(CustomerJobs)
                         is CustomerHomeNavigation.OpenJob -> {
-                            navigation.job.id?.let { jobId ->
-                                navController.navigate(ReceivedProposals(jobId))
+                            navigation.job.id?.takeIf { it.isNotBlank() }?.let { bookingId ->
+                                navController.navigate(CustomerBookingDetails(bookingId))
                             }
                         }
                         is CustomerHomeNavigation.OpenCategory -> {
-                            jobDraft = JobDraft(category = navigation.name)
+                            jobDraft = JobDraft(category = navigation.name, categoryId = navigation.categoryId)
                             isFindProviderFlow = true
                             showStartJobSheet = true
                         }
@@ -443,29 +444,66 @@ fun HomeNavigation(
             composable<CustomerJobs> {
                 val model: JobsViewModel = koinViewModel(
                     key = "customer-jobs-${user?.id}",
-                    parameters = { parametersOf(jobsRepository, JobsRole.CUSTOMER, user?.id.orEmpty()) }
+                    parameters = { parametersOf(JobsRole.CUSTOMER, user?.id.orEmpty()) }
                 )
                 JobsScreen(JobsRole.CUSTOMER, model, onJobClick = { jobId ->
                     navController.navigate(JobRequestDetails(jobId))
-                })
+                }, onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) })
             }
             composable<ProviderJobs> {
                 val model: JobsViewModel = koinViewModel(
                     key = "provider-jobs-${user?.id}",
-                    parameters = { parametersOf(jobsRepository, JobsRole.PROVIDER, user?.id.orEmpty()) }
+                    parameters = { parametersOf(JobsRole.PROVIDER, user?.id.orEmpty()) }
                 )
-                JobsScreen(JobsRole.PROVIDER, model, onJobClick = { jobId ->
-                    navController.navigate(JobRequestDetails(jobId, isProvider = true))
-                })
+                JobsScreen(
+                    JobsRole.PROVIDER,
+                    model,
+                    onBookingClick = { navController.navigate(ProviderBookingDetails(it)) },
+                    onJobClick = { navController.navigate(JobRequestDetails(it, isProvider = true)) },
+                    onOpenInvitation = { requestId, invitationId ->
+                        navController.navigate(JobRequestDetails(requestId, isProvider = true, invitationId = invitationId))
+                    }
+                )
+            }
+            composable<ProviderBookingDetails> { entry ->
+                val route = entry.toRoute<ProviderBookingDetails>()
+                val model: JobsViewModel = koinViewModel(
+                    key = "provider-booking-${user?.id}-${route.bookingId}",
+                    parameters = { parametersOf(JobsRole.PROVIDER, user?.id.orEmpty(), JobsDetailTarget("", null, route.bookingId)) }
+                )
+                val bookingState by model.uiState.collectAsStateWithLifecycle()
+                JobRequestDetailsScreen(
+                    bookingState.jobs.firstOrNull()?.id.orEmpty(),
+                    JobsRole.PROVIDER,
+                    model,
+                    onBack,
+                    onReviewProposal = { navController.navigate(ReviewSubmittedProposal(it.id, it.invitationId)) },
+                    onCustomerProfile = { requestId, invitationId -> navController.navigate(CustomerProfileRoute(requestId, invitationId)) }
+                )
             }
             composable<JobRequestDetails> { entry ->
                 val route = entry.toRoute<JobRequestDetails>()
                 val role = if (route.isProvider) JobsRole.PROVIDER else JobsRole.CUSTOMER
                 val model: JobsViewModel = koinViewModel(
                     key = "job-request-${user?.id}",
-                    parameters = { parametersOf(jobsRepository, role, user?.id.orEmpty()) }
+                    parameters = { parametersOf(role, user?.id.orEmpty(), JobsDetailTarget(route.jobId, route.invitationId)) }
                 )
-                JobRequestDetailsScreen(route.jobId, role, model, onBack = onBack)
+                JobRequestDetailsScreen(
+                    route.jobId,
+                    role,
+                    model,
+                    onBack = onBack,
+                    onProposals = { navController.navigate(ReceivedProposals(it)) },
+                    onSubmitProposal = { navController.navigate(SubmitProposal(it.id, it.invitationId)) },
+                    onReviewProposal = { navController.navigate(ReviewSubmittedProposal(it.id, it.invitationId)) },
+                    onPostingFee = { navController.navigate(PostingFeeRoute(it)) },
+                    onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) },
+                    onCustomerProfile = { requestId, invitationId -> navController.navigate(CustomerProfileRoute(requestId, invitationId)) }
+                )
+            }
+            composable<CustomerProfileRoute> { entry ->
+                val route = entry.toRoute<CustomerProfileRoute>()
+                org.lenny.project.customers.presentation.ProviderCustomerProfileScreen(route.requestId, route.invitationId, onBack)
             }
             composable<CustomerEditProfile> {
                 CustomerEditProfileScreen(
@@ -486,15 +524,17 @@ fun HomeNavigation(
                 )
             }
             composable<DescribeIssue> {
+                val photoFailure = stringResource(lenny.shared.generated.resources.Res.string.request_photo_failed)
                 val photoPicker = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
-                    file?.let {
-                        jobDraft = jobDraft.copy(
-                            photos = jobDraft.photos + JobPhoto(
-                                id = jobDraft.photos.size + 1,
-                                label = it.name,
-                                drawableResource = Res.drawable.kitchen_work_image
-                            )
-                        )
+                    if (file != null) coroutineScope.launch {
+                        try {
+                            val bytes = file.readBytes()
+                            jobDraft = jobDraft.copy(photos = jobDraft.photos + JobPhoto(
+                                id = kotlin.random.Random.nextInt(1, Int.MAX_VALUE),
+                                label = file.name, bytes = bytes
+                            ))
+                        } catch (error: CancellationException) { throw error }
+                        catch (_: Exception) { snackbarHostState.showSnackbar(photoFailure) }
                     }
                 }
 
@@ -541,7 +581,22 @@ fun HomeNavigation(
                         null -> Unit
                     }
                 }
-                ProviderHomeScreen(viewModel = model)
+                val jobs: JobsViewModel = koinViewModel(
+                    key = "provider-home-requests-${user?.id}",
+                    parameters = { parametersOf(JobsRole.PROVIDER, user?.id.orEmpty()) }
+                )
+                val jobsState by jobs.uiState.collectAsStateWithLifecycle()
+                androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    jobs.onEvent(JobsUiEvent.Retry)
+                }
+                ProviderHomeScreen(
+                    viewModel = model,
+                    jobsState = jobsState,
+                    onOpenRequest = { request ->
+                        navController.navigate(JobRequestDetails(request.id, isProvider = true, invitationId = request.invitationId))
+                    },
+                    onRetryJobs = { jobs.onEvent(JobsUiEvent.Retry) }
+                )
             }
             composable<ServiceDetails> {
                 val model: ServiceDetailsViewModel = koinViewModel()
@@ -573,68 +628,71 @@ fun HomeNavigation(
 
             composable<PostJobDetails> {
                 val model: ServiceDetailsViewModel = koinViewModel()
+                val posting: PostingViewModel = koinViewModel()
                 val state by model.uiState.collectAsStateWithLifecycle()
+                val postingState by posting.uiState.collectAsStateWithLifecycle()
                 LaunchedEffect(jobDraft) {
                     model.onEvent(ServiceDetailsUiEvent.InitDraft(jobDraft, isPostJob = true))
                 }
                 LaunchedEffect(model, state.navigation) {
                     when (val navigation = model.takeNavigation()) {
-                        is ServiceDetailsNavigation.PostJobDetails -> {
-                            val customer = user ?: return@LaunchedEffect
-                            lastPostedJobId = jobsRepository.add(navigation.draft.toJobRequest(
-                                kind = JobsTab.POSTED,
-                                customerId = customer.id,
-                                customerName = customer.fullName.orEmpty()
-                            ))
-                            navController.navigate(JobPosted) {
-                                popUpTo<CustomerHome> {
-                                    inclusive = false
-                                }
-                            }
-                        }
+                        is ServiceDetailsNavigation.PostJobDetails ->
+                            posting.onEvent(PostingUiEvent.CreateDraft(navigation.draft))
                         ServiceDetailsNavigation.Back -> navController.popBackStack()
                         else -> Unit
                     }
                 }
-                PostJobDetailsScreen(viewModel = model)
-            }
-            composable<JobPosted> {
-                JobPostedScreen(
-                    jobTitle = jobDraft.title,
-                    category = jobDraft.category,
-                    service = jobDraft.tags.firstOrNull().orEmpty(),
-                    location = jobDraft.area,
-                    budget = run {
-                        val minVal = jobDraft.budgetMin.toLongOrNull()
-                        val maxVal = jobDraft.budgetMax.toLongOrNull()
-                        if (minVal != null && maxVal != null && minVal > maxVal) {
-                            stringResource(Res.string.jobs_etb_value_value, maxVal.toString(), minVal.toString())
-                        } else {
-                            stringResource(Res.string.jobs_etb_value_value, jobDraft.budgetMin, jobDraft.budgetMax)
+                LaunchedEffect(posting) {
+                    posting.effects.collect {
+                        if (it is PostingEffect.DraftCreated) {
+                            navController.navigate(PostingFeeRoute(it.requestId)) {
+                                popUpTo<CustomerHome> { inclusive = false }
+                            }
                         }
-                    },
-                    jobPhoto = Res.drawable.kitchen_work_image,
-                    onBack = {
-                        navController.popBackStack<CustomerHome>(
-                            inclusive = false
-                        )
-                    },
-                    onViewJob = {
-                        navController.navigate(lastPostedJobId?.let { JobRequestDetails(it) } ?: CustomerJobs)
-                    },
-                    onBackHome = {
-                        navController.popBackStack<CustomerHome>(
-                            inclusive = false
-                        )
                     }
+                }
+                PostJobDetailsScreen(viewModel = model, submissionFeedback = {
+                    PostingFeedback(postingState)
+                }, submitting = postingState.isWorking)
+            }
+            composable<PostingFeeRoute> { entry ->
+                val route = entry.toRoute<PostingFeeRoute>()
+                PostingFeeScreen(route.requestId, onBack = onBack, onPublished = {
+                    navController.navigate(JobPosted(it)) {
+                        popUpTo<PostingFeeRoute> { inclusive = true }
+                    }
+                })
+            }
+            composable<JobPosted> { entry ->
+                val route = entry.toRoute<JobPosted>()
+                val model: JobsViewModel = koinViewModel(
+                    parameters = { parametersOf(JobsRole.CUSTOMER, user?.id.orEmpty(), JobsDetailTarget(route.requestId, null)) }
                 )
+                val state by model.uiState.collectAsStateWithLifecycle()
+                val job = state.jobs.firstOrNull()
+                if (job == null) {
+                    MarketplacePage(stringResource(Res.string.home_job_posting_fee), onBack) {
+                        MarketplaceLoadState(state.isLoading, state.loadFailed) { model.onEvent(JobsUiEvent.Retry) }
+                    }
+                } else {
+                    JobPostedScreen(
+                        jobTitle = job.title,
+                        category = job.category,
+                        service = job.services.firstOrNull().orEmpty(),
+                        location = job.location,
+                        budget = org.lenny.project.jobs.components.requestBudget(job),
+                        onBack = onBack,
+                        onViewJob = { navController.navigate(JobRequestDetails(job.id)) },
+                        onBackHome = { navController.popBackStack<CustomerHome>(inclusive = false) }
+                    )
+                }
             }
             composable<MatchingProviders> {
                 MatchingProvidersScreen(
                     jobDraft = jobDraft,
                     onProviderClick = { provider ->
                         navController.navigate(
-                            ProviderProfile(provider.id)
+                            ProviderProfile(provider.id, categoryId = jobDraft.categoryId.ifBlank { null })
                         )
                     },
                     onInviteClick = { provider ->
@@ -642,163 +700,178 @@ fun HomeNavigation(
                             ReviewInvitation(provider.id)
                         )
                     },
-                    onBack = {
-                        navController.popBackStack()
-                    }
+                    onBack = { navController.popBackStack() },
+                    onEditRequest = { navController.popBackStack<ServiceDetails>(inclusive = false) }
                 )
             }
             composable<ProviderProfile> { entry ->
-
                 val route = entry.toRoute<ProviderProfile>()
-
-                val provider = mockProviders.firstOrNull {
-                    it.id == route.providerId
-                }
-
-                if (provider != null) {
-                    ProviderProfileScreen(
+                LoadProvider(route.providerId, onBack, fullProfile = true) { provider, profile, onProfileEvent ->
+                    ProviderProfileContent(
                         provider = provider,
-                        onBack = {
-                            navController.popBackStack()
-                        },
-                        onInvite = {
-                            navController.navigate(
-                                ReviewInvitation(provider.id)
-                            )
-                        }
+                        onBack = onBack,
+                        onInvite = { navController.navigate(ReviewInvitation(it.id)) },
+                        showInvite = route.allowInvite,
+                        categoryId = route.categoryId,
+                        upcomingSlots = profile.upcomingSlots,
+                        availabilityExpanded = profile.availabilityExpanded,
+                        onToggleAvailability = { onProfileEvent(ProviderDetailsUiEvent.ToggleAvailability) },
+                        selectedWorkIndex = profile.selectedWorkIndex,
+                        onViewWork = { onProfileEvent(ProviderDetailsUiEvent.ViewWorkSample(it)) },
+                        onDismissWork = { onProfileEvent(ProviderDetailsUiEvent.DismissWorkSample) }
                     )
-                } else {
-                    Text(stringResource(Res.string.navigation_provider_not_found))
                 }
             }
             composable<ReviewInvitation> { entry ->
-
                 val route = entry.toRoute<ReviewInvitation>()
-
-                val provider = mockProviders.firstOrNull {
-                    it.id == route.providerId
-                }
-
-                if (provider != null) {
+                LoadProvider(route.providerId, onBack) { provider, _, _ ->
                     ReviewServiceInvitationScreen(
-                        invitation = ServiceInvitation(
-                            id = "",
-                            provider = provider,
-                            jobDraft = jobDraft
-                        ),
-                        onBack = {
-                            navController.popBackStack()
-                        },
+                        invitation = ServiceInvitation(provider = provider, jobDraft = jobDraft),
+                        onBack = onBack,
+                        onEditRequest = { navController.popBackStack<ServiceDetails>(inclusive = false) },
+                        onViewProvider = { navController.navigate(ProviderProfile(provider.id, allowInvite = false)) },
                         onSend = { invitation ->
-                            // Preserve the edited message and the selected provider.
-                            val customer = user ?: return@ReviewServiceInvitationScreen
-                            val createdId = invitation.id.ifBlank {
-                                jobsRepository.add(invitation.jobDraft.toJobRequest(
-                                    kind = JobsTab.INVITED,
-                                    customerId = customer.id,
-                                    customerName = customer.fullName.orEmpty(),
-                                    providerId = invitation.provider.id,
-                                    providerName = invitation.provider.name,
-                                    message = invitation.message
-                                ))
-                            }
-                            lastInvitationId = createdId
-                            navController.navigate(InvitationSent) {
-                                popUpTo<CustomerHome> {
-                                    inclusive = false
-                                }
+                            navController.navigate(InvitationSent(invitation.id, jobDraft.title)) {
+                                popUpTo<CustomerHome> { inclusive = false }
                             }
                         }
                     )
-                } else {
-                    Text(stringResource(Res.string.navigation_provider_not_found))
                 }
             }
-            composable<InvitationSent> {
+            composable<InvitationSent> { entry ->
+                val route = entry.toRoute<InvitationSent>()
                 JobConfirmationScreen(
-                    jobTitle = jobDraft.title,
+                    jobTitle = route.title,
                     isInvitation = true,
-                    onTrackJob = {
-                        navController.navigate(lastInvitationId?.let { JobRequestDetails(it) } ?: CustomerJobs)
-                    },
+                    onTrackJob = { navController.navigate(JobRequestDetails(route.requestId)) },
                     onPostAnother = {
                         jobDraft = JobDraft()
-
-                        navController.popBackStack<CustomerHome>(
-                            inclusive = false
-                        )
+                        navController.popBackStack<CustomerHome>(inclusive = false)
                     }
                 )
             }
 
-
             composable<ReceivedProposals> { entry ->
-
                 val route = entry.toRoute<ReceivedProposals>()
-
-                // route.jobId will be used to load proposals
-                // for this specific job during backend integration.
-
-                ReceivedProposalsScreen(
-                    onBack = {
-                        navController.popBackStack()
+                WithJobProposals(route.jobId, onBack) { state ->
+                    ReceivedProposalsScreen(
+                        proposals = state.proposals,
+                        job = state.job,
+                        onBack = onBack,
+                        onSelectProposal = { navController.navigate(ProposalDetails(route.jobId, it.id)) },
+                        onViewProfile = { navController.navigate(ProviderProfile(it.id, allowInvite = false)) },
+                        onAcceptProposal = { navController.navigate(BookingSchedule(route.jobId, it.id)) }
+                    )
+                }
+            }
+            composable<ProposalDetails> { entry ->
+                val route = entry.toRoute<ProposalDetails>()
+                WithJobProposals(route.requestId, onBack) { state ->
+                    val proposal = state.proposals.firstOrNull { it.id == route.proposalId }
+                    if (proposal != null) {
+                        ProposalDetailsScreen(
+                            proposal = proposal,
+                            onBack = onBack,
+                            onViewFullProfile = { navController.navigate(ProviderProfile(it.id, allowInvite = false)) },
+                            onViewJobDetails = { navController.navigate(JobRequestDetails(route.requestId)) },
+                            onAcceptProposal = { navController.navigate(BookingSchedule(route.requestId, it.id)) },
+                            showDecline = false,
+                            showMessage = false
+                        )
+                    } else {
+                        MarketplacePage(stringResource(Res.string.proposals_proposal_details), onBack) {
+                            Text(stringResource(Res.string.navigation_proposal_not_found))
+                        }
+                    }
+                }
+            }
+            composable<SubmitProposal> { entry ->
+                val route = entry.toRoute<SubmitProposal>()
+                val submittedMessage = stringResource(Res.string.marketplace_proposal_sent)
+                ProposalSubmissionScreen(route.requestId, route.invitationId, onBack, onSubmitted = {
+                    navController.popBackStack()
+                    coroutineScope.launch { snackbarHostState.showSnackbar(submittedMessage) }
+                })
+            }
+            composable<ReviewSubmittedProposal> { entry ->
+                val route = entry.toRoute<ReviewSubmittedProposal>()
+                val withdrawnMessage = stringResource(Res.string.marketplace_proposal_withdrawn)
+                ReviewSubmittedProposalScreen(route.requestId, route.invitationId, onBack, onWithdrawn = {
+                    navController.popBackStack()
+                    coroutineScope.launch { snackbarHostState.showSnackbar(withdrawnMessage) }
+                })
+            }
+            composable<BookingSchedule> { entry ->
+                val route = entry.toRoute<BookingSchedule>()
+                BookingScheduleScreen(route.requestId, route.proposalId, onBack, onBooked = {
+                    navController.navigate(ProposalAccepted(
+                        requestId = route.requestId,
+                        proposalId = route.proposalId,
+                        start = it.window.scheduledStart,
+                        end = it.window.scheduledEnd.orEmpty(),
+                        providerId = it.proposal.provider.id,
+                        providerName = it.proposal.provider.name,
+                        providerTrade = it.proposal.provider.trade,
+                        rating = it.proposal.provider.rating,
+                        verified = it.proposal.provider.isVerified,
+                        price = it.proposal.priceText,
+                        jobTitle = it.proposal.jobTitle,
+                        conditions = it.proposal.additionalConditions,
+                        providerPhotoUrl = it.proposal.provider.profilePhotoUrl,
+                        providerPhotoPath = it.proposal.provider.profilePhotoPath
+                    )) {
+                        popUpTo<BookingSchedule> { inclusive = true }
+                    }
+                })
+            }
+            composable<ProposalAccepted> { entry ->
+                val route = entry.toRoute<ProposalAccepted>()
+                val scheduleText = when {
+                    route.start.isNotBlank() && route.end.isNotBlank() -> stringResource(
+                        Res.string.marketplace_confirmed_window,
+                        route.start.substringBefore('T'),
+                        route.start.substringAfter('T').take(5),
+                        route.end.substringAfter('T').take(5)
+                    )
+                    route.start.isNotBlank() -> stringResource(
+                        Res.string.marketplace_confirmed_start_only,
+                        route.start.substringBefore('T'),
+                        route.start.substringAfter('T').take(5)
+                    )
+                    else -> ""
+                }
+                ProposalAcceptedScreen(
+                    details = AcceptedProposalDetails(
+                        providerName = route.providerName,
+                        providerTrade = route.providerTrade,
+                        providerRating = route.rating,
+                        providerVerified = route.verified,
+                        agreedRate = stringResource(Res.string.marketplace_price, route.price),
+                        schedule = scheduleText,
+                        conditions = route.conditions,
+                        jobTitle = route.jobTitle,
+                        providerId = route.providerId,
+                        providerPhotoUrl = route.providerPhotoUrl,
+                        providerPhotoPath = route.providerPhotoPath
+                    ),
+                    onContactProvider = {},
+                    onViewJob = {
+                        navController.navigate(JobRequestDetails(route.requestId)) {
+                            popUpTo<ProposalAccepted> { inclusive = true }
+                        }
                     },
-                    onSelectProposal = { proposal ->
-                        selectedProposal = proposal
-                        navController.navigate(ProposalDetails)
-                    },
-                    onViewProfile = {},
-                    onAcceptProposal = {}
+                    showContact = false,
+                    onBackToHome = {
+                        navController.popBackStack<CustomerHome>(inclusive = false)
+                    }
                 )
             }
-
-            composable<ProposalDetails> {
-
-                val proposal = selectedProposal
-
-                if (proposal != null) {
-                    ProposalDetailsScreen(
-                        proposal = proposal,
-                        onBack = {
-                            navController.popBackStack()
-                        },
-                        onViewFullProfile = {
-                            // TODO: Navigate using proposal provider ID
-                        },
-                        onViewJobDetails = {
-                            // TODO: Load existing job details
-                        },
-                        onAcceptProposal = {
-                            // TODO: Accept proposal through backend.
-                            // Populate acceptedProposalDetails.
-                            // Navigate to ProposalAccepted on success.
-                        },
-                        onDecline = {
-                            // TODO: Reject through backend
-                        }
-                    )
-                } else {
-                    Text(stringResource(Res.string.navigation_proposal_not_found))
-                }
-            }
-
-            composable<ProposalAccepted> {
-
-                val details = acceptedProposalDetails
-
-                if (details != null) {
-                    ProposalAcceptedScreen(
-                        details = details,
-                        onContactProvider = {
-                            // TODO: Chat
-                        },
-                        onViewJob = {
-                            // TODO: Navigate using confirmed booking ID
-                        }
-                    )
-                } else {
-                    Text(stringResource(Res.string.navigation_accepted_proposal_not_found))
-                }
+            composable<CustomerBookingDetails> { entry ->
+                val route = entry.toRoute<CustomerBookingDetails>()
+                CustomerBookingDetailsScreen(
+                    bookingId = route.bookingId,
+                    onBack = onBack
+                )
             }
             composable<CustomerConfirmedJob> { entry ->
 
@@ -967,7 +1040,7 @@ data object CustomerJobs
 data object ProviderJobs
 
 @Serializable
-data class JobRequestDetails(val jobId: String, val isProvider: Boolean = false)
+data class JobRequestDetails(val jobId: String, val isProvider: Boolean = false, val invitationId: String? = null)
 
 @Serializable
 data object CustomerEditProfile
@@ -985,14 +1058,19 @@ data object ServiceDetails
 data object PostJobDetails
 
 @Serializable
-data object JobPosted
+data class JobPosted(val requestId: String)
+
+@Serializable
+data class PostingFeeRoute(val requestId: String)
 
 @Serializable
 data object MatchingProviders
 
 @Serializable
 data class ProviderProfile(
-    val providerId: String
+    val providerId: String,
+    val allowInvite: Boolean = true,
+    val categoryId: String? = null
 )
 
 @Serializable
@@ -1001,7 +1079,7 @@ data class ReviewInvitation(
 )
 
 @Serializable
-data object InvitationSent
+data class InvitationSent(val requestId: String, val title: String)
 
 @Serializable
 data class ReceivedProposals(
@@ -1009,13 +1087,40 @@ data class ReceivedProposals(
 )
 
 @Serializable
-data object ProposalDetails
+data class ProposalDetails(val requestId: String, val proposalId: String)
+
+@Serializable
+data class SubmitProposal(val requestId: String, val invitationId: String?)
+
+@Serializable
+data class ReviewSubmittedProposal(val requestId: String, val invitationId: String? = null)
+
+@Serializable
+data class BookingSchedule(val requestId: String, val proposalId: String)
 
 @Serializable
 data object CustomerIdUpload
 
 @Serializable
-data object ProposalAccepted
+data class ProposalAccepted(
+    val requestId: String,
+    val proposalId: String,
+    val start: String,
+    val end: String,
+    val providerId: String = "",
+    val providerName: String,
+    val providerTrade: String,
+    val rating: Float,
+    val verified: Boolean,
+    val price: String,
+    val jobTitle: String = "",
+    val conditions: String = "",
+    val providerPhotoUrl: String? = null,
+    val providerPhotoPath: String? = null
+)
+
+@Serializable
+data class CustomerBookingDetails(val bookingId: String)
 
 @Serializable
 data class CustomerConfirmedJob(val jobId: String)
@@ -1028,3 +1133,9 @@ data class ProviderConfirmedJob(val jobId: String)
 
 @Serializable
 data class ProviderInProgressJob(val jobId: String)
+
+@Serializable
+data class ProviderBookingDetails(val bookingId: String)
+
+@Serializable
+data class CustomerProfileRoute(val requestId: String, val invitationId: String? = null)

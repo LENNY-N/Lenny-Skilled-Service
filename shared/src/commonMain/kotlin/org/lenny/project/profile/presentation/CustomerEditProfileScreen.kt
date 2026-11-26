@@ -34,6 +34,7 @@ fun CustomerEditProfileContent(
     phoneEditable: Boolean = false,
     hasUnsavedChanges: Boolean = false,
     fieldErrors: Map<String, ProfileError> = emptyMap(),
+    isAvatarLoading: Boolean = false,
     locationContent: @Composable () -> Unit,
     accountContent: @Composable () -> Unit
 ) {
@@ -45,7 +46,8 @@ fun CustomerEditProfileContent(
             avatar = avatar,
             onChangePhoto = onChangePhoto,
             completedJobs = completedJobs,
-            rating = rating
+            rating = rating,
+            isAvatarLoading = isAvatarLoading
         )
         Section(stringResource(Res.string.edit_profile_personal_information)) {
             EditField(stringResource(Res.string.edit_profile_full_name), draft.fullName, { onDraftChanged(draft.copy(fullName = it)) }, editable = !isSaving)

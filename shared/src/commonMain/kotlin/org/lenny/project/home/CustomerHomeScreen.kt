@@ -7,6 +7,7 @@ import org.lenny.project.home.components.JobSection
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,27 +27,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.components.ActiveJobCard
 import org.lenny.project.home.components.HomeActionCard
 import org.lenny.project.home.components.HomeTopAppBar
+import org.lenny.project.home.components.JobCard
 import org.lenny.project.theme.*
-
-private val exampleJobs = listOf(
-    CustomerJob(
-        id="",
-        "Kitchen Sink Repair",
-        "Abebe Alemayehu",
-        "Plumber",
-        "Scheduled",
-        "Oct 8 • 10:00 AM"
-    ),
-    CustomerJob(
-        id="",
-        "Electrical Circuit Breaker Check",
-        "Dawit Tadesse",
-        "Electrician",
-        "In Progress",
-        "Oct 11 • 2:30 PM",
-        true
-    )
-)
+import org.lenny.project.utils.components.ShimmerLine
 
 @Composable
 fun CustomerHomeScreen(
@@ -88,15 +71,19 @@ fun CustomerHomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                state.header.fullName?.trim()?.split(Regex("\\s+"))?.firstOrNull()
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?.let { stringResource(Res.string.customer_home_greeting_name, it) }
-                                    ?: stringResource(Res.string.customer_home_greeting),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = text
-                            )
+                            val firstName = state.header.fullName?.trim()?.split(Regex("\\s+"))?.firstOrNull()
+                                ?.takeIf { it.isNotBlank() }
+                            if (state.isLoadingProfile && firstName == null) {
+                                ShimmerLine(fraction = 0.55f, height = 20.dp)
+                            } else {
+                                Text(
+                                    firstName?.let { stringResource(Res.string.customer_home_greeting_name, it) }
+                                        ?: stringResource(Res.string.customer_home_greeting),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = text
+                                )
+                            }
 
                             Spacer(Modifier.height(4.dp))
 
@@ -107,12 +94,16 @@ fun CustomerHomeScreen(
                                     contentDescription = stringResource(Res.string.customer_home_location_description)
                                 )
                                 Spacer(Modifier.width(5.dp))
-                                Text(
-                                    state.header.location?.takeIf { it.isNotBlank() }
-                                        ?: stringResource(Res.string.customer_home_location_missing),
-                                    fontSize = 12.sp,
-                                    color = secondaryText
-                                )
+                                val location = state.header.location?.takeIf { it.isNotBlank() }
+                                if (state.isLoadingProfile && location == null) {
+                                    ShimmerLine(fraction = 0.42f, height = 12.dp)
+                                } else {
+                                    Text(
+                                        location ?: stringResource(Res.string.customer_home_location_missing),
+                                        fontSize = 12.sp,
+                                        color = secondaryText
+                                    )
+                                }
 
 
                             }
@@ -122,11 +113,8 @@ fun CustomerHomeScreen(
                     }
                 }
 
-                item {
-                    if (state.isLoadingProfile) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                    if (state.profileLoadFailed) {
+                if (state.profileLoadFailed) {
+                    item {
                         Text(stringResource(Res.string.customer_home_profile_failed), color = MaterialTheme.colorScheme.error)
                         TextButton(onClick = { onEvent(CustomerHomeUiEvent.RetryProfile) }, enabled = !state.isLoadingProfile) {
                             Text(stringResource(Res.string.customer_home_retry))
@@ -136,14 +124,78 @@ fun CustomerHomeScreen(
                 item {
                     Spacer(Modifier.height(5.dp))
                     JobSection(
-                        stringResource(Res.string.customer_home_current_jobs),
-                        right = stringResource(Res.string.customer_home_see_all)
+                        title = stringResource(Res.string.customer_home_current_jobs),
+                        right = if (state.bookedJobs.isNotEmpty()) stringResource(Res.string.customer_home_see_all) else null,
+                        onRightClick = { onEvent(CustomerHomeUiEvent.SeeAllJobsClicked) }
                     )
                 }
 
-                items(exampleJobs.size) { index ->
-                    ActiveJobCard(exampleJobs[index]) {
-                        onEvent(CustomerHomeUiEvent.JobClicked(exampleJobs[index]))
+                when {
+                    state.isLoadingBookedJobs && state.bookedJobs.isEmpty() -> {
+                        items(2) {
+                            JobCard {
+                                ShimmerLine(fraction = 0.25f, height = 10.dp)
+                                ShimmerLine(fraction = 0.65f, height = 16.dp)
+                                ShimmerLine(fraction = 0.48f, height = 12.dp)
+                                ShimmerLine(fraction = 0.55f, height = 12.dp)
+                            }
+                        }
+                    }
+
+                    state.bookedJobsLoadFailed && state.bookedJobs.isEmpty() -> {
+                        item {
+                            JobCard {
+                                Text(
+                                    stringResource(Res.string.customer_home_booked_jobs_failed),
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 13.sp
+                                )
+                                TextButton(
+                                    onClick = { onEvent(CustomerHomeUiEvent.RetryBookedJobs) },
+                                    enabled = !state.isLoadingBookedJobs
+                                ) {
+                                    Text(stringResource(Res.string.customer_home_retry))
+                                }
+                            }
+                        }
+                    }
+
+                    state.bookedJobs.isEmpty() -> {
+                        item {
+                            JobCard {
+                                Text(
+                                    stringResource(Res.string.customer_home_current_jobs_empty),
+                                    color = secondaryText,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {
+                        if (state.bookedJobsLoadFailed) {
+                            item {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        stringResource(Res.string.customer_home_booked_jobs_failed),
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = { onEvent(CustomerHomeUiEvent.RetryBookedJobs) },
+                                        enabled = !state.isLoadingBookedJobs
+                                    ) {
+                                        Text(stringResource(Res.string.customer_home_retry))
+                                    }
+                                }
+                            }
+                        }
+                        items(state.bookedJobs, key = { it.id ?: it.title }) { job ->
+                            ActiveJobCard(job) {
+                                onEvent(CustomerHomeUiEvent.JobClicked(job))
+                            }
+                        }
                     }
                 }
 

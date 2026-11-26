@@ -161,4 +161,9 @@ private class LogoutAuthRepository(private val user: () -> User?) : AuthReposito
     override suspend fun login(email: String, password: String): LoginResult = error("Not used")
     override suspend fun signUpCustomer(email: String, password: String): SignUpResult = error("Not used")
     override suspend fun signUpServiceProvider(email: String, password: String): SignUpResult = error("Not used")
+    override suspend fun requestPhoneCode(phone: String, isSignUp: Boolean, requestedRole: org.lenny.project.auth.domain.model.AccountRole?): org.lenny.project.auth.domain.model.PhoneCodeResult = error("Not used")
+    override suspend fun verifyPhoneCode(challengeId: String, code: String): org.lenny.project.auth.domain.model.PhoneVerificationResult = error("Not used")
+    override suspend fun registerWithVerifiedPhone(verificationToken: String, role: org.lenny.project.auth.domain.model.AccountRole): LoginResult = error("Not used")
+    override suspend fun loginWithVerifiedPhone(verificationToken: String): LoginResult = error("Not used")
+    override suspend fun authenticateWithPhone(challengeId: String, code: String): org.lenny.project.auth.domain.model.PhoneAuthenticationResult = error("Not used")
 }

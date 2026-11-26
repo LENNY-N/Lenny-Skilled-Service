@@ -7,7 +7,7 @@ data class ProviderAvailabilitySlot(
     val date: String,
     val time: String,
     val description: String,
-    val isOpen: Boolean = true
+    val isOpen: Boolean? = true
 )
 
 data class ProviderQualification(
@@ -15,5 +15,6 @@ data class ProviderQualification(
     val title: String,
     val issuer: String,
     val verifiedYear: String? = null,
-    val icon: DrawableResource? = null
+    val icon: DrawableResource? = null,
+    val awardedYear: Int? = null
 )

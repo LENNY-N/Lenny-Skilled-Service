@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.*
 import lenny.shared.generated.resources.dropdown_icon
 import lenny.shared.generated.resources.dropdown_reversed_icon
 import lenny.shared.generated.resources.right_main_icon
@@ -46,6 +46,7 @@ import org.lenny.project.home.ProviderReview
 import org.lenny.project.home.components.IconText
 import org.lenny.project.home.components.IconTextRev
 import org.lenny.project.proposals.components.JobProposalSummaryCard
+import org.lenny.project.providers.components.ProviderAvatar
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 
@@ -165,14 +166,15 @@ fun ReceivedProposalsScreen(
     onBack: () -> Unit = {},
     onSelectProposal: (Proposal) -> Unit = {},
     onViewProfile: (Provider) -> Unit = {},
-    onAcceptProposal: (Proposal) -> Unit = {}
+    onAcceptProposal: (Proposal) -> Unit = {},
+    job: org.lenny.project.jobs.domain.model.JobRequest? = null
 ) {
     var sortFilter by remember { mutableStateOf("Most Recent") }
     var proposalList by remember(proposals) { mutableStateOf(proposals) }
 
     val sortedList = remember(proposalList, sortFilter) {
         when (sortFilter) {
-            "Lowest Price" -> proposalList.sortedBy { it.proposedPrice }
+            "Lowest Price" -> proposalList.sortedBy { it.priceText.toDoubleOrNull() ?: it.proposedPrice.toDouble() }
             "Highest Rated" -> proposalList.sortedByDescending { it.provider.rating }
             else -> proposalList
         }
@@ -197,23 +199,18 @@ fun ReceivedProposalsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // ─── Compact Job Summary Card ───
-            item {
-
+            if (firstProposal != null || job != null) item {
                 JobProposalSummaryCard(
-                    category = firstProposal?.jobCategory
-                        ?: "Plumbing · Leak Repair",
-
-                    title = firstProposal?.jobTitle
-                        ?: "Kitchen Sink Leak Repair",
-
-                    budget = firstProposal?.budget
-                        ?: "ETB 800–1,200",
-
-                    postedTime = firstProposal?.postedTimeAgo
-                        ?: "Posted 2 hours ago"
+                    category = firstProposal?.jobCategory ?: job?.category.orEmpty(),
+                    title = firstProposal?.jobTitle ?: job?.title.orEmpty(),
+                    budget = firstProposal?.budget ?: job?.let {
+                        org.lenny.project.jobs.components.requestBudget(it)
+                    }.orEmpty(),
+                    postedTime = firstProposal?.postedTimeAgo.orEmpty()
                 )
-
+            }
+            if (sortedList.isEmpty()) item {
+                Text(stringResource(Res.string.marketplace_no_proposals))
             }
 
             // ─── Section Header & Sort Pills ───
@@ -306,20 +303,15 @@ private fun ProposalAccordionCard(
                 Box(
                     modifier = Modifier.size(46.dp)
                 ) {
-                    Box(
+                    ProviderAvatar(
+                        provider = proposal.provider,
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(tealTint),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = proposal.provider.name.take(1).uppercase(),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primary
-                        )
-                    }
+                        showInitial = true,
+                        initialSize = 18.sp
+                    )
 
                     if (proposal.provider.isVerified) {
                         Box(
@@ -386,7 +378,7 @@ private fun ProposalAccordionCard(
                 // Price + Expected Timeline + Toggle Link
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = stringResource(Res.string.jobs_etb_value, proposal.proposedPrice),
+                        text = stringResource(Res.string.jobs_etb_value, proposal.priceText),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
@@ -493,7 +485,7 @@ private fun ProposalAccordionCard(
                         Text(stringResource(Res.string.jobs_view_profile), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
 
-                    Button(
+                    if (proposal.canAccept) Button(
                         onClick = onAcceptProposal,
                         modifier = Modifier
                             .weight(1.3f)

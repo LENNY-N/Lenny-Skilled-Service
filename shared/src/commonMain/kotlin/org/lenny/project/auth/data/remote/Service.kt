@@ -9,6 +9,7 @@ import io.ktor.http.HttpHeaders
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.lenny.project.setup.data.dto.VerificationSubmissionRequest
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -250,6 +251,11 @@ class Service(
             requireSession()
         }
 
+    suspend fun deleteMe(): HttpResponse =
+        httpClient.delete(Routes.ME) {
+            requireSession()
+        }
+
 // Session refresh
 
     suspend fun refresh(
@@ -318,6 +324,11 @@ class Service(
             requireSession()
         }
 
+    suspend fun downloadRequestAttachment(attachmentId: String): HttpResponse {
+        require(attachmentId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.get("api/v1/requests/attachments/$attachmentId/content") { requireSession() }
+    }
+
     suspend fun uploadRequestAttachment(
         requestId: String,
         bytes: ByteArray,
@@ -331,6 +342,100 @@ class Service(
                 append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
             })
         }))
+    }
+
+    internal suspend fun requestPublication(requestId: String): HttpResponse =
+        httpClient.post("${Routes.CUSTOMER_REQUESTS}/$requestId/request-publication") { requireSession() }
+
+    internal suspend fun getPostingFee(requestId: String): HttpResponse =
+        httpClient.get("${Routes.CUSTOMER_REQUESTS}/$requestId/posting-fee") { requireSession() }
+
+    internal suspend fun startPostingPayment(requestId: String): HttpResponse =
+        httpClient.post("${Routes.CUSTOMER_REQUESTS}/$requestId/posting-fee/payments") { requireSession() }
+
+    private fun providerCustomerPath(requestId: String, invitationId: String?): String {
+        val id = invitationId ?: requestId
+        require(id.matches(Regex("[A-Za-z0-9-]+")))
+        return if (invitationId != null) "api/v1/providers/me/invitations/$id/customer"
+        else "api/v1/providers/me/jobs/$id/customer"
+    }
+
+    internal suspend fun getProviderCustomer(requestId: String, invitationId: String?): HttpResponse =
+        httpClient.get(providerCustomerPath(requestId, invitationId)) { requireSession() }
+
+    internal suspend fun getProviderCustomerPhoto(requestId: String, invitationId: String?): HttpResponse =
+        httpClient.get("${providerCustomerPath(requestId, invitationId)}/profile-photo") { requireSession() }
+
+    internal suspend fun getProviderBookings(page: Int, size: Int): HttpResponse =
+        httpClient.get("api/v1/providers/me/bookings") {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    internal suspend fun getProviderBooking(bookingId: String): HttpResponse =
+        httpClient.get("api/v1/providers/me/bookings/$bookingId") { requireSession() }
+
+    internal suspend fun getCustomerBookings(page: Int, size: Int, status: String? = null): HttpResponse =
+        httpClient.get("api/v1/customers/me/bookings") {
+            requireSession()
+            status?.let { url.parameters.append("status", it) }
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    internal suspend fun getCustomerBooking(bookingId: String): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.get("api/v1/customers/me/bookings/$bookingId") { requireSession() }
+    }
+
+    internal suspend fun getCustomerProposal(proposalId: String): HttpResponse {
+        require(proposalId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.get("api/v1/customers/me/proposals/$proposalId") { requireSession() }
+    }
+
+    internal suspend fun getMatchedJobs(page: Int, size: Int): HttpResponse =
+        httpClient.get("api/v1/providers/me/jobs") {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    internal suspend fun getProviderProposals(page: Int, size: Int): HttpResponse =
+        httpClient.get("api/v1/providers/me/proposals") {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    internal suspend fun getCustomerProposals(requestId: String, page: Int, size: Int): HttpResponse =
+        httpClient.get("${Routes.CUSTOMER_REQUESTS}/$requestId/proposals") {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    internal suspend fun submitProposal(
+        requestId: String,
+        proposal: org.lenny.project.jobs.data.dto.ProposalRequest
+    ): HttpResponse = httpClient.post("api/v1/providers/me/requests/$requestId/proposals") {
+        requireSession()
+        contentType(ContentType.Application.Json)
+        setBody(proposal)
+    }
+
+    internal suspend fun withdrawProposal(proposalId: String): HttpResponse =
+        httpClient.post("api/v1/providers/me/proposals/$proposalId/withdraw") {
+            requireSession()
+        }
+
+    internal suspend fun acceptProposal(
+        proposalId: String,
+        window: org.lenny.project.jobs.data.dto.AcceptProposalRequest
+    ): HttpResponse = httpClient.post("api/v1/customers/me/proposals/$proposalId/accept") {
+        requireSession()
+        contentType(ContentType.Application.Json)
+        setBody(window)
     }
 
     // Provider Search & Discovery
@@ -348,7 +453,6 @@ class Service(
         page: Int = 0,
         size: Int = 20
     ): HttpResponse = httpClient.get(Routes.PROVIDERS) {
-        requireSession()
         categoryId?.let { url.parameters.append("categoryId", it) }
         serviceArea?.let { url.parameters.append("serviceArea", it) }
         available?.let { url.parameters.append("available", it.toString()) }
@@ -364,9 +468,7 @@ class Service(
     }
 
     suspend fun getPublicProviderDetails(providerId: String): HttpResponse =
-        httpClient.get("${Routes.PROVIDERS}/$providerId") {
-            requireSession()
-        }
+        httpClient.get("${Routes.PROVIDERS}/$providerId")
 
     // Provider Direct Invitations
     suspend fun getProviderInvitations(page: Int = 0, size: Int = 20): HttpResponse =

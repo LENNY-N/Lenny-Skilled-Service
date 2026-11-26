@@ -61,7 +61,8 @@ internal class CustomerHomeRepositoryImpl(
                 HomeCategory(
                     id = category.id,
                     name = translatedName.ifBlank { englishName },
-                    englishName = englishName
+                    englishName = englishName,
+                    amharicName = category.nameAm.trim()
                 )
             }
         }
@@ -98,7 +99,8 @@ internal class CustomerHomeRepositoryImpl(
                 HomeCategory(
                     id = category.id,
                     name = translatedName.ifBlank { englishName },
-                    englishName = englishName
+                    englishName = englishName,
+                    amharicName = category.nameAm.trim()
                 )
             }
         }
@@ -117,7 +119,8 @@ internal class CustomerHomeRepositoryImpl(
             HomeCategory(
                 id = category.id,
                 name = translatedName.ifBlank { englishName },
-                englishName = englishName
+                englishName = englishName,
+                amharicName = category.name.am.trim()
             )
         }
     }

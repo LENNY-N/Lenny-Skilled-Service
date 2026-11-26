@@ -59,8 +59,10 @@ import org.lenny.project.home.Proposal
 import org.lenny.project.home.Provider
 import org.lenny.project.home.components.IconText
 import org.lenny.project.home.components.IconTextRev
+import org.lenny.project.providers.components.ProviderAvatar
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.rememberRelativeTimeText
 
 @Composable
 fun ProposalDetailsScreen(
@@ -70,7 +72,9 @@ fun ProposalDetailsScreen(
     onViewJobDetails: () -> Unit = {},
     onMessageProvider: (Provider) -> Unit = {},
     onDecline: () -> Unit = {},
-    onAcceptProposal: (Proposal) -> Unit = {}
+    onAcceptProposal: (Proposal) -> Unit = {},
+    showDecline: Boolean = true,
+    showMessage: Boolean = true
 ) {
     Scaffold(
         containerColor = background,
@@ -94,7 +98,7 @@ fun ProposalDetailsScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    if (showDecline) OutlinedButton(
                         onClick = onDecline,
                         modifier = Modifier
                             .weight(1f)
@@ -110,7 +114,7 @@ fun ProposalDetailsScreen(
                         )
                     }
 
-                    Button(
+                    if (proposal.canAccept) Button(
                         onClick = { onAcceptProposal(proposal) },
                         modifier = Modifier
                             .weight(2f)
@@ -165,20 +169,15 @@ fun ProposalDetailsScreen(
                         ) {
                             // Avatar with verified badge
                             Box(modifier = Modifier.size(54.dp)) {
-                                Box(
+                                ProviderAvatar(
+                                    provider = proposal.provider,
                                     modifier = Modifier
                                         .size(54.dp)
                                         .clip(CircleShape)
                                         .background(tealTint),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = proposal.provider.name.take(1).uppercase(),
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = primary
-                                    )
-                                }
+                                    showInitial = true,
+                                    initialSize = 22.sp
+                                )
 
                                 if (proposal.provider.isVerified) {
                                     Box(
@@ -357,17 +356,20 @@ fun ProposalDetailsScreen(
                                 color = text
                             )
 
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = softSurface,
-                                modifier = Modifier.padding(horizontal = 2.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.proposals_submitted_value, proposal.submittedTimeAgo),
-                                    modifier = Modifier.padding(horizontal = 2.dp),
-                                    fontSize = 10.sp,
-                                    color = secondaryText
-                                )
+                            val submittedText = rememberRelativeTimeText(proposal.submittedTimeAgo)
+                            if (submittedText.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = softSurface,
+                                    modifier = Modifier.padding(horizontal = 2.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.proposals_submitted_value, submittedText),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        fontSize = 10.sp,
+                                        color = secondaryText
+                                    )
+                                }
                             }
                         }
 
@@ -394,7 +396,7 @@ fun ProposalDetailsScreen(
                                     )
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         Text(
-                                            text = "${proposal.proposedPrice}",
+                                            text = proposal.priceText,
                                             fontSize = 24.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = primary
@@ -507,7 +509,7 @@ fun ProposalDetailsScreen(
             }
 
             // ─── 4. Clarification / Message Card ───
-            item {
+            if (showMessage) item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = surface,

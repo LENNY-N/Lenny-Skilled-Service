@@ -9,7 +9,7 @@ data class MatchingProvidersUiState(
     val filteredProviders: List<Provider> = emptyList(),
     val filterState: FilterState = FilterState(),
     val sortBy: String = "Rating: High to Low",
-    val errorMessage: String? = null
+    val loadFailed: Boolean = false
 )
 
 sealed interface MatchingProvidersUiEvent {

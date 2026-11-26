@@ -7,6 +7,7 @@ import lenny.shared.generated.resources.providers_estimated_starting_rate
 import lenny.shared.generated.resources.providers_final_service_price_is_agreed_directly_with_the_provider_based_on_the_speci
 import lenny.shared.generated.resources.providers_general_pricing
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.jobs_list_not_specified
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -58,7 +59,8 @@ fun ProviderPricingCard(
                 )
 
                 Text(
-                    text = stringResource(Res.string.jobs_etb_value, startingRate),
+                    text = if (startingRate >= 0) stringResource(Res.string.jobs_etb_value, startingRate)
+                        else stringResource(Res.string.jobs_list_not_specified),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = text

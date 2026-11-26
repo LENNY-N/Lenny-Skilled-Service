@@ -9,7 +9,7 @@
     <string name="login_forgot_password">Forgot Password?</string>
     <string name="login_action">Log In</string>
     <string name="login_logging_in">Logging in…</string>
-    <string name="login_no_account">Don\'t have an account? </string>
+    <string name="login_no_account">Don't have an account? </string>
     <string name="login_create_account">Create Account</string>
     <string name="login_invalid_input">Please enter a valid email and password.</string>
     <string name="login_invalid_credentials">Invalid email or password.</string>

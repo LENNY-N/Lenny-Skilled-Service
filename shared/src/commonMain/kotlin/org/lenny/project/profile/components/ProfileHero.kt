@@ -48,6 +48,7 @@ import org.lenny.project.theme.starYellow as profileStar
 import org.lenny.project.theme.surface as profileSurface
 import org.lenny.project.theme.tealTint as profileTealTint
 import org.lenny.project.theme.text as profileText
+import org.lenny.project.utils.components.ShimmerCircle
 
 @Composable
 internal fun ProfileHero(
@@ -55,7 +56,8 @@ internal fun ProfileHero(
     avatar: Painter?,
     onChangePhoto: () -> Unit,
     completedJobs: String?,
-    rating: String?
+    rating: String?,
+    isAvatarLoading: Boolean = false
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
@@ -72,7 +74,9 @@ internal fun ProfileHero(
                         .clickable(onClick = onChangePhoto),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (avatar != null) {
+                    if (isAvatarLoading) {
+                        ShimmerCircle(65.dp)
+                    } else if (avatar != null) {
                         Image(
                             painter = avatar,
                             contentDescription = stringResource(Res.string.edit_profile_profile_picture_tap_to_change),

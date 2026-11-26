@@ -1,0 +1,9 @@
+<resources>
+    <string name="request_cancel_title">ሥራውን ሰርዝ</string>
+    <string name="request_cancel_message">ይህን የተለጠፈ ሥራ መሰረዝ ይፈልጋሉ? ሁኔታው ወደ ተሰርዟል ይቀየራል።</string>
+    <string name="request_keep_job">ሥራውን አቆይ</string>
+    <string name="request_photo_failed">ፎቶውን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
+    <string name="request_close_preview">ቅድመ ዕይታውን ዝጋ</string>
+    <string name="request_retry_provider">የባለሙያውን ዝርዝር እንደገና ጫን</string>
+    <string name="request_upload_failed">ጥያቄዎ ተቀምጧል፣ ግን አንዳንድ ፎቶዎች አልተላኩም። የቀሩትን ፎቶዎች ለመላክ እንደገና ያስገቡ።</string>
+</resources>

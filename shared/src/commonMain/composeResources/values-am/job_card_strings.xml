@@ -1,0 +1,5 @@
+<resources>
+    <string name="jobs_card_your_posted_job">የለጠፉት ሥራ</string>
+    <string name="jobs_card_invited_provider">የተጋበዘ ባለሙያ</string>
+    <string name="jobs_card_customer_title">የእኔ ጥያቄዎች</string>
+</resources>

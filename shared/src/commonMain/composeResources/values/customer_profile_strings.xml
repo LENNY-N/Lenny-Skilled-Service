@@ -1,0 +1,12 @@
+<resources>
+    <string name="customer_profile_title">Customer Profile</string>
+    <string name="customer_profile_retry">Retry customer details</string>
+    <string name="customer_photo_retry">Retry photo</string>
+    <string name="customer_profile_unavailable">Customer profile is unavailable. Please try again.</string>
+    <string name="customer_rating_label">Customer rating</string>
+    <string name="customer_rating_value">%1$s (%2$d)</string>
+    <string name="customer_no_reviews">No reviews yet</string>
+    <string name="customer_rating_unavailable">Rating unavailable</string>
+    <string name="customer_profile_area">General location</string>
+    <string name="customer_profile_reviews">Reviews: %1$d</string>
+</resources>

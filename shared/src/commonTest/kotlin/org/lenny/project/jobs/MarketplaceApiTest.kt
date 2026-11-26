@@ -1,0 +1,514 @@
+package org.lenny.project.jobs
+
+import androidx.lifecycle.viewModelScope
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.core.db.CategoryDao
+import org.lenny.project.core.db.CategoryEntity
+import org.lenny.project.home.JobDraft
+import org.lenny.project.jobs.data.repository.JobsRepositoryImpl
+import org.lenny.project.jobs.data.repository.invitationRejectionLog
+import org.lenny.project.jobs.data.repository.parseInvitationProblem
+import org.lenny.project.jobs.domain.model.BookingWindow
+import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.MarketplaceApiException
+import org.lenny.project.jobs.domain.model.ServiceRequestInput
+import org.lenny.project.jobs.presentation.InvitationError
+import org.lenny.project.jobs.presentation.ReviewInvitationUiEvent
+import org.lenny.project.jobs.presentation.ReviewInvitationViewModel
+import org.lenny.project.jobs.presentation.toServiceRequestInput
+import org.lenny.project.setup.TestSession
+import kotlin.test.*
+
+class MarketplaceApiTest {
+    @Test fun loadsCustomerProposalsFromTheReviewResponseEnvelope() = runTest {
+        withMarketClient(MockEngine { request ->
+            assertEquals("/api/v1/customers/me/requests/request-1/proposals", request.url.encodedPath)
+            assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
+            respond("""[{"proposal":{
+                "id":"proposal-1","providerId":"provider-1","requestId":"request-1",
+                "proposedPrice":1500,"expectedTimeline":"Two hours",
+                "providerMessage":"I can repair the tap.","status":"PENDING",
+                "createdAt":"2026-11-25T10:00:00Z","updatedAt":"2026-11-25T10:00:00Z"
+            },"provider":{"providerId":"provider-1","serviceArea":"Bole"}}]""",
+                headers = jsonHeaders)
+        }) { _, repository ->
+            val proposal = repository.getProposals("request-1").single()
+            assertEquals("proposal-1", proposal.id)
+            assertEquals("provider-1", proposal.providerId)
+            assertEquals(1500.0, proposal.proposedPrice)
+            assertEquals("Two hours", proposal.expectedTimeline)
+            assertEquals("I can repair the tap.", proposal.providerMessage)
+            assertEquals("PENDING", proposal.status)
+            assertEquals("2026-11-25T10:00:00Z", proposal.createdAt)
+        }
+    }
+
+    @Test fun requiresTenCharactersAfterTrimmingTheServiceDescription() {
+        val draft = JobDraft(
+            categoryId = "category",
+            area = "Bole, Addis Ababa",
+            exactLocation = "Private service address"
+        )
+        assertNull(draft.copy(description = "   ").toServiceRequestInput())
+        var failure: String? = null
+        assertNull(draft.copy(description = "  Pipe leak  ").toServiceRequestInput { failure = it })
+        assertEquals("description is shorter than 10 characters", failure)
+        val input = assertNotNull(draft.copy(description = "  Repair tap  ").toServiceRequestInput())
+        assertEquals("Repair tap", input.description)
+        assertEquals("Bole", input.generalArea)
+    }
+
+    @Test fun logsTheBackendRejectionWithoutPrivateRequestValues() {
+        val input = ServiceRequestInput(
+            "category-123", "Repair a leaking tap", "Bole", "Private service address", "2026-12-05",
+            specialInstructions = "Customer invitation text"
+        )
+        val log = invitationRejectionLog(
+            400,
+            parseInvitationProblem("""{
+                "code":"VALIDATION_FAILED",
+                "detail":"The address Private service address was rejected. Bearer fake-token",
+                "errors":{"providerId":["Provider is not eligible"],"specialInstructions":"Echo: Customer invitation text"},
+                "authorization":"another-token"
+            }"""),
+            input,
+            "provider-123"
+        )
+        assertContains(log, "status=400")
+        assertContains(log, "code=VALIDATION_FAILED")
+        assertContains(log, "providerId=Provider is not eligible")
+        assertContains(log, "detail=The address [redacted] was rejected.")
+        assertFalse(log.contains("Private service address"))
+        assertFalse(log.contains("Customer invitation text"))
+        assertFalse(log.contains("fake-token"))
+        assertFalse(log.contains("another-token"))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun showsADismissibleEligibilityErrorOnlyForTheMatchingBackendCode() = runTest {
+        var apiCode = "CUSTOMER_NOT_MARKETPLACE_ELIGIBLE"
+        withMarketClient(MockEngine { request ->
+            assertEquals("/api/v1/customers/me/requests", request.url.encodedPath)
+            respond("""{"code":"$apiCode","detail":"Customer is not eligible to create marketplace requests"}""",
+                HttpStatusCode.Forbidden, jsonHeaders)
+        }) { _, repository ->
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val model = ReviewInvitationViewModel(repository)
+            try {
+                val request = ReviewInvitationUiEvent.SubmitInvitation(
+                    "provider-1",
+                    JobDraft(categoryId = "category", description = "Repair a leaking tap", area = "Bole",
+                        exactLocation = "Private service address")
+                )
+                model.onEvent(ReviewInvitationUiEvent.MessageChanged("Please check the leak"))
+                model.onEvent(request)
+                val rejected = model.uiState.first { it.error != null }
+                assertEquals(InvitationError.CUSTOMER_NOT_ELIGIBLE, rejected.error)
+                assertFalse(rejected.isSubmitting)
+                model.onEvent(ReviewInvitationUiEvent.DismissEligibilityDialog)
+                assertNull(model.uiState.value.error)
+                assertEquals("Please check the leak", model.uiState.value.message)
+
+                apiCode = "OTHER_FORBIDDEN"
+                model.onEvent(request)
+                assertEquals(InvitationError.SEND_FAILED, model.uiState.first { it.error != null }.error)
+            } finally {
+                model.viewModelScope.cancel()
+                Dispatchers.resetMain()
+            }
+        }
+    }
+
+    @Test fun sendsTheRequiredDescriptionForBothRequestTypes() = runTest {
+        var calls = 0
+        withMarketClient(MockEngine { request ->
+            val call = calls++
+            val body = when (call) {
+                0 -> {
+                    assertEquals("/api/v1/providers", request.url.encodedPath)
+                    assertEquals("category", request.url.parameters["categoryId"])
+                    assertEquals("Bole", request.url.parameters["serviceArea"])
+                    assertNull(request.headers[HttpHeaders.Authorization])
+                    "{}"
+                }
+                else -> {
+                    assertEquals("/api/v1/customers/me/requests", request.url.encodedPath)
+                    assertEquals(HttpMethod.Post, request.method)
+                    assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
+                    val payload = Json.parseToJsonElement(
+                        (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                    ).jsonObject
+                    val expectedType = if (call == 1) "JOB_POSTING" else "DIRECT_INVITATION"
+                    assertEquals(expectedType, payload["type"]?.jsonPrimitive?.content)
+                    assertEquals("Bole", payload["generalArea"]?.jsonPrimitive?.content)
+                    assertEquals("Private service address", payload["exactLocation"]?.jsonPrimitive?.content)
+                    if (call == 1) assertFalse("providerId" in payload)
+                    else assertEquals("provider-1", payload["providerId"]?.jsonPrimitive?.content)
+                    assertEquals("Repair a leaking tap", payload["description"]?.jsonPrimitive?.content)
+                    assertEquals("Tap repair", payload["title"]?.jsonPrimitive?.content)
+                    """{"id":"request-1"}"""
+                }
+            }
+            respond(body, headers = jsonHeaders)
+        }) { service, repository ->
+            service.searchProviders(categoryId = "category", serviceArea = "Bole")
+            val id = repository.createPosting(
+                ServiceRequestInput("category", "Repair a leaking tap", "Bole", "Private service address", "2026-12-05", title = "Tap repair")
+            )
+            assertEquals("request-1", id)
+            assertEquals("request-1", repository.createDirectInvitation(
+                providerId = "provider-1",
+                categoryId = "category",
+                description = "  Repair a leaking tap  ",
+                exactLocation = "Private service address",
+                generalArea = "Bole",
+                preferredDate = "2026-12-05",
+                title = "Tap repair"
+            ).getOrThrow())
+            assertEquals(3, calls)
+        }
+    }
+
+    @Test fun sendsInvitationActionsWithInvitationIdAndKeepsRequestIdForTracking() = runTest {
+        withMarketClient(MockEngine { request ->
+            val body = when (request.url.encodedPath) {
+                "/api/v1/providers/me/invitations" -> """
+                    {"items":[{"invitationId":"invite-2","requestId":"request-1","categoryId":"category",
+                    "generalArea":"Bole","preferredDate":"2026-12-05",
+                    "invitationStatus":"PENDING","createdAt":"2026-11-24T10:00:00Z"}],"hasNext":false}
+                """.trimIndent()
+                "/api/v1/providers/me/jobs" -> "[]"
+                "/api/v1/providers/me/invitations/invite-2/accept" -> {
+                    assertEquals(HttpMethod.Post, request.method)
+                    assertTrue(request.body.contentLength == null || request.body.contentLength == 0L)
+                    "{}"
+                }
+                else -> error("Unexpected endpoint")
+            }
+            respond(body, headers = jsonHeaders)
+        }) { _, repository ->
+            val job = repository.observeJobs(JobsRole.PROVIDER, "provider").first().single()
+            assertEquals("request-1", job.id)
+            assertEquals("invite-2", job.invitationId)
+            assertNull(job.exactLocation)
+            assertEquals("", job.description)
+            repository.respondToInvitation(checkNotNull(job.invitationId), accept = true)
+        }
+    }
+
+    @Test fun preservesPaymentUnavailabilityAndSendsBookingOffsets() = runTest {
+        withMarketClient(MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/customers/me/requests/request-1/posting-fee/payments" ->
+                    respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
+                "/api/v1/customers/me/proposals/proposal-3/accept" -> {
+                    assertEquals(HttpMethod.Post, request.method)
+                    val payload = Json.parseToJsonElement(
+                        (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                    ).jsonObject
+                    assertEquals("2026-12-05T09:00:00+03:00", payload["scheduledStart"]?.jsonPrimitive?.content)
+                    assertEquals("2026-12-05T11:00:00+03:00", payload["scheduledEnd"]?.jsonPrimitive?.content)
+                    respond("{}", headers = jsonHeaders)
+                }
+                else -> error("Unexpected endpoint")
+            }
+        }) { _, repository ->
+            assertEquals(503, assertFailsWith<MarketplaceApiException> {
+                repository.startPostingPayment("request-1")
+            }.status)
+            repository.acceptProposal(
+                "proposal-3", BookingWindow("2026-12-05T09:00:00+03:00", "2026-12-05T11:00:00+03:00")
+            )
+        }
+    }
+
+    @Test fun keepsTheServerTitleSeparateFromTheDescription() = runTest {
+        var title: String? = "Tap repair"
+        withMarketClient(MockEngine {
+            val titleJson = title?.let { "\"$it\"" } ?: "null"
+            respond("""{"id":"request-1","type":"JOB_POSTING","status":"OPEN","categoryId":"category",
+                "title":$titleJson,"description":"Water collects under the kitchen sink.",
+                "exactLocation":"Private service address","generalArea":"Bole","preferredDate":"2026-12-05",
+                "published":true,"postingFeeRequired":false,"createdAt":"2026-11-25T10:00:00Z",
+                "updatedAt":"2026-11-25T10:00:00Z"}""", headers = jsonHeaders)
+        }) { _, repository ->
+            val job = assertNotNull(repository.getRequest("request-1", JobsRole.CUSTOMER))
+            assertEquals("Tap repair", job.title)
+            assertEquals("Water collects under the kitchen sink.", job.description)
+            title = null
+            val legacy = assertNotNull(repository.getRequest("request-1", JobsRole.CUSTOMER))
+            assertNotEquals(legacy.description, legacy.title)
+        }
+    }
+
+    @Test fun preservesProviderTitlesForBothJobsAndInvitations() = runTest {
+        withMarketClient(MockEngine { request ->
+            val body = when (request.url.encodedPath) {
+                "/api/v1/providers/me/invitations" -> """[{"invitationId":"invite-1","requestId":"invited-job",
+                    "customerId":"customer-1","customerName":"Sara","categoryId":"category","title":"Invited tap repair","description":"Water collects under the sink.",
+                    "generalArea":"Bole","preferredDate":"2026-12-05","invitationStatus":"PENDING",
+                    "createdAt":"2026-11-25T10:00:00Z"}]"""
+                "/api/v1/providers/me/jobs" -> """[{"requestId":"posted-job","categoryId":"category",
+                    "customerId":"customer-2","customerName":"Dawit","title":"Posted tap repair","description":"A pipe needs replacing.",
+                    "generalArea":"Bole","preferredDate":"2026-12-05"}]"""
+                else -> error("Unexpected endpoint")
+            }
+            respond(body, headers = jsonHeaders)
+        }) { _, repository ->
+            val jobs = repository.observeJobs(JobsRole.PROVIDER, "provider").first()
+            val invited = jobs.single { it.id == "invited-job" }
+            val posted = jobs.single { it.id == "posted-job" }
+            assertEquals("customer-1", invited.customerId)
+            assertEquals("Sara", invited.customerName)
+            assertEquals("customer-2", posted.customerId)
+            assertEquals("Dawit", posted.customerName)
+            assertEquals("Invited tap repair", invited.title)
+            assertEquals("Water collects under the sink.", invited.description)
+            assertEquals("Posted tap repair", posted.title)
+            assertEquals("A pipe needs replacing.", posted.description)
+        }
+    }
+
+    @Test fun mapsAttachmentsAndDownloadsThemWithTheSession() = runTest {
+        withMarketClient(MockEngine { request ->
+            assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
+            when (request.url.encodedPath) {
+                "/api/v1/customers/me/requests/request-1" -> respond(requestWithPhoto(), headers = jsonHeaders)
+                "/api/v1/requests/attachments/photo-1/content" -> respond(byteArrayOf(1, 2, 3), headers = headersOf(HttpHeaders.ContentType, "image/jpeg"))
+                else -> error("Unexpected endpoint")
+            }
+        }) { _, repository ->
+            val request = assertNotNull(repository.getRequest("request-1", JobsRole.CUSTOMER))
+            assertEquals("photo-1", request.attachments.single().id)
+            assertContentEquals(byteArrayOf(1, 2, 3), repository.loadImage("photo-1"))
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun retriesInvitationPhotosWithoutCreatingOrUploadingDuplicates() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var creates = 0
+        var uploads = 0
+        var persisted = false
+        try {
+            withMarketClient(MockEngine { request ->
+                when {
+                    request.url.encodedPath.endsWith("/attachments") -> {
+                        uploads++
+                        persisted = true // The server saves the file, but the response fails.
+                        respond("{}", HttpStatusCode.InternalServerError, jsonHeaders)
+                    }
+                    request.method == HttpMethod.Post -> {
+                        creates++
+                        respond("""{"id":"request-1"}""", headers = jsonHeaders)
+                    }
+                    else -> respond(requestWithPhoto(persisted), headers = jsonHeaders)
+                }
+            }) { _, repository ->
+                val model = ReviewInvitationViewModel(repository)
+                try {
+                    val draft = JobDraft(categoryId = "category", title = "Tap repair",
+                        description = "Repair a leaking tap", area = "Bole", exactLocation = "Private service address",
+                        photos = listOf(org.lenny.project.home.JobPhoto(1, "tap.jpg", bytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))))
+                    val event = ReviewInvitationUiEvent.SubmitInvitation("provider-1", draft)
+                    model.onEvent(event)
+                    assertEquals(InvitationError.PHOTO_UPLOAD_FAILED, model.uiState.first { it.error != null }.error)
+                    model.onEvent(event)
+                    model.uiState.first { !it.isSubmitting && it.error == null }
+                    assertEquals(1, creates)
+                    assertEquals(1, uploads)
+                } finally { model.viewModelScope.cancel() }
+            }
+        } finally { Dispatchers.resetMain() }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun retriesPostingPhotosWithoutCreatingAnotherDraft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var creates = 0
+        var uploads = 0
+        try {
+            withMarketClient(MockEngine { request ->
+                when {
+                    request.url.encodedPath.endsWith("/attachments") -> {
+                        uploads++
+                        respond("{}", if (uploads == 1) HttpStatusCode.InternalServerError else HttpStatusCode.OK, jsonHeaders)
+                    }
+                    request.method == HttpMethod.Post -> {
+                        creates++
+                        respond("""{"id":"request-1"}""", headers = jsonHeaders)
+                    }
+                    else -> respond(requestWithPhoto(false), headers = jsonHeaders)
+                }
+            }) { _, repository ->
+                val model = org.lenny.project.jobs.presentation.PostingViewModel(repository, androidx.lifecycle.SavedStateHandle())
+                try {
+                    val draft = JobDraft(categoryId = "category", title = "Tap repair", description = "Repair a leaking tap",
+                        area = "Bole", exactLocation = "Private service address",
+                        photos = listOf(org.lenny.project.home.JobPhoto(1, "tap.jpg", bytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))))
+                    val event = org.lenny.project.jobs.presentation.PostingUiEvent.CreateDraft(draft)
+                    model.onEvent(event)
+                    assertEquals(org.lenny.project.jobs.presentation.PostingError.PHOTO_UPLOAD_FAILED,
+                        model.uiState.first { it.error != null }.error)
+                    model.onEvent(event)
+                    model.uiState.first { !it.isWorking && it.error == null }
+                    assertEquals(1, creates)
+                    assertEquals(2, uploads)
+                } finally { model.viewModelScope.cancel() }
+            }
+        } finally { Dispatchers.resetMain() }
+    }
+
+    private fun requestWithPhoto(attached: Boolean = true): String {
+        val attachments = if (attached) """[{"id":"photo-1","originalFilename":"request-photo-1.jpg",
+            "contentType":"image/jpeg","sizeBytes":3,"downloadPath":"/api/v1/requests/attachments/photo-1/content",
+            "uploadedAt":"2026-11-25T10:00:00Z"}]""" else "[]"
+        return """{"id":"request-1","type":"DIRECT_INVITATION","status":"DRAFT","categoryId":"category",
+            "providerId":"provider-1","title":"Tap repair","description":"Repair a leaking tap",
+            "exactLocation":"Private service address","generalArea":"Bole","preferredDate":"2026-12-05",
+            "published":false,"postingFeeRequired":false,"attachments":$attachments,
+            "createdAt":"2026-11-25T10:00:00Z","updatedAt":"2026-11-25T10:00:00Z"}"""
+    }
+
+    @Test fun loadsProviderBookingPagesAndDetailsUsingBookingIds() = runTest {
+        val booking = """{"id":"booking-1","requestId":"request-1","status":"CONFIRMED","title":"Tap repair",
+            "customerId":"customer-1","customerName":"Sara","categoryId":"category","description":"Repair the tap.",
+            "generalArea":"Bole","exactLocation":"Confirmed private address","scheduledStart":"2026-12-05T06:00:00Z",
+            "scheduledEnd":"2026-12-05T08:00:00Z","scheduledLocalStart":"2026-12-05T09:00:00",
+            "agreedPrice":1000,"currency":"ETB"}"""
+        var pages = 0
+        withMarketClient(MockEngine { request ->
+            assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
+            val body = when (request.url.encodedPath) {
+                "/api/v1/providers/me/bookings" -> {
+                    val first = request.url.parameters["page"] == "0"
+                    pages++
+                    if (first) """{"items":[$booking],"hasNext":true}""" else """{"items":[],"hasNext":false}"""
+                }
+                "/api/v1/providers/me/bookings/booking-1" -> booking
+                else -> error("Unexpected booking path")
+            }
+            respond(body, headers = jsonHeaders)
+        }) { _, repository ->
+            val booked = repository.getProviderBookings().single()
+            assertEquals(2, pages)
+            assertEquals("booking-1", booked.bookingId)
+            assertEquals("request-1", booked.id)
+            assertEquals("Sara", booked.customerName)
+            assertEquals("2026-12-05", booked.preferredDate)
+            assertEquals("09:00", booked.timeWindow)
+            assertEquals(booked, repository.getProviderBooking("booking-1"))
+        }
+    }
+
+    @Test fun loadsCustomerBookingsAndEnrichesSingleBookingWithRequestAndProposal() = runTest {
+        val bookingConfirmed = """{"id":"booking-1","requestId":"request-1","proposalId":"proposal-1",
+            "providerId":"provider-1","status":"CONFIRMED","agreedPrice":1500,"currency":"ETB",
+            "description":"Repair the kitchen sink.","generalArea":"Bole","exactLocation":"House 42, Bole",
+            "scheduledStart":"2026-12-05T06:00:00Z","scheduledEnd":"2026-12-05T08:00:00Z",
+            "confirmedAt":"2026-11-25T10:00:00Z","statusHistory":[]}"""
+        val bookingCompleted = """{"id":"booking-2","requestId":"request-2","proposalId":"proposal-2",
+            "providerId":"provider-2","status":"COMPLETED","agreedPrice":900,"currency":"ETB",
+            "description":"Old job","generalArea":"Yeka","exactLocation":"Yeka 10",
+            "scheduledStart":"2026-11-20T06:00:00Z","scheduledEnd":"2026-11-20T07:00:00Z",
+            "confirmedAt":"2026-11-19T10:00:00Z","statusHistory":[]}"""
+        val requestJson = """{"id":"request-1","type":"JOB_POSTING","status":"PROVIDER_SELECTED","categoryId":"cat-plumbing",
+            "title":"Kitchen Sink Repair","description":"Repair the kitchen sink.","exactLocation":"House 42, Bole",
+            "generalArea":"Bole","preferredDate":"2026-12-05","published":true,"postingFeeRequired":false,
+            "specialInstructions":"Call upon arrival","createdAt":"2026-11-25T09:00:00Z","updatedAt":"2026-11-25T10:00:00Z"}"""
+        val proposalJson = """{"proposal":{"id":"proposal-1","providerId":"provider-1","requestId":"request-1",
+            "proposedPrice":1500,"expectedTimeline":"2 hours","providerMessage":"On my way",
+            "conditions":"Materials excluded","status":"ACCEPTED",
+            "createdAt":"2026-11-25T09:30:00Z","updatedAt":"2026-11-25T10:00:00Z"},
+            "provider":{"providerId":"provider-1","experienceYears":5,"pricingSummary":"ETB 500/hr",
+            "professionalDescription":"Plumber","profilePhotoAvailable":false,"serviceArea":"Bole","skills":[]}}"""
+        withMarketClient(MockEngine { request ->
+            assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
+            when (request.url.encodedPath) {
+                "/api/v1/customers/me/bookings" -> {
+                    val page = request.url.parameters["page"]
+                    val body = if (page == "0") """{"items":[$bookingConfirmed,$bookingCompleted],"hasNext":true}"""
+                    else """{"items":[],"hasNext":false}"""
+                    respond(body, headers = jsonHeaders)
+                }
+                "/api/v1/customers/me/requests" -> respond("""{"items":[$requestJson],"hasNext":false}""", headers = jsonHeaders)
+                "/api/v1/customers/me/bookings/booking-1" -> respond(bookingConfirmed, headers = jsonHeaders)
+                "/api/v1/customers/me/bookings/missing" -> respond("{}", HttpStatusCode.NotFound, headers = jsonHeaders)
+                "/api/v1/customers/me/requests/request-1" -> respond(requestJson, headers = jsonHeaders)
+                "/api/v1/customers/me/proposals/proposal-1" -> respond(proposalJson, headers = jsonHeaders)
+                else -> error("Unexpected path ${request.url.encodedPath}")
+            }
+        }, categories = object : CategoryDao {
+            override fun observeAll() = flowOf(emptyList<CategoryEntity>())
+            override suspend fun getAll() = listOf(CategoryEntity("cat-plumbing", "Plumbing", "Plumbing"))
+            override suspend fun upsertAll(categories: List<CategoryEntity>) = Unit
+            override suspend fun deleteAll() = Unit
+        }) { _, repository ->
+            val list = repository.getCustomerBookings()
+            assertEquals(2, list.size)
+            val first = list.first()
+            assertEquals("booking-1", first.id)
+            assertEquals("Kitchen Sink Repair", first.title)
+            assertEquals("Plumbing", first.category)
+            assertEquals("2026-12-05", first.scheduledDateText)
+            assertEquals("09:00 – 11:00", first.scheduledTimeRangeText)
+            assertEquals("2026-12-05 · 09:00 – 11:00", first.scheduleSummary)
+            assertTrue(first.isActiveForCustomerHome)
+            assertFalse(list[1].isActiveForCustomerHome)
+
+            val detail = assertNotNull(repository.getCustomerBooking("booking-1"))
+            assertEquals("Materials excluded", detail.conditions)
+            assertEquals("2 hours", detail.expectedTimeline)
+            assertEquals("Call upon arrival", detail.specialInstructions)
+            assertEquals(2, detail.estimatedHours)
+            assertNull(repository.getCustomerBooking("missing"))
+        }
+    }
+
+    private suspend fun withMarketClient(
+        engine: MockEngine,
+        categories: CategoryDao = EmptyCategories,
+        block: suspend (Service, JobsRepositoryImpl) -> Unit
+    ) {
+        val client = HttpClient(engine) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val service = Service(client, TestSession())
+            block(service, JobsRepositoryImpl(service, categories))
+        } finally {
+            client.close()
+        }
+    }
+
+    private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+
+    private object EmptyCategories : CategoryDao {
+        override fun observeAll() = flowOf(emptyList<CategoryEntity>())
+        override suspend fun getAll() = emptyList<CategoryEntity>()
+        override suspend fun upsertAll(categories: List<CategoryEntity>) = Unit
+        override suspend fun deleteAll() = Unit
+    }
+}

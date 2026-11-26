@@ -64,7 +64,7 @@ actual fun platformModule(baseUrl: String): Module = module {
         createAppDataStore(get())
     }
     single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get(), getOrNull()) }
-    viewModel { CustomerHomeViewModel(get(), get()) }
+    viewModel { CustomerHomeViewModel(get(), get(), getOrNull(), getOrNull()) }
     viewModel { CustomerProfileSetupViewModel(get(), get(), get(), get()) }
 
     single<LennyDatabase> { buildLennyDatabase(androidContext()) }

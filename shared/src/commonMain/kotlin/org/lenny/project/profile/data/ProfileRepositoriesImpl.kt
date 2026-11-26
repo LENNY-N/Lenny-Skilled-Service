@@ -32,22 +32,27 @@ private fun HttpResponse.checked(): HttpResponse {
     return this
 }
 
+private suspend fun loadDistricts(
+    service: Service,
+    districtDao: DistrictDao?
+): List<ServiceArea> {
+    val cached = districtDao?.getAll()
+    if (!cached.isNullOrEmpty()) {
+        return cached.map { ServiceArea(it.id, it.name) }
+    }
+    val list = service.getDistricts().checked().body<List<DistrictResponse>>()
+        .map { ServiceArea(it.id, it.name) }
+    districtDao?.upsertAll(list.map { DistrictEntity(it.id, it.name) })
+    return list
+}
+
 internal class CustomerProfileRepositoryImpl(
     private val service: Service,
     private val session: SessionManager,
     private val customerPreferences: CustomerSetupPreferences? = null,
     private val districtDao: DistrictDao? = null
 ) : CustomerProfileRepository {
-    override suspend fun getDistricts(): List<ServiceArea> {
-        val cached = districtDao?.getAll()
-        if (!cached.isNullOrEmpty()) {
-            return cached.map { ServiceArea(it.id, it.name) }
-        }
-        val list = service.getDistricts().checked().body<List<DistrictResponse>>()
-            .map { ServiceArea(it.id, it.name) }
-        districtDao?.upsertAll(list.map { DistrictEntity(it.id, it.name) })
-        return list
-    }
+    override suspend fun getDistricts(): List<ServiceArea> = loadDistricts(service, districtDao)
 
     override suspend fun getProfile(): CustomerProfile {
         val response = service.getCustomerProfile().checked()
@@ -136,8 +141,10 @@ internal class CustomerProfileRepositoryImpl(
 internal class ProviderProfileRepositoryImpl(
     private val service: Service,
     private val session: SessionManager,
-    private val providerPreferences: ProviderSetupPreferences? = null
+    private val providerPreferences: ProviderSetupPreferences? = null,
+    private val districtDao: DistrictDao? = null
 ) : ProviderProfileRepository {
+    override suspend fun getDistricts(): List<ServiceArea> = loadDistricts(service, districtDao)
     override suspend fun getProfile(): ProviderProfessionalProfile {
         val response = service.getProviderProfile().checked()
         val dto = response.body<ProviderProfileResponse>()
@@ -180,10 +187,7 @@ internal class ProviderProfileRepositoryImpl(
 
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile {
         val accountId = requireNotNull(session.currentUser.value?.id)
-        val request = ProviderProfileRequest(
-            profile.fullName, profile.email, profile.phone, profile.experienceYears, profile.skills,
-            profile.serviceArea, profile.pricingSummary, profile.professionalDescription, profile.portfolioSummary
-        )
+        val request = profile.toProfileRequest()
         val response = try {
             service.saveProviderProfile(request, requestTimeoutMillis = 30_000).checked().body<ProviderProfileResponse>()
         } catch (e: Exception) {
@@ -203,6 +207,7 @@ internal class ProviderProfileRepositoryImpl(
         }
         check(response.accountId == accountId) { "Profile account mismatch" }
         check(!response.fullName.isNullOrBlank() && !response.email.isNullOrBlank()) { "Incomplete profile confirmation" }
+        check(response.matchesPortfolio(request)) { "Incomplete portfolio confirmation" }
         val current = session.currentUser.value
         val retainedBytes = response.resolvePhotoBytes() ?: current?.profilePhotoBytes
         val saved = response.domain(retainedBytes)
@@ -246,7 +251,13 @@ internal class ProviderProfileRepositoryImpl(
             serviceArea.trim() == request.serviceArea.trim() &&
             experienceYears == request.experienceYears &&
             skills.toSet() == request.skills.toSet() &&
-            professionalDescription.trim() == request.professionalDescription.trim()
+            professionalDescription.trim() == request.professionalDescription.trim() &&
+            matchesPortfolio(request)
+
+    private fun ProviderProfileResponse.matchesPortfolio(request: ProviderProfileRequest): Boolean =
+        (request.qualifications == null ||
+            qualifications.orEmpty().map { it.toDomain() } == request.qualifications.map { it.toDomain() }) &&
+            (request.previousWork == null || previousWork.orEmpty() == request.previousWork)
 
     private fun ProviderProfileResponse.domain(downloadedBytes: ByteArray? = null): ProviderProfessionalProfile {
         check(accountId == session.currentUser.value?.id) { "Profile account mismatch" }
@@ -261,7 +272,9 @@ internal class ProviderProfileRepositoryImpl(
             professionalDescription = professionalDescription,
             portfolioSummary = portfolioSummary,
             profilePhotoUrl = resolvePhotoUrl(),
-            profilePhotoBytes = downloadedBytes ?: resolvePhotoBytes()
+            profilePhotoBytes = downloadedBytes ?: resolvePhotoBytes(),
+            qualifications = qualifications?.map { it.toDomain() },
+            previousWork = previousWork?.map { it.toDomain() }
         )
     }
 }
@@ -356,6 +369,11 @@ internal class ProfileAccountRepositoryImpl(
         null
     }
 
+    override suspend fun deleteAccount() {
+        service.deleteMe().checked()
+        session.clearSession()
+    }
+
     private fun ProfileVerificationDto.domain(): ProfileVerification {
         check(subjectUserId == session.currentUser.value?.id) { "Verification account mismatch" }
         val allEvidence = submissions
@@ -367,11 +385,15 @@ internal class ProfileAccountRepositoryImpl(
     }
 
     override suspend fun getCategories(): List<ProviderSetupCategory> {
-        fun flatten(items: List<CategoryResponse>, prefix: String = ""): List<ProviderSetupCategory> = items.filter { it.active }.flatMap {
-            val label = if (prefix.isEmpty()) it.name.en else "$prefix / ${it.name.en}"
-            listOf(ProviderSetupCategory(it.id, label)) + flatten(it.subcategories, label)
-        }
-        return flatten(service.getCategories().checked().body())
+        fun mapCategory(category: CategoryResponse): ProviderSetupCategory = ProviderSetupCategory(
+            id = category.id,
+            name = category.name.en,
+            parentId = category.parentId,
+            subcategories = category.subcategories.filter { it.active }.map(::mapCategory)
+        )
+        return service.getCategories().checked().body<List<CategoryResponse>>()
+            .filter { it.active && it.parentId == null }
+            .map(::mapCategory)
     }
     override suspend fun getSelectedCategories() = service.getProviderCategories().checked().body<List<CategoryResponse>>().map { it.id }.toSet()
     override suspend fun saveCategories(ids: Set<String>): Set<String> {

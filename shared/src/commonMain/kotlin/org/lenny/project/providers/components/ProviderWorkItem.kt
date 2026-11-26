@@ -7,5 +7,6 @@ data class ProviderWorkItem(
     val title: String,
     val description: String,
     val image: DrawableResource? = null,
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    val imageUrl: String? = null
 )

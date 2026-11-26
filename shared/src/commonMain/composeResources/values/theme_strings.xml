@@ -1,0 +1,18 @@
+<resources>
+    <string name="theme_setting_title">App theme</string>
+    <string name="theme_setting_hint">Choose light, alternative light, or dark appearance</string>
+    <string name="theme_select_title">App theme</string>
+    <string name="theme_select_description">Choose the color theme used throughout the app.</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_system_desc">Classic light or dark based on device</string>
+    <string name="theme_light_main">Classic Light</string>
+    <string name="theme_light_main_desc">Teal &amp; warm ivory</string>
+    <string name="theme_light_alt">Indigo Light</string>
+    <string name="theme_light_alt_desc">Deep indigo &amp; soft slate</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_dark_desc">Charcoal &amp; luminous teal</string>
+    <string name="theme_loading">Loading your theme preference…</string>
+    <string name="theme_saving">Saving theme…</string>
+    <string name="theme_load_failed">Unable to load your theme preference. Using the default theme.</string>
+    <string name="theme_save_failed">Unable to save the theme. Your previous theme has been kept. Please retry.</string>
+</resources>

@@ -10,5 +10,6 @@ data class HomeCategory(
     val id: String,
     val name: String,
     val englishName: String = name,
-    val subServices: List<String> = emptyList()
+    val subServices: List<String> = emptyList(),
+    val amharicName: String = ""
 )

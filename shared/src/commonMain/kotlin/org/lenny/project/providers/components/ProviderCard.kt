@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.jobs_list_not_specified
 import lenny.shared.generated.resources.location_icon
 import lenny.shared.generated.resources.verified_inline_status
 import org.jetbrains.compose.resources.painterResource
@@ -116,7 +117,7 @@ fun ProviderCard(
 
                 // Distance badge
                 Column(horizontalAlignment = Alignment.End) {
-                    Surface(
+                    if (provider.distanceKm.isFinite()) Surface(
                         color = softSurface,
                         shape = RoundedCornerShape(8.dp)
                     ) {
@@ -142,7 +143,8 @@ fun ProviderCard(
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        text = stringResource(Res.string.providers_etb_value_hr, provider.hourlyRate),
+                        text = if (provider.hourlyRate >= 0) stringResource(Res.string.providers_etb_value_hr, provider.hourlyRate)
+                        else stringResource(Res.string.jobs_list_not_specified),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary

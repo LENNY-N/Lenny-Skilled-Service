@@ -1,6 +1,7 @@
 package org.lenny.project.setup.presentation.providerprofile
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ import org.lenny.project.theme.border
 import org.lenny.project.theme.errorRed
 import org.lenny.project.theme.primary
 import org.lenny.project.theme.surface
+import org.lenny.project.utils.components.ShimmerBox
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -48,7 +50,9 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
         continueEnabled = editable && !state.initializationFailed && !profile.optionsLoading && !profile.optionsFailed &&
                 profile.categoryOptions.isNotEmpty() && profile.districtOptions.isNotEmpty()
     ) {
-//        ProviderSetupStatus(state, profile.error, onEvent)
+        if (state.isInitializing) {
+            ProviderSetupShimmerBlock()
+        }
 
         TextEntry(
             stringResource(Res.string.provider_setup_name),
@@ -133,7 +137,14 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             isRequired = true
         )
         when {
-            profile.optionsLoading -> Text(stringResource(Res.string.provider_setup_options_loading))
+            profile.optionsLoading -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ShimmerBox(Modifier.fillMaxWidth().height(50.dp), RoundedCornerShape(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(3) {
+                        ShimmerBox(Modifier.width(84.dp).height(32.dp), RoundedCornerShape(16.dp))
+                    }
+                }
+            }
             profile.optionsFailed -> ProviderErrorText(ProviderSetupError.OPTIONS_FAILED)
             profile.categoryOptions.isEmpty() -> Text(stringResource(Res.string.provider_setup_categories_empty))
         }
@@ -241,6 +252,8 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             )
         )
         Hint(stringResource(Res.string.provider_setup_bio_hint))
-        ProviderSetupStatus(state, profile.error, onEvent)
+        if (!state.isInitializing) {
+            ProviderSetupStatus(state, profile.error, onEvent)
+        }
     }
 }

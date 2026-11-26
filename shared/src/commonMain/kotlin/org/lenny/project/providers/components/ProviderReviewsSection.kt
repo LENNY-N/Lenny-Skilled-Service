@@ -17,6 +17,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.public_provider_no_reviews
+import lenny.shared.generated.resources.public_provider_review_details_unavailable
 import lenny.shared.generated.resources.review_icon
 import org.lenny.project.home.ProviderReview
 import org.lenny.project.home.components.IconText
@@ -30,7 +32,7 @@ fun ProviderReviewsSection(
     rating: Float,
     reviewCount: Int,
     reviews: List<ProviderReview>,
-    onViewAllReviews: () -> Unit,
+    onViewAllReviews: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     ratingCounts: Map<Int, Int> = emptyMap(),
     reviewLocations: Map<String, String> = emptyMap()
@@ -54,17 +56,12 @@ fun ProviderReviewsSection(
                 fontWeight = FontWeight.SemiBold
             )
 
-           ProviderRatingSummary(
-                rating = rating,
-                reviewCount = reviewCount,
-                ratingCounts = mapOf(
-                    5 to 32,
-                    4 to 4,
-                    3 to 1,
-                    2 to 0,
-                    1 to 0
-                )
-            )
+            ProviderRatingSummary(rating = rating, reviewCount = reviewCount, ratingCounts = ratingCounts)
+            if (reviewCount == 0) {
+                Text(stringResource(Res.string.public_provider_no_reviews), color = secondaryText)
+            } else if (reviews.isEmpty()) {
+                Text(stringResource(Res.string.public_provider_review_details_unavailable), color = secondaryText)
+            }
 
             reviews.take(2).forEach { review ->
            ReviewCard(
@@ -73,7 +70,7 @@ fun ProviderReviewsSection(
                 )
             }
 
-            if (reviewCount > 2) {
+            if (reviews.size > 2 && onViewAllReviews != null) {
                 TextButton(
                     onClick = onViewAllReviews,
                     modifier = Modifier.fillMaxWidth()

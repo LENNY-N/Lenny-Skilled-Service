@@ -1,76 +1,100 @@
 package org.lenny.project.jobs.presentation
 
+import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.lenny.project.core.db.CategoryDao
+import org.lenny.project.jobs.domain.model.MarketplaceApiException
 import org.lenny.project.jobs.domain.repository.JobsRepository
 
-class ReviewInvitationViewModel(
-    private val jobsRepository: JobsRepository,
-    private val categoryDao: CategoryDao? = null
-) : ViewModel() {
-
-    private val _uiState = MutableStateFlow(ReviewInvitationUiState())
-    val uiState: StateFlow<ReviewInvitationUiState> = _uiState.asStateFlow()
+class ReviewInvitationViewModel(private val jobsRepository: JobsRepository, private val savedState: SavedStateHandle = SavedStateHandle()) : ViewModel() {
+    private val state = MutableStateFlow(ReviewInvitationUiState())
+    val uiState = state.asStateFlow()
+    private val sent = Channel<InvitationSentEffect>(Channel.BUFFERED)
+    val effects = sent.receiveAsFlow()
+    private var initialized = false
+    private var completed = false
 
     fun onEvent(event: ReviewInvitationUiEvent) {
         when (event) {
-            is ReviewInvitationUiEvent.SubmitInvitation -> submitInvitation(event)
-            ReviewInvitationUiEvent.ClearError -> _uiState.update { it.copy(errorMessage = null) }
+            is ReviewInvitationUiEvent.Initialize -> if (!initialized) {
+                initialized = true
+                state.update { it.copy(message = event.message) }
+            }
+            is ReviewInvitationUiEvent.MessageChanged -> state.update { it.copy(message = event.message) }
+            ReviewInvitationUiEvent.DismissEligibilityDialog -> state.update {
+                if (it.error == InvitationError.CUSTOMER_NOT_ELIGIBLE) it.copy(error = null) else it
+            }
+            is ReviewInvitationUiEvent.SubmitInvitation -> submit(event)
         }
     }
 
-    private fun submitInvitation(event: ReviewInvitationUiEvent.SubmitInvitation) {
-        if (_uiState.value.isSubmitting) return
-
+    private fun submit(event: ReviewInvitationUiEvent.SubmitInvitation) {
+        if (state.value.isSubmitting || completed) return
+        val input = event.draft.toServiceRequestInput { reason ->
+            println("LennyInvitation: phase=client_validation reason=$reason")
+        }
+        if (event.providerId.isBlank()) {
+            println("LennyInvitation: phase=client_validation reason=providerId is missing")
+        }
+        if (input == null || event.providerId.isBlank()) {
+            state.update { it.copy(error = InvitationError.INVALID_REQUEST) }
+            return
+        }
+        val message = state.value.message
+        state.update { it.copy(isSubmitting = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
-
-            // Map category name to UUID if stored as display name
-            val categoryId = if (event.draft.category.matches(Regex("^[0-9a-fA-F-]{36}$"))) {
-                event.draft.category
-            } else {
-                val allCategories = categoryDao?.getAll().orEmpty()
-                allCategories.firstOrNull {
-                    it.nameEn.equals(event.draft.category, ignoreCase = true) ||
-                        it.nameAm.equals(event.draft.category, ignoreCase = true)
-                }?.id ?: allCategories.firstOrNull()?.id ?: "00000000-0000-0000-0000-000000000000"
+            val instructions = listOfNotNull(input.specialInstructions, message.trim().ifBlank { null })
+                .distinct().joinToString("\n").ifBlank { null }
+            val result = try {
+                val requestId = savedState.get<String>("createdInvitationId") ?: jobsRepository.createDirectInvitation(
+                    providerId = event.providerId,
+                    categoryId = input.categoryId,
+                    description = input.description,
+                    exactLocation = input.exactLocation,
+                    generalArea = input.generalArea,
+                    preferredDate = input.preferredDate,
+                    preferredStartTime = input.preferredStartTime,
+                    preferredEndTime = input.preferredEndTime,
+                    budgetMin = input.budgetMin,
+                    budgetMax = input.budgetMax,
+                    urgency = input.urgency,
+                    specialInstructions = instructions,
+                    title = input.title
+                ).getOrThrow().also { savedState["createdInvitationId"] = it }
+                val uploaded = savedState.get<IntArray>("uploadedPhotoIds")?.toMutableSet() ?: mutableSetOf()
+                for (photo in event.draft.photos) {
+                    if (photo.id in uploaded || photo.bytes == null) continue
+                    jobsRepository.uploadImage(requestId, photo.id, photo.bytes)
+                    uploaded += photo.id
+                    savedState["uploadedPhotoIds"] = uploaded.toIntArray()
+                }
+                Result.success(requestId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Result.failure(error)
             }
-
-            val dateStr = event.draft.preferredDate.takeIf { it.matches(Regex("""^\d{4}-\d{2}-\d{2}$""")) }
-                ?: "2026-11-23"
-
-            val budgetMinDouble = event.draft.budgetMin.toDoubleOrNull() ?: 500.0
-            val budgetMaxDouble = event.draft.budgetMax.toDoubleOrNull() ?: 1500.0
-
-            val result = jobsRepository.createDirectInvitation(
-                providerId = event.provider.id,
-                categoryId = categoryId,
-                description = event.draft.description.ifBlank { "Service invitation for ${event.provider.name}" },
-                exactLocation = event.draft.area.ifBlank { "Bole, Addis Ababa" },
-                generalArea = event.draft.area.ifBlank { "Addis Ababa" },
-                preferredDate = dateStr,
-                preferredStartTime = "10:00:00",
-                preferredEndTime = "14:00:00",
-                budgetMin = budgetMinDouble,
-                budgetMax = budgetMaxDouble,
-                urgency = event.draft.urgency.uppercase().takeIf { it in listOf("FLEXIBLE", "NORMAL", "URGENT") } ?: "NORMAL",
-                specialInstructions = event.message.ifBlank { event.draft.instructions.ifBlank { null } }
-            )
-
             result.onSuccess { requestId ->
-                _uiState.update {
-                    it.copy(isSubmitting = false, successRequestId = requestId)
-                }
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(isSubmitting = false, errorMessage = err.message ?: "Failed to send invitation. Please try again.")
-                }
+                completed = true
+                state.update { it.copy(isSubmitting = false) }
+                sent.send(InvitationSentEffect(requestId, message))
+            }.onFailure { failure ->
+                val error = if (
+                    failure is MarketplaceApiException &&
+                    failure.status == 403 &&
+                    failure.code == "CUSTOMER_NOT_MARKETPLACE_ELIGIBLE"
+                ) {
+                    InvitationError.CUSTOMER_NOT_ELIGIBLE
+                } else if (savedState.get<String>("createdInvitationId") != null) InvitationError.PHOTO_UPLOAD_FAILED
+                else InvitationError.SEND_FAILED
+                state.update { it.copy(isSubmitting = false, error = error) }
             }
         }
     }

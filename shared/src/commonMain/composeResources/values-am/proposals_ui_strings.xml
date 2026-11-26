@@ -44,4 +44,7 @@
     <string name="proposals_star_rating">የኮከብ ደረጃ</string>
     <string name="proposals_hide_details_2">ዝርዝር ይደብቁ</string>
     <string name="proposals_provider">አገልግሎት ሰጪ</string>
+    <string name="proposals_job_label">ሥራ</string>
+    <string name="proposals_coordinate_arrival_direct">የሥራውን ዝርዝር ይመልከቱና %1$s በተያዘው ሰዓት ሲመጣ ይዘጋጁ።</string>
+    <string name="proposals_back_to_home">ወደ መነሻ ይመለሱ</string>
 </resources>

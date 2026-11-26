@@ -22,12 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.modifier.modifierLocalConsumer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.dropdown_icon
+import lenny.shared.generated.resources.jobs_list_not_specified
+import lenny.shared.generated.resources.jobs_service_provider
+import lenny.shared.generated.resources.jobs_untitled_service
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.time_icon
 import org.jetbrains.compose.resources.painterResource
@@ -35,8 +38,9 @@ import org.lenny.project.home.CustomerJob
 import org.lenny.project.theme.lightGrey
 import org.lenny.project.theme.primary
 import org.lenny.project.theme.secondaryText
+import org.lenny.project.theme.softSurface
+import org.lenny.project.theme.tealTint
 import org.lenny.project.theme.text
-import org.lenny.project.theme.text_gray
 
 
 @Composable
@@ -44,12 +48,19 @@ fun ActiveJobCard(
     job: CustomerJob,
     onClick: () -> Unit
 ) {
+    val badgeColor = when {
+        job.color != Color.Transparent -> job.color
+        job.inProgress -> tealTint
+        else -> softSurface
+    }
     JobCard(
         modifier = Modifier.clickable(onClick = onClick)
     ) {
 
         Row(
-            modifier = Modifier.background(color = job.color, RoundedCornerShape(50)).padding(horizontal = 5.dp),
+            modifier = Modifier
+                .background(color = badgeColor, RoundedCornerShape(50))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -71,7 +82,7 @@ fun ActiveJobCard(
                     Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    job.title,
+                    job.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
                     fontSize = 14.sp,
                     color = text,
                     fontWeight = FontWeight.SemiBold
@@ -88,23 +99,25 @@ fun ActiveJobCard(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        "${job.provider}",
+                        job.provider.ifBlank { stringResource(Res.string.jobs_service_provider) },
                         fontSize = 11.sp,
                         color = secondaryText
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Row(
-                        modifier = Modifier.background(
-                            color = lightGrey,
-                            RoundedCornerShape(10.dp)
-                        ).padding(horizontal = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "${job.trade}",
-                            fontSize = 8.sp,
-                            color = secondaryText
-                        )
+                    if (job.trade.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Row(
+                            modifier = Modifier.background(
+                                color = lightGrey,
+                                RoundedCornerShape(10.dp)
+                            ).padding(horizontal = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                job.trade,
+                                fontSize = 8.sp,
+                                color = secondaryText
+                            )
+                        }
                     }
                 }
 
@@ -121,7 +134,7 @@ fun ActiveJobCard(
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        job.schedule,
+                        job.schedule.ifBlank { stringResource(Res.string.jobs_list_not_specified) },
                         fontSize = 11.sp,
                         color = secondaryText
                     )

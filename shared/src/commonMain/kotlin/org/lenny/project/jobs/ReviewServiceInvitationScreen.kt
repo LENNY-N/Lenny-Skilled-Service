@@ -20,10 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.*
+import org.lenny.project.jobs.presentation.InvitationError
 import lenny.shared.generated.resources.info_icon
-import lenny.shared.generated.resources.kitchen_work_image
-import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.JobPhoto
 import org.lenny.project.home.ServiceInvitation
 import org.lenny.project.home.components.JobPrimaryButton
@@ -50,14 +49,27 @@ fun ReviewServiceInvitationScreen(
     var previewPhoto by remember {
         mutableStateOf<JobPhoto?>(null)
     }
-    var message by remember(invitation) {
-        mutableStateOf(invitation.message)
+    LaunchedEffect(viewModel, invitation) {
+        viewModel.onEvent(ReviewInvitationUiEvent.Initialize(invitation.message))
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            onSend(invitation.copy(id = effect.requestId, message = effect.message))
+        }
     }
 
-    LaunchedEffect(uiState.successRequestId) {
-        uiState.successRequestId?.let { createdId ->
-            onSend(invitation.copy(id = createdId, message = message))
-        }
+    if (uiState.error == InvitationError.CUSTOMER_NOT_ELIGIBLE) {
+        val dismiss = { viewModel.onEvent(ReviewInvitationUiEvent.DismissEligibilityDialog) }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(stringResource(Res.string.marketplace_invitation_ineligible_title)) },
+            text = { Text(stringResource(Res.string.marketplace_invitation_ineligible_body)) },
+            confirmButton = {
+                TextButton(onClick = dismiss) {
+                    Text(stringResource(Res.string.marketplace_invitation_ineligible_confirm))
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -96,18 +108,23 @@ fun ReviewServiceInvitationScreen(
                             onClick = {
                                 viewModel.onEvent(
                                     ReviewInvitationUiEvent.SubmitInvitation(
-                                        provider = invitation.provider,
-                                        draft = invitation.jobDraft,
-                                        message = message
+                                        providerId = invitation.provider.id,
+                                        draft = invitation.jobDraft
                                     )
                                 )
                             }
                         )
                     }
 
-                    if (uiState.errorMessage != null) {
+                    val inlineError = when (uiState.error) {
+                        InvitationError.INVALID_REQUEST -> Res.string.marketplace_invalid_request
+                        InvitationError.PHOTO_UPLOAD_FAILED -> Res.string.request_upload_failed
+                        InvitationError.SEND_FAILED -> Res.string.marketplace_action_failed
+                        else -> null
+                    }
+                    inlineError?.let { error ->
                         Text(
-                            text = uiState.errorMessage ?: "",
+                            text = stringResource(error),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center
@@ -155,11 +172,6 @@ fun ReviewServiceInvitationScreen(
                 InvitationServiceDetailsCard(
                     draft = invitation.jobDraft,
                     onEdit = onEditRequest,
-                    photoPainter = {
-                        Res.drawable.kitchen_work_image
-
-                    },
-
                     onPhotoClick = { photo ->
                         previewPhoto = photo
                     }
@@ -169,8 +181,8 @@ fun ReviewServiceInvitationScreen(
 
             item {
                 InvitationMessageCard(
-                    value = message,
-                    onValueChange = { message = it }
+                    value = uiState.message,
+                    onValueChange = { viewModel.onEvent(ReviewInvitationUiEvent.MessageChanged(it)) }
                 )
             }
 
@@ -185,9 +197,6 @@ fun ReviewServiceInvitationScreen(
         previewPhoto?.let { photo ->
             InvitationPhotoPreview(
                 photo = photo,
-                painter = painterResource(
-                    Res.drawable.kitchen_work_image
-                ),
                 onDismiss = {
                     previewPhoto = null
                 }

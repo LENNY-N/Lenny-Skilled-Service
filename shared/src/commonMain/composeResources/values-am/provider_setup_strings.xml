@@ -7,7 +7,7 @@
     <string name="provider_setup_experience_intro">ደንበኞች አገልግሎትዎን እንዲያውቁ ልምድዎን፣ የሙያ ብቃትዎንና የቀድሞ ሥራዎችዎን ያሳዩ።</string>
     <string name="provider_setup_experience_skip">ለአሁን ዝለሉ</string>
     <string name="provider_setup_cv_title">የሕይወት ታሪክ</string>
-    <string name="provider_setup_cv_intro">ስለ ሙያ ልምድዎ ተጨማሪ መረጃ ያለው የሕይወት ታሪክ ያክሉ።</string>
+    <string name="provider_setup_cv_intro">የሥራ ልምድ ማስረጃ ለማቅረብ ቢፈልጉ CV ያክሉ። ፋይሉ በግል ለማረጋገጫ ይላካል።</string>
     <string name="provider_setup_cv_format">እስከ 5 MB የሆነ PDF፣ JPG ወይም PNG</string>
     <string name="provider_setup_experience_files_hint">ፋይሎች የሚላኩት ለማረጋገጫ ሲያስገቡ ነው። ከማስገባትዎ በፊት መተግበሪያውን እንደገና ከከፈቱ ፋይሎቹን እንደገና ይምረጡ።</string>
     <string name="provider_setup_qualifications_intro">ተዛማጅ ሰርተፊኬቶችን፣ ስልጠናዎችን ወይም የሙያ ብቃቶችን ያክሉ።</string>
@@ -59,7 +59,7 @@
     <string name="provider_setup_saturday">ቅዳሜ</string>
     <string name="provider_setup_sunday">እሑድ</string>
     <string name="provider_setup_portfolio">የሥራ ማሳያ ማጠቃለያ</string>
-    <string name="provider_setup_portfolio_hint">የልምድ መግለጫው በሙያ ማህደርዎ ይቀመጣል። ብቃቶችና ቀደምት ሥራዎችም በዚህ መሣሪያ ላይ እንደ ረቂቅ ይቀመጣሉ።</string>
+    <string name="provider_setup_portfolio_hint">ይህ ማጠቃለያ በሕዝብ መገለጫዎ ላይ ይታያል። ብቃቶችና የቀድሞ ሥራዎች በራሳቸው ክፍሎች ይታያሉ።</string>
     <string name="provider_setup_qualifications">የምስክር ወረቀቶችና ብቃቶች</string>
     <string name="provider_setup_add_qualification">ብቃት ያክሉ</string>
     <string name="provider_setup_qualification_title">ብቃት</string>
@@ -121,4 +121,10 @@
     <string name="provider_setup_error_photo">እስከ5 MB የሆነ JPG ወይም PNG ምስል ይምረጡ።</string>
     <string name="provider_setup_error_photo_read">ፎቶውን መክፈት አልተቻለም። ሌላ ምስል ይምረጡ።</string>
     <string name="provider_setup_error_coverage">የአገልግሎት ክልልዎን ይምረጡ። ጽሑፉ በጣም ረጅም ከሆነ ሁሉም አዲስ አበባ ይምረጡ ወይም የክፍለ ከተሞቹን ቁጥር ይቀንሱ።</string>
+    <string name="provider_setup_awarded_year_optional">የተሰጠበት ዓመት (አማራጭ)</string>
+    <string name="provider_setup_work_image_url_optional">የሥራ ፎቶ ማስፈንጠሪያ (አማራጭ)</string>
+    <string name="provider_setup_work_image_url_hint">ለሕዝብ መገለጫዎ የ HTTPS ፎቶ ማስፈንጠሪያ ይጠቀሙ። የተያያዙ ፋይሎች በግል ለማረጋገጫ ይላካሉ።</string>
+    <string name="provider_setup_error_portfolio_entry">የጽሑፉን ርዝመት፣ የተሰጠበትን ዓመት ወይም የ HTTPS ፎቶ ማስፈንጠሪያውን ያረጋግጡ።</string>
+    <string name="provider_setup_error_portfolio_limit">እስከ 20 ብቃቶችና 20 የሥራ ናሙናዎች ማከል ይችላሉ።</string>
+    <string name="provider_setup_error_portfolio_confirmation">የሥራ መዝገብዎ መቀመጡን ማረጋገጥ አልተቻለም። ያስገቡት መረጃ ለድጋሚ ሙከራ ተዘጋጅቷል።</string>
 </resources>

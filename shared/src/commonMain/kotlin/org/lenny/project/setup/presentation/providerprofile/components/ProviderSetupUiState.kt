@@ -6,6 +6,7 @@ import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.setup.domain.model.*
 
 enum class ProviderSetupError {
+    INVALID_PORTFOLIO_ENTRY, PORTFOLIO_LIMIT, PORTFOLIO_SAVE_UNCONFIRMED,
     LOAD_FAILED, OPTIONS_FAILED, REQUIRED_FIELDS, INVALID_CONTACT, INVALID_EXPERIENCE,
     INVALID_AVAILABILITY, SUMMARY_TOO_LONG, SAVE_FAILED, SESSION_EXPIRED,
     INVALID_DOCUMENT, TOO_MANY_DOCUMENTS, DOCUMENT_READ_FAILED, ID_REQUIRED,
@@ -63,8 +64,10 @@ data class ProviderExperienceState(
     val draft: ProviderExperienceDraft = ProviderExperienceDraft(),
     val qualificationTitle: String = "",
     val qualificationIssuer: String = "",
+    val qualificationYear: String = "",
     val workTitle: String = "",
     val workDescription: String = "",
+    val workImageUrl: String = "",
     val showQualificationForm: Boolean = false,
     val editingQualificationIndex: Int? = null,
     val showWorkForm: Boolean = false,
@@ -158,7 +161,9 @@ sealed interface ProviderSetupUiEvent {
     data class ShowWorkForm(val show: Boolean) : ProviderSetupUiEvent
     data class QualificationTitleChanged(val value: String) : ProviderSetupUiEvent
     data class QualificationIssuerChanged(val value: String) : ProviderSetupUiEvent
+    data class QualificationYearChanged(val value: String) : ProviderSetupUiEvent
     data class WorkTitleChanged(val value: String) : ProviderSetupUiEvent
+    data class WorkImageUrlChanged(val value: String) : ProviderSetupUiEvent
     data class WorkDescriptionChanged(val value: String) : ProviderSetupUiEvent
     data class EditQualification(val index: Int) : ProviderSetupUiEvent
     data class EditWork(val index: Int) : ProviderSetupUiEvent

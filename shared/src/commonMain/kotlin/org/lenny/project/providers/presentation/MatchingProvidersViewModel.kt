@@ -11,7 +11,8 @@ import org.lenny.project.home.FilterState
 import org.lenny.project.home.Provider
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.providers.matchesFilters
-import org.lenny.project.providers.mockProviders
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 
 class MatchingProvidersViewModel(
     private val repository: ProvidersRepository
@@ -20,6 +21,7 @@ class MatchingProvidersViewModel(
     private val _uiState = MutableStateFlow(MatchingProvidersUiState(isLoading = true))
     val uiState: StateFlow<MatchingProvidersUiState> = _uiState.asStateFlow()
 
+    private var search: Job? = null
     private var lastCategoryId: String? = null
     private var lastServiceArea: String? = null
 
@@ -53,34 +55,27 @@ class MatchingProvidersViewModel(
     }
 
     private fun fetchProviders(categoryId: String?, serviceArea: String?) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        search?.cancel()
+        search = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, loadFailed = false) }
             val result = repository.searchProviders(
                 categoryId = categoryId,
                 serviceArea = serviceArea
             )
-            result.onSuccess { backendProviders ->
-                val providers = if (backendProviders.isNotEmpty()) backendProviders else mockProviders
+            ensureActive()
+            result.onSuccess { providers ->
                 _uiState.update { current ->
                     val filtered = applyFilterAndSort(providers, current.filterState, current.sortBy)
                     current.copy(
                         isLoading = false,
                         providers = providers,
                         filteredProviders = filtered,
-                        errorMessage = null
+                        loadFailed = false
                     )
                 }
-            }.onFailure { error ->
-                // Fallback to mockProviders so testing is never blocked, but surface notice
-                val providers = mockProviders
-                _uiState.update { current ->
-                    val filtered = applyFilterAndSort(providers, current.filterState, current.sortBy)
-                    current.copy(
-                        isLoading = false,
-                        providers = providers,
-                        filteredProviders = filtered,
-                        errorMessage = null
-                    )
+            }.onFailure {
+                _uiState.update {
+                    it.copy(isLoading = false, providers = emptyList(), filteredProviders = emptyList(), loadFailed = true)
                 }
             }
         }
@@ -96,7 +91,7 @@ class MatchingProvidersViewModel(
             "Rating: High to Low" -> filtered.sortedByDescending { it.rating }
             "Rating: Low to High" -> filtered.sortedBy { it.rating }
             "Nearest First" -> filtered.sortedBy { it.distanceKm }
-            "Price: Low to High" -> filtered.sortedBy { it.hourlyRate }
+            "Price: Low to High" -> filtered.sortedBy { it.hourlyRate.takeIf { rate -> rate >= 0 } ?: Int.MAX_VALUE }
             else -> filtered
         }
     }

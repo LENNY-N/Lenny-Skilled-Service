@@ -66,19 +66,7 @@ fun TopBarInitial(modifier: Modifier) {
             )
 
         }
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth().height(8.dp)
-                .background(Brush.verticalGradient(
-                listOf<Color>(
-                    Color(0xfffaf9f6),
-                    Color(0xfff9f8f5),
-                    text_black.copy(alpha = 0.06f),
-                    Color.Transparent
-                )
-            ))
-            ,
-            color =Color(0xfff9f8f5)
-        )
+        TopBarFadeDivider()
     }
 }
 
@@ -114,20 +102,28 @@ fun TopBar(
                 )
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth().height(8.dp)
-                .background(Brush.verticalGradient(
-                    listOf<Color>(
-                        Color(0xfffaf9f6),
-                        Color(0xfff9f8f5),
-                        text_black.copy(alpha = 0.06f),
+        TopBarFadeDivider()
+    }
+}
+
+@Composable
+private fun TopBarFadeDivider() {
+    HorizontalDivider(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        background,
+                        background,
+                        border.copy(alpha = 0.45f),
                         Color.Transparent
                     )
-                ))
-            ,
-            color =Color(0xfff9f8f5)
-        )
-    }
+                )
+            ),
+        color = background
+    )
 }
 @Composable
 fun AuthTopBar(

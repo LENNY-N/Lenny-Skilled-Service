@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.jobs_list_not_specified
 import lenny.shared.generated.resources.calendar_icon
 import lenny.shared.generated.resources.invite_icon
 import lenny.shared.generated.resources.main_location_icon
@@ -54,7 +55,8 @@ fun MatchingProviderCard(
     onInvite: () -> Unit,
     onViewProfile: () -> Unit,
     modifier: Modifier = Modifier,
-    photo: DrawableResource? = null
+    photo: DrawableResource? = null,
+    categoryId: String? = null
 ) {
     Column(
         modifier = modifier
@@ -68,29 +70,11 @@ fun MatchingProviderCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Top
         ) {
-            Box(
-                modifier = Modifier
-                    .size(68.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(softSurface),
-                contentAlignment = Alignment.Center
-            ) {
-                if (photo != null) {
-                    Image(
-                        painter = painterResource(photo),
-                        contentDescription = provider.name,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(Res.drawable.person_icon),
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-            }
+            ProviderAvatar(
+                provider = provider,
+                modifier = Modifier.size(68.dp).clip(RoundedCornerShape(9.dp)).background(softSurface),
+                samplePhoto = photo
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -101,7 +85,7 @@ fun MatchingProviderCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        text = provider.name,
+                        text = provider.displayName(),
                         modifier = Modifier.weight(1f),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -123,7 +107,7 @@ fun MatchingProviderCard(
                 }
 
                 Text(
-                    text = "${provider.trade} • ${provider.tags.take(2).joinToString(" & ")}",
+                    text = provider.mainCategoryLabel(categoryId),
                     fontSize = 11.sp,
                     color = text,
                     maxLines = 2,
@@ -249,7 +233,8 @@ fun MatchingProviderCard(
                 )
 
                 Text(
-                    stringResource(Res.string.jobs_etb_value, provider.hourlyRate),
+                    if (provider.hourlyRate >= 0) stringResource(Res.string.jobs_etb_value, provider.hourlyRate)
+                    else stringResource(Res.string.jobs_list_not_specified),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = text

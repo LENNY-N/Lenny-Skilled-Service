@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_provider_profile_title">የአገልግሎት ሰጪ መገለጫ</string>
+    <string name="public_provider_name_unavailable">አገልግሎት ሰጪ</string>
+    <string name="public_provider_category_unavailable">የአገልግሎት ባለሙያ</string>
+    <string name="public_provider_show_all_hours">ሁሉንም አሳይ</string>
+    <string name="public_provider_show_less_hours">ያነሰ አሳይ</string>
+    <string name="public_provider_no_reviews">እስካሁን ግምገማ የለም</string>
+    <string name="public_provider_review_details_unavailable">የግለሰብ ግምገማዎች አልተገኙም።</string>
+    <string name="public_provider_no_previous_work">የታተመ የቀድሞ ሥራ የለም።</string>
+    <string name="public_provider_short_date">%2$d %1$s</string>
+    <string name="public_provider_time_range">%1$s–%2$s</string>
+    <string name="public_provider_time_am">%1$d:%2$s ጠዋት</string>
+    <string name="public_provider_time_pm">%1$d:%2$s ከሰዓት</string>
+    <string-array name="public_provider_month_abbreviations">
+        <item>ጃን</item>
+        <item>ፌብ</item>
+        <item>ማር</item>
+        <item>ኤፕ</item>
+        <item>ሜይ</item>
+        <item>ጁን</item>
+        <item>ጁላይ</item>
+        <item>ኦገስት</item>
+        <item>ሴፕ</item>
+        <item>ኦክቶ</item>
+        <item>ኖቬ</item>
+        <item>ዲሴ</item>
+    </string-array>
+    <string name="public_provider_awarded_year">የተሰጠበት ዓመት %1$d</string>
+    <string name="public_provider_work_gallery_hint">የአገልግሎት ሰጪውን የቀድሞ ሥራ ለማየት ያንሸራትቱ።</string>
+    <string name="public_provider_close_work">ዝጋ</string>
+</resources>

@@ -108,8 +108,12 @@ class CustomerProfileViewModel(
     private fun load() {
         if (loading) return
         loading = true
-        if (state.value.original == null) {
-            state.update { it.copy(isLoading = true, error = null) }
+        state.update {
+            it.copy(
+                isLoading = it.original == null,
+                isLoadingDetails = true,
+                error = if (it.original == null) null else it.error
+            )
         }
         viewModelScope.launch {
             try {
@@ -124,14 +128,16 @@ class CustomerProfileViewModel(
                         draft = newDraft,
                         districts = districts,
                         isLoading = false,
+                        isLoadingDetails = false,
                         error = null
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (state.value.original == null) {
-                    state.update { it.copy(isLoading = false, error = e.profileError()) }
+                state.update {
+                    if (it.original == null) it.copy(isLoading = false, isLoadingDetails = false, error = e.profileError())
+                    else it.copy(isLoadingDetails = false)
                 }
             } finally {
                 loading = false

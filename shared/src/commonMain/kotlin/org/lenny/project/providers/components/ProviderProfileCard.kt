@@ -4,11 +4,9 @@ import lenny.shared.generated.resources.ui_review_count
 import lenny.shared.generated.resources.ui_experience_years
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import lenny.shared.generated.resources.home_service_area
 import lenny.shared.generated.resources.jobs_verified_provider
 import lenny.shared.generated.resources.providers_experience
 import lenny.shared.generated.resources.providers_verified
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -21,12 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.main_location_icon
 import lenny.shared.generated.resources.right_icon
 import lenny.shared.generated.resources.star_icon
 import lenny.shared.generated.resources.time_work_icon
@@ -43,7 +39,8 @@ import org.lenny.project.theme.text
 fun ProviderProfileCard(
     provider: Provider,
     modifier: Modifier = Modifier,
-    profilePhoto: DrawableResource? = null
+    profilePhoto: DrawableResource? = null,
+    categoryId: String? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -67,34 +64,18 @@ fun ProviderProfileCard(
                 Box(
                     modifier = Modifier.size(104.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (profilePhoto != null) {
-                            Image(
-                                painter = painterResource(profilePhoto),
-                                contentDescription = provider.name,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Text(
-                                text = provider.name.take(1).uppercase(),
-                                fontSize = 36.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = primary
-                            )
-                        }
-                    }
+                    ProviderAvatar(
+                        provider = provider,
+                        modifier = Modifier.size(100.dp).clip(CircleShape).background(softSurface),
+                        samplePhoto = profilePhoto,
+                        showInitial = true
+                    )
 
                     if (provider.isVerified) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .size(28.dp)
+                                .size(22.dp)
                                 .clip(CircleShape)
                                 .background(Color.White),
                             contentAlignment = Alignment.Center
@@ -103,7 +84,7 @@ fun ProviderProfileCard(
                                 painter = painterResource(Res.drawable.right_icon),
                                 contentDescription = stringResource(Res.string.jobs_verified_provider),
                                 tint = primary,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -112,12 +93,12 @@ fun ProviderProfileCard(
                 // Name, verification, trade
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = provider.name,
-                        fontSize = 22.sp,
-                        lineHeight = 27.sp,
+                        text = provider.displayName(),
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
                     )
@@ -127,20 +108,20 @@ fun ProviderProfileCard(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(softSurface)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 painter = painterResource(Res.drawable.verified_icon_2),
                                 contentDescription = null,
                                 tint = primary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(12.dp)
                             )
 
                             Text(
                                 text = stringResource(Res.string.providers_verified),
-                                fontSize = 13.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Normal,
                                 color = primary
                             )
@@ -148,8 +129,8 @@ fun ProviderProfileCard(
                     }
 
                     Text(
-                        text = provider.trade,
-                        fontSize = 16.sp,
+                        text = provider.mainCategoryLabel(categoryId),
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primary,
                         maxLines = 2
@@ -173,17 +154,10 @@ fun ProviderProfileCard(
                     label = pluralStringResource(Res.plurals.ui_review_count, provider.reviewCount, provider.reviewCount),
                     modifier = Modifier.weight(1f)
                 )
-ProviderStat(
+                ProviderStat(
                     icon = Res.drawable.time_work_icon,
                     value = pluralStringResource(Res.plurals.ui_experience_years, provider.experienceYears, provider.experienceYears),
                     label = stringResource(Res.string.providers_experience),
-                    modifier = Modifier.weight(1f)
-                )
-
-                ProviderStat(
-                    icon = Res.drawable.main_location_icon,
-                    value = provider.area.substringBefore(",").trim(),
-                    label = provider.area.substringAfter(",", "").trim().ifBlank { stringResource(Res.string.home_service_area) },
                     modifier = Modifier.weight(1f)
                 )
             }
