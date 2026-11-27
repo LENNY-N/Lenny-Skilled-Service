@@ -9,6 +9,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import org.lenny.project.theme.domain.AppTheme
 
 @Immutable
@@ -174,7 +176,12 @@ fun LennyTheme(
 
     ProvidePlatformSystemBars(isDark = isDark)
 
-    CompositionLocalProvider(LocalLennyColors provides colors) {
+    val density = LocalDensity.current
+    // Enlarge app text by 15% independently of system text scaling.
+    CompositionLocalProvider(
+        LocalLennyColors provides colors,
+        LocalDensity provides Density(density = density.density, fontScale = 1.15f)
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = lennyTypography(),
