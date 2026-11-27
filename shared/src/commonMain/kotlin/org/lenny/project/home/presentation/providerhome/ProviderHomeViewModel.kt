@@ -73,7 +73,7 @@ class ProviderHomeViewModel(
         if (_state.value.navigation == ProviderHomeNavigation.Logout) return
         when (event) {
             ProviderHomeUiEvent.Refresh, ProviderHomeUiEvent.RetryProfile -> loadProfile()
-            is ProviderHomeUiEvent.TabSelected -> if (event.index in 0..2) {
+            is ProviderHomeUiEvent.TabSelected -> if (event.index in 0..1) {
                 _state.update { it.copy(selectedTab = event.index) }
             }
             is ProviderHomeUiEvent.JobClicked -> navigate(ProviderHomeNavigation.OpenJob(event.job))
@@ -91,7 +91,8 @@ class ProviderHomeViewModel(
 
     private fun mergedHeader() = savedHeader.copy(
         fullName = profileHeader.fullName?.takeIf(String::isNotBlank) ?: savedHeader.fullName,
-        district = profileHeader.district?.takeIf(String::isNotBlank) ?: savedHeader.district
+        district = profileHeader.district?.takeIf(String::isNotBlank) ?: savedHeader.district,
+        serviceCategoryNames = profileHeader.serviceCategoryNames.ifEmpty { savedHeader.serviceCategoryNames }
     )
 
     private fun loadProfile() {

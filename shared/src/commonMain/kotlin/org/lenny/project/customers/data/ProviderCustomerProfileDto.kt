@@ -1,5 +1,6 @@
 package org.lenny.project.customers.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -8,10 +9,15 @@ internal data class ProviderCustomerProfileDto(
     val fullName: String,
     val generalArea: String,
     val profilePhotoUrl: String? = null,
+    @SerialName("profile_photo_url") val profilePhotoUrlSnake: String? = null,
     val averageRating: Double? = null,
     val reviewCount: Long = 0,
     val district: CustomerDistrictDto? = null
-)
+) {
+    val resolvedPhotoUrl: String?
+        get() = profilePhotoUrl?.trim()?.takeIf { it.isNotEmpty() }
+            ?: profilePhotoUrlSnake?.trim()?.takeIf { it.isNotEmpty() }
+}
 
 @Serializable
 internal data class CustomerDistrictDto(

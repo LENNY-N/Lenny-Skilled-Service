@@ -19,6 +19,8 @@ import org.lenny.project.providers.data.repository.publicPhotoUrl
 import org.lenny.project.providers.domain.model.upcomingAvailability
 import org.lenny.project.setup.TestSession
 import kotlin.test.*
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class PublicProviderProfileTest {
@@ -116,5 +118,72 @@ class PublicProviderProfileTest {
         val slots = upcomingAvailability(hours, now = Instant.parse("2026-11-24T08:00:00Z"))
         assertEquals(listOf("2026-11-24", "2026-11-25", "2026-12-01"), slots.map { it.localDate })
         assertEquals(listOf("13:00", "09:00", "08:00"), slots.map { it.startTime })
+    }
+
+    @Test fun mapsProviderReviewsCustomerNamePhotoAndDateFormat() = runTest {
+        val currentYear = (Clock.System.now() + 3.hours).toString().substring(0, 4).toInt()
+        val lastYear = currentYear - 1
+        val reviewsJson = """
+            {
+              "items": [
+                {
+                  "id": "rev-1",
+                  "customer": {
+                    "fullName": "Liya Kebede",
+                    "profilePhotoUrl": "/api/v1/customers/cust-1/profile-photo"
+                  },
+                  "rating": 5,
+                  "comment": "Great service",
+                  "createdAt": "${currentYear}-11-11T10:00:00Z"
+                },
+                {
+                  "id": "rev-2",
+                  "customer_name": "Dawit Tesfaye",
+                  "customer_photo_url": "https://cdn.example.test/dawit.jpg",
+                  "rating": 4,
+                  "comment": "Very punctual",
+                  "created_at": "${lastYear}-10-11T10:00:00Z"
+                },
+                {
+                  "id": "rev-3",
+                  "rating": 5,
+                  "comment": "Nice"
+                }
+              ],
+              "page": 0,
+              "size": 20,
+              "totalItems": 3,
+              "totalPages": 1,
+              "hasNext": false
+            }
+        """.trimIndent()
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/api/v1/providers/provider-1/reviews", request.url.encodedPath)
+            respond(reviewsJson, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }) {
+            defaultRequest { url("https://example.test/") }
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repository = ProvidersRepositoryImpl(Service(client, TestSession()))
+            val reviews = repository.getProviderReviews("provider-1").getOrThrow()
+            assertEquals(3, reviews.size)
+
+            assertEquals("Liya Kebede", reviews[0].reviewerName)
+            assertEquals("https://example.test/api/v1/customers/cust-1/profile-photo", reviews[0].reviewerPhotoUrl)
+            assertEquals("/api/v1/customers/cust-1/profile-photo", reviews[0].reviewerPhotoPath)
+            assertEquals("Nov 11", reviews[0].date)
+
+            assertEquals("Dawit Tesfaye", reviews[1].reviewerName)
+            assertEquals("https://cdn.example.test/dawit.jpg", reviews[1].reviewerPhotoUrl)
+            assertNull(reviews[1].reviewerPhotoPath)
+            assertEquals("Oct 11, $lastYear", reviews[1].date)
+
+            assertEquals("", reviews[2].reviewerName)
+            assertNull(reviews[2].reviewerPhotoUrl)
+            assertEquals("", reviews[2].date)
+        } finally {
+            client.close()
+        }
     }
 }

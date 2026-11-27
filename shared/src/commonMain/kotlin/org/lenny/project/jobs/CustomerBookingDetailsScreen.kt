@@ -1,46 +1,90 @@
 package org.lenny.project.jobs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.jobs_action_failed
+import lenny.shared.generated.resources.jobs_cancel_confirm_message
+import lenny.shared.generated.resources.jobs_cancel_job
+import lenny.shared.generated.resources.jobs_cancel_reason_label
+import lenny.shared.generated.resources.jobs_cancel_reason_placeholder
+import lenny.shared.generated.resources.jobs_confirm_completion
 import lenny.shared.generated.resources.jobs_customer_job_details
 import lenny.shared.generated.resources.jobs_list_back
 import lenny.shared.generated.resources.jobs_list_missing
+import lenny.shared.generated.resources.jobs_rate_provider
+import lenny.shared.generated.resources.jobs_rate_provider_subtitle
+import lenny.shared.generated.resources.jobs_report_coming_soon
+import lenny.shared.generated.resources.jobs_report_issue
 import lenny.shared.generated.resources.jobs_service_provider
 import lenny.shared.generated.resources.jobs_untitled_service
+import lenny.shared.generated.resources.request_keep_job
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.home.JobStatus
 import org.lenny.project.jobs.components.ActiveJobScaffold
+import org.lenny.project.jobs.components.BookingFeedbackActionBar
+import org.lenny.project.jobs.components.BookingFeedbackSheet
 import org.lenny.project.jobs.components.JobRequestDetailsSkeleton
+import org.lenny.project.jobs.domain.model.BookingActionKind
+import org.lenny.project.jobs.presentation.CustomerBookingDetailsUiEvent
 import org.lenny.project.jobs.presentation.CustomerBookingDetailsUiState
 import org.lenny.project.jobs.presentation.CustomerBookingDetailsViewModel
 import org.lenny.project.providers.components.ProviderAvatar
 import org.lenny.project.providers.components.displayName
 import org.lenny.project.theme.background
+import org.lenny.project.theme.border
+import org.lenny.project.theme.errorRed
+import org.lenny.project.theme.primary
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.components.LoadingOverlay
+import org.lenny.project.utils.localizedOptionLabel
 
 @Composable
 fun CustomerBookingDetailsScreen(
     bookingId: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onProviderProfile: (String) -> Unit = {},
     viewModel: CustomerBookingDetailsViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -54,6 +98,8 @@ fun CustomerBookingDetailsScreen(
         state = state,
         onBack = onBack,
         onRetry = viewModel::refresh,
+        onEvent = viewModel::onEvent,
+        onProviderProfile = onProviderProfile,
         modifier = modifier
     )
 }
@@ -63,6 +109,8 @@ fun CustomerBookingDetailsContent(
     state: CustomerBookingDetailsUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onEvent: (CustomerBookingDetailsUiEvent) -> Unit = {},
+    onProviderProfile: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val data = state.booking
@@ -74,31 +122,186 @@ fun CustomerBookingDetailsContent(
             val displayJob = data.activeJob.copy(
                 provider = data.activeJob.provider.copy(name = providerName)
             )
-            ActiveJobScaffold(
-                job = displayJob,
-                isCustomer = true,
-                onBack = onBack,
-                onPrimaryAction = {},
-                modifier = modifier,
-                jobTitle = displayJob.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
-                category = data.category,
-                specialization = "",
-                issueDescription = data.issueDescription,
-                conditions = data.conditions,
-                generalArea = data.generalArea,
-                landmark = "",
-                durationLabel = data.durationLabel,
-                avatarContent = data.provider?.let { provider ->
-                    {
-                        ProviderAvatar(
-                            provider = provider,
-                            modifier = Modifier.fillMaxSize(),
-                            showInitial = true,
-                            initialSize = 21.sp
-                        )
-                    }
-                }
+            BookingFeedbackSheet(
+                title = stringResource(Res.string.jobs_rate_provider),
+                subtitle = stringResource(Res.string.jobs_rate_provider_subtitle),
+                state = state.feedback,
+                onRatingSelected = { onEvent(CustomerBookingDetailsUiEvent.SelectRating(it)) },
+                onCommentChanged = { onEvent(CustomerBookingDetailsUiEvent.UpdateComment(it)) },
+                onSubmit = { onEvent(CustomerBookingDetailsUiEvent.SubmitFeedback) },
+                onDismiss = { onEvent(CustomerBookingDetailsUiEvent.DismissFeedback) }
             )
+            var showReportDialog by remember(data.activeJob.id) { mutableStateOf(false) }
+            if (showReportDialog) {
+                AlertDialog(
+                    onDismissRequest = { showReportDialog = false },
+                    title = { Text(stringResource(Res.string.jobs_report_issue)) },
+                    text = { Text(stringResource(Res.string.jobs_report_coming_soon)) },
+                    confirmButton = {
+                        TextButton(onClick = { showReportDialog = false }) {
+                            Text(stringResource(Res.string.jobs_list_back))
+                        }
+                    }
+                )
+            }
+            if (state.showCancelDialog) {
+                AlertDialog(
+                    onDismissRequest = { onEvent(CustomerBookingDetailsUiEvent.DismissCancelDialog) },
+                    title = { Text(stringResource(Res.string.jobs_cancel_job)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(stringResource(Res.string.jobs_cancel_confirm_message))
+                            OutlinedTextField(
+                                value = state.cancelReason,
+                                onValueChange = { onEvent(CustomerBookingDetailsUiEvent.UpdateCancelReason(it)) },
+                                label = { Text(stringResource(Res.string.jobs_cancel_reason_label)) },
+                                placeholder = { Text(stringResource(Res.string.jobs_cancel_reason_placeholder)) },
+                                singleLine = false,
+                                maxLines = 3,
+                                enabled = !state.isActionLoading,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = { onEvent(CustomerBookingDetailsUiEvent.SubmitCancel) },
+                            enabled = !state.isActionLoading
+                        ) {
+                            Text(stringResource(Res.string.jobs_cancel_job), color = errorRed)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { onEvent(CustomerBookingDetailsUiEvent.DismissCancelDialog) },
+                            enabled = !state.isActionLoading
+                        ) {
+                            Text(stringResource(Res.string.request_keep_job))
+                        }
+                    }
+                )
+            }
+            val canConfirm = data.availableActions.any { it.kind == BookingActionKind.CONFIRM_COMPLETION }
+            val isTerminal = displayJob.status == JobStatus.COMPLETED ||
+                data.rawStatus.uppercase() in setOf("CANCELLED", "CANCELED")
+            val canCancel = !isTerminal || data.availableActions.any { it.kind == BookingActionKind.CANCEL }
+            val isWaitingForConfirmation = data.rawStatus.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW")
+            val statusLabelOverride = if (isWaitingForConfirmation || data.rawStatus.uppercase() in setOf("CANCELLED", "CANCELED")) {
+                localizedOptionLabel(data.statusLabel)
+            } else null
+
+            LoadingOverlay(
+                isLoading = state.isActionLoading,
+                modifier = modifier
+            ) {
+                ActiveJobScaffold(
+                    job = displayJob,
+                    isCustomer = true,
+                    onBack = onBack,
+                    onPrimaryAction = {},
+                    jobTitle = displayJob.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
+                    category = data.category,
+                    specialization = "",
+                    issueDescription = data.issueDescription,
+                    conditions = data.conditions,
+                    generalArea = data.generalArea,
+                    landmark = "",
+                    durationLabel = data.durationLabel,
+                    statusLabelOverride = statusLabelOverride,
+                    isWaitingForConfirmation = isWaitingForConfirmation,
+                    onCustomerClick = data.activeJob.provider.id.takeIf { it.isNotBlank() }?.let { id ->
+                        { onProviderProfile(id) }
+                    },
+                    onReportClick = { showReportDialog = true },
+                    bottomBarContent = when {
+                        canConfirm || canCancel || state.actionFailed -> {
+                            {
+                                Surface(color = background) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                                    ) {
+                                        HorizontalDivider(color = border)
+                                        if (state.actionFailed) {
+                                            Text(
+                                                text = stringResource(Res.string.jobs_action_failed),
+                                                color = MaterialTheme.colorScheme.error,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (canCancel) {
+                                                OutlinedButton(
+                                                    onClick = { onEvent(CustomerBookingDetailsUiEvent.OpenCancelDialog) },
+                                                    enabled = !state.isActionLoading,
+                                                    modifier = Modifier.weight(1f).height(48.dp),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    border = BorderStroke(1.dp, errorRed.copy(alpha = 0.4f)),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = errorRed)
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(Res.string.jobs_cancel_job),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            if (canConfirm) {
+                                                Button(
+                                                    onClick = { onEvent(CustomerBookingDetailsUiEvent.ConfirmCompletion) },
+                                                    enabled = !state.isActionLoading,
+                                                    modifier = Modifier.weight(1f).height(48.dp),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = primary,
+                                                        contentColor = Color.White
+                                                    )
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(Res.string.jobs_confirm_completion),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        displayJob.status == JobStatus.COMPLETED -> {
+                            {
+                                BookingFeedbackActionBar(
+                                    actionLabel = stringResource(Res.string.jobs_rate_provider),
+                                    isSubmitted = state.feedback.isSubmitted,
+                                    onOpenFeedback = { onEvent(CustomerBookingDetailsUiEvent.OpenFeedback) }
+                                )
+                            }
+                        }
+                        else -> null
+                    },
+                    avatarContent = data.provider?.let { provider ->
+                        {
+                            ProviderAvatar(
+                                provider = provider,
+                                modifier = Modifier.fillMaxSize(),
+                                showInitial = true,
+                                initialSize = 21.sp
+                            )
+                        }
+                    }
+                )
+            }
         }
 
         else -> Scaffold(

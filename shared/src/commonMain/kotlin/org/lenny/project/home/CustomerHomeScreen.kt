@@ -34,7 +34,9 @@ import org.lenny.project.utils.components.ShimmerLine
 @Composable
 fun CustomerHomeScreen(
     viewModel: CustomerHomeViewModel = koinViewModel(),
-    languageViewModel: LanguageSelectorViewModel = koinViewModel()
+    languageViewModel: LanguageSelectorViewModel = koinViewModel(),
+    onNotificationsClick: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
@@ -48,13 +50,11 @@ fun CustomerHomeScreen(
                 HomeTopAppBar(
                     title = stringResource(Res.string.customer_home_title),
                     language = languageState.language.language.accountCode,
-                    hasNotifications = true,
+                    hasNotifications = hasUnreadNotifications,
                     onLanguageClick = {
                         languageViewModel.onEvent(LanguageSelectorUiEvent.Open)
                     },
-                    onNotificationClick = {
-                        // Navigate to notifications
-                    }
+                    onNotificationClick = onNotificationsClick
                 )
             }
         ) { padding ->

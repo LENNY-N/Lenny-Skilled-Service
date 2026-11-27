@@ -1,6 +1,7 @@
 package org.lenny.project.jobs.data.dto
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 internal data class ProviderBookingResponse(
@@ -19,5 +20,8 @@ internal data class ProviderBookingResponse(
     val scheduledLocalStart: String? = null,
     val scheduledTimeZone: String = "Africa/Addis_Ababa",
     val agreedPrice: Double,
-    val currency: String = "ETB"
+    val currency: String = "ETB",
+    val customerPhone: String? = null,
+    val locationUrl: String? = null,
+    val availableActions: List<JsonElement> = emptyList()
 )

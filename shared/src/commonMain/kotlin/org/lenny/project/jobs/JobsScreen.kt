@@ -15,8 +15,8 @@ import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.customers.domain.CustomerProfileTarget
 import org.lenny.project.jobs.components.*
+import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobsRole
-import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.presentation.*
 import org.lenny.project.theme.*
 
@@ -61,9 +61,12 @@ fun JobsContent(
     modifier: Modifier = Modifier,
     onProviderProfile: (String) -> Unit = {}
 ) {
-    val visibleJobs = if (role == JobsRole.PROVIDER) state.visibleProviderJobs else state.visibleJobs
-    val failed = state.loadFailed || role == JobsRole.PROVIDER && state.bookingsFailed &&
-        state.providerTab != org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING
+    val visibleJobs = if (role == JobsRole.PROVIDER) state.visibleProviderJobs else state.visibleCustomerJobs
+    val failed = state.loadFailed ||
+        (role == JobsRole.PROVIDER && state.bookingsFailed &&
+            state.providerTab != org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING) ||
+        (role == JobsRole.CUSTOMER && state.bookingsFailed &&
+            (state.customerTab == CustomerJobsTab.ACTIVE || state.customerTab == CustomerJobsTab.HISTORY))
     Surface(modifier = modifier.fillMaxSize(), color = background) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -76,9 +79,9 @@ fun JobsContent(
                     selected = state.providerTab,
                     onSelected = { onEvent(JobsUiEvent.ProviderTabSelected(it)) }
                 ) else JobsTabRow(
-                    selectedTab = state.selectedTab,
-                    counts = state.jobs.groupingBy { it.kind }.eachCount(),
-                    onTabSelected = { onEvent(JobsUiEvent.TabSelected(it)) }
+                    selectedTab = state.customerTab,
+                    counts = CustomerJobsTab.entries.associateWith { state.customerTabCount(it) },
+                    onTabSelected = { onEvent(JobsUiEvent.CustomerTabSelected(it)) }
                 )
             }
             when {
@@ -99,7 +102,7 @@ fun JobsContent(
                             org.lenny.project.jobs.domain.model.ProviderJobsTab.HISTORY -> Res.string.provider_jobs_empty_history
                         }), color = secondaryText)
                     }
-                } else JobsEmptyState(role, state.selectedTab, Modifier.weight(1f))
+                } else JobsEmptyState(state.customerTab, Modifier.weight(1f))
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -107,9 +110,12 @@ fun JobsContent(
                 ) {
                     items(visibleJobs, key = { it.bookingId ?: it.id }) { job ->
                         if (role == JobsRole.CUSTOMER) {
-                            CustomerJobRequestCard(job, onClick = { onEvent(JobsUiEvent.JobClicked(job.id)) },
+                            CustomerJobRequestCard(
+                                job,
+                                onClick = { onEvent(JobsUiEvent.JobClicked(job.bookingId ?: job.id)) },
                                 provider = state.providers[job.providerId],
-                                onProviderClick = job.providerId?.let { id -> { onProviderProfile(id) } })
+                                onProviderClick = job.providerId?.let { id -> { onProviderProfile(id) } }
+                            )
                         } else {
                             ProviderJobRequestCard(
                                 job = job,
@@ -137,18 +143,18 @@ internal fun JobsLoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun JobsEmptyState(role: JobsRole, tab: JobsTab, modifier: Modifier = Modifier) {
-    val title = when {
-        role == JobsRole.CUSTOMER && tab == JobsTab.INVITED -> Res.string.jobs_list_customer_invited_empty
-        role == JobsRole.CUSTOMER -> Res.string.jobs_list_customer_posted_empty
-        tab == JobsTab.INVITED -> Res.string.jobs_list_provider_invited_empty
-        else -> Res.string.jobs_list_provider_posted_empty
+private fun JobsEmptyState(tab: CustomerJobsTab, modifier: Modifier = Modifier) {
+    val title = when (tab) {
+        CustomerJobsTab.ACTIVE -> Res.string.jobs_list_customer_active_empty
+        CustomerJobsTab.INVITED -> Res.string.jobs_list_customer_invited_empty
+        CustomerJobsTab.POSTED -> Res.string.jobs_list_customer_posted_empty
+        CustomerJobsTab.HISTORY -> Res.string.jobs_list_customer_history_empty
     }
-    val hint = when {
-        role == JobsRole.CUSTOMER && tab == JobsTab.INVITED -> Res.string.jobs_list_customer_invited_hint
-        role == JobsRole.CUSTOMER -> Res.string.jobs_list_customer_posted_hint
-        tab == JobsTab.INVITED -> Res.string.jobs_list_provider_invited_hint
-        else -> Res.string.jobs_list_provider_posted_hint
+    val hint = when (tab) {
+        CustomerJobsTab.ACTIVE -> Res.string.jobs_list_customer_active_hint
+        CustomerJobsTab.INVITED -> Res.string.jobs_list_customer_invited_hint
+        CustomerJobsTab.POSTED -> Res.string.jobs_list_customer_posted_hint
+        CustomerJobsTab.HISTORY -> Res.string.jobs_list_customer_history_hint
     }
     Column(
         modifier.fillMaxWidth().padding(24.dp),

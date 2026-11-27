@@ -1,0 +1,23 @@
+<resources>
+    <string name="notifications_title">ማሳወቂያዎች</string>
+    <string name="notifications_heading">የቅርብ ጊዜ ዝማኔዎች</string>
+    <string name="notifications_subtitle">ስለ ሥራዎችዎ እና ቀጠሮዎችዎ ይወቁ።</string>
+    <string name="notifications_all">ሁሉም</string>
+    <string name="notifications_all_count">ሁሉም · %1$d</string>
+    <string name="notifications_unread">ያልተነበቡ</string>
+    <string name="notifications_mark_all">ሁሉንም እንደተነበቡ አድርግ</string>
+    <string name="notifications_today">ዛሬ</string>
+    <string name="notifications_yesterday">ትናንት</string>
+    <string name="notifications_earlier">ከዚህ በፊት</string>
+    <string name="notifications_empty_title">እስካሁን ማሳወቂያዎች የሉም</string>
+    <string name="notifications_empty_body">የሥራ እና የቀጠሮ ዝማኔዎችዎ እዚህ ይታያሉ።</string>
+    <string name="notifications_caught_up">ሁሉንም አንብበዋል</string>
+    <string name="notifications_no_unread">ያልተነበቡ ማሳወቂያዎች የሉዎትም።</string>
+    <string name="notifications_load_failed">ማሳወቂያዎችዎን መጫን አልተቻለም።</string>
+    <string name="notifications_update_failed">ማሳወቂያዎችን እንደተነበቡ ማድረግ አልተቻለም። እንደገና ይሞክሩ።</string>
+    <string name="notifications_retry">እንደገና ሞክር</string>
+    <string name="notifications_back">ተመለስ</string>
+    <string name="notifications_refresh">ማሳወቂያዎችን አድስ</string>
+    <string name="notifications_sign_in_required">ማሳወቂያዎችዎን ለመጫን ወይም ለማዘመን እባክዎ ይግቡ።</string>
+    <string name="notifications_forbidden">እነዚህን ማሳወቂያዎች ለመድረስ ፈቃድ የለዎትም።</string>
+</resources>

@@ -17,6 +17,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.appendPathSegments
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.dto.LoginRequest
 import org.lenny.project.auth.data.dto.PhoneVerificationTokenRequest
@@ -40,6 +41,25 @@ class Service(
     refreshEndpoint: String = Routes.REFRESH
 ) {
     private val httpClient: HttpClient = httpClient.withSessionBearerAuth(sessionManager, refreshEndpoint)
+
+    internal suspend fun getNotifications(unreadOnly: Boolean, page: Int, size: Int): HttpResponse =
+        httpClient.get(Routes.NOTIFICATIONS) {
+            requireSession()
+            url {
+                parameters.append("unreadOnly", unreadOnly.toString())
+                parameters.append("page", page.toString())
+                parameters.append("size", size.toString())
+            }
+        }
+
+    internal suspend fun markNotificationRead(id: String): HttpResponse =
+        httpClient.post(Routes.NOTIFICATIONS) {
+            requireSession()
+            url { appendPathSegments(id, "read", encodeSlash = true) }
+        }
+
+    internal suspend fun markAllNotificationsRead(): HttpResponse =
+        httpClient.post("${Routes.NOTIFICATIONS}/read-all") { requireSession() }
 
     internal suspend fun getProfilePreferences(): HttpResponse = httpClient.get(Routes.PROFILE_PREFERENCES) { requireSession() }
 
@@ -389,6 +409,82 @@ class Service(
         return httpClient.get("api/v1/customers/me/bookings/$bookingId") { requireSession() }
     }
 
+    internal suspend fun startProviderBooking(bookingId: String, actionPath: String? = null): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        val path = actionPath?.trimStart('/')?.takeIf { it.isNotBlank() } ?: "api/v1/providers/me/bookings/$bookingId/start"
+        return httpClient.post(path) { requireSession() }
+    }
+
+    internal suspend fun reportProviderBookingComplete(bookingId: String, actionPath: String? = null): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        val path = actionPath?.trimStart('/')?.takeIf { it.isNotBlank() } ?: "api/v1/providers/me/bookings/$bookingId/report-complete"
+        return httpClient.post(path) { requireSession() }
+    }
+
+    internal suspend fun confirmCustomerBookingCompletion(bookingId: String, actionPath: String? = null): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        val path = actionPath?.trimStart('/')?.takeIf { it.isNotBlank() } ?: "api/v1/customers/me/bookings/$bookingId/confirm-completion"
+        return httpClient.post(path) { requireSession() }
+    }
+
+    internal suspend fun cancelCustomerBooking(
+        bookingId: String,
+        reason: String? = null,
+        actionPath: String? = null
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        val path = actionPath?.trimStart('/')?.takeIf { it.isNotBlank() } ?: "api/v1/customers/me/bookings/$bookingId/cancel"
+        return httpClient.post(path) {
+            requireSession()
+            val normalizedReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+            if (normalizedReason != null) {
+                contentType(ContentType.Application.Json)
+                setBody(org.lenny.project.jobs.data.dto.CancelBookingRequest(normalizedReason))
+            }
+        }
+    }
+
+    internal suspend fun cancelProviderBooking(
+        bookingId: String,
+        reason: String? = null,
+        actionPath: String? = null
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        val path = actionPath?.trimStart('/')?.takeIf { it.isNotBlank() } ?: "api/v1/providers/me/bookings/$bookingId/cancel"
+        return httpClient.post(path) {
+            requireSession()
+            val normalizedReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+            if (normalizedReason != null) {
+                contentType(ContentType.Application.Json)
+                setBody(org.lenny.project.jobs.data.dto.CancelBookingRequest(normalizedReason))
+            }
+        }
+    }
+
+    internal suspend fun submitProviderFeedback(
+        bookingId: String,
+        feedback: org.lenny.project.jobs.data.dto.BookingFeedbackRequest
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.post("api/v1/customers/me/bookings/$bookingId/provider-feedback") {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(feedback)
+        }
+    }
+
+    internal suspend fun submitCustomerFeedback(
+        bookingId: String,
+        feedback: org.lenny.project.jobs.data.dto.BookingFeedbackRequest
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.post("api/v1/providers/me/bookings/$bookingId/customer-feedback") {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(feedback)
+        }
+    }
+
     internal suspend fun getCustomerProposal(proposalId: String): HttpResponse {
         require(proposalId.matches(Regex("[A-Za-z0-9-]+")))
         return httpClient.get("api/v1/customers/me/proposals/$proposalId") { requireSession() }
@@ -469,6 +565,18 @@ class Service(
 
     suspend fun getPublicProviderDetails(providerId: String): HttpResponse =
         httpClient.get("${Routes.PROVIDERS}/$providerId")
+
+    suspend fun getProviderReviews(
+        providerId: String,
+        page: Int = 0,
+        size: Int = 20
+    ): HttpResponse {
+        require(providerId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.get("${Routes.PROVIDERS}/$providerId/reviews") {
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+    }
 
     // Provider Direct Invitations
     suspend fun getProviderInvitations(page: Int = 0, size: Int = 20): HttpResponse =

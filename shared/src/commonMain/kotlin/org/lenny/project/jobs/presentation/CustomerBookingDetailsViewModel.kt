@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.Provider
+import org.lenny.project.jobs.components.BookingFeedbackUiState
+import org.lenny.project.jobs.components.FeedbackErrorReason
+import org.lenny.project.jobs.components.toFeedbackErrorReason
+import org.lenny.project.jobs.domain.model.BookingActionItem
+import org.lenny.project.jobs.domain.model.BookingActionKind
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.repository.JobsRepository
 import org.lenny.project.providers.domain.repository.ProvidersRepository
@@ -18,17 +23,38 @@ import org.lenny.project.providers.domain.repository.ProvidersRepository
 data class CustomerBookingDetailsUiState(
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
-    val booking: CustomerBookingDetailsData? = null
+    val booking: CustomerBookingDetailsData? = null,
+    val feedback: BookingFeedbackUiState = BookingFeedbackUiState(),
+    val isActionLoading: Boolean = false,
+    val actionFailed: Boolean = false,
+    val showCancelDialog: Boolean = false,
+    val cancelReason: String = ""
 )
+
+sealed interface CustomerBookingDetailsUiEvent {
+    data object OpenFeedback : CustomerBookingDetailsUiEvent
+    data object DismissFeedback : CustomerBookingDetailsUiEvent
+    data class SelectRating(val rating: Int) : CustomerBookingDetailsUiEvent
+    data class UpdateComment(val comment: String) : CustomerBookingDetailsUiEvent
+    data object SubmitFeedback : CustomerBookingDetailsUiEvent
+    data object ConfirmCompletion : CustomerBookingDetailsUiEvent
+    data object OpenCancelDialog : CustomerBookingDetailsUiEvent
+    data object DismissCancelDialog : CustomerBookingDetailsUiEvent
+    data class UpdateCancelReason(val reason: String) : CustomerBookingDetailsUiEvent
+    data object SubmitCancel : CustomerBookingDetailsUiEvent
+}
 
 data class CustomerBookingDetailsData(
     val activeJob: ActiveJob,
+    val rawStatus: String,
+    val statusLabel: String,
     val category: String,
     val issueDescription: String,
     val conditions: String,
     val generalArea: String,
     val durationLabel: String?,
-    val provider: Provider?
+    val provider: Provider?,
+    val availableActions: List<BookingActionItem> = emptyList()
 )
 
 class CustomerBookingDetailsViewModel(
@@ -52,37 +78,152 @@ class CustomerBookingDetailsViewModel(
         fetch(id)
     }
 
+    fun onEvent(event: CustomerBookingDetailsUiEvent) {
+        when (event) {
+            CustomerBookingDetailsUiEvent.OpenFeedback -> _state.update {
+                if (it.feedback.isSubmitted) it
+                else it.copy(feedback = it.feedback.copy(isSheetOpen = true, errorReason = null))
+            }
+            CustomerBookingDetailsUiEvent.DismissFeedback -> _state.update {
+                if (it.feedback.isSubmitting) it
+                else it.copy(feedback = it.feedback.copy(isSheetOpen = false, errorReason = null))
+            }
+            is CustomerBookingDetailsUiEvent.SelectRating -> _state.update {
+                it.copy(feedback = it.feedback.copy(rating = event.rating.coerceIn(1, 5), errorReason = null))
+            }
+            is CustomerBookingDetailsUiEvent.UpdateComment -> _state.update {
+                it.copy(feedback = it.feedback.copy(comment = event.comment, errorReason = null))
+            }
+            CustomerBookingDetailsUiEvent.SubmitFeedback -> submitFeedback()
+            CustomerBookingDetailsUiEvent.ConfirmCompletion -> confirmCompletion()
+            CustomerBookingDetailsUiEvent.OpenCancelDialog -> _state.update {
+                if (it.isActionLoading) it else it.copy(showCancelDialog = true, actionFailed = false)
+            }
+            CustomerBookingDetailsUiEvent.DismissCancelDialog -> _state.update {
+                if (it.isActionLoading) it else it.copy(showCancelDialog = false)
+            }
+            is CustomerBookingDetailsUiEvent.UpdateCancelReason -> _state.update {
+                it.copy(cancelReason = event.reason)
+            }
+            CustomerBookingDetailsUiEvent.SubmitCancel -> submitCancel()
+        }
+    }
+
+    private fun confirmCompletion() {
+        val bookingId = currentBookingId ?: return
+        val current = _state.value
+        if (current.isActionLoading) return
+        val actionPath = current.booking?.availableActions
+            ?.firstOrNull { it.kind == BookingActionKind.CONFIRM_COMPLETION }?.path
+        viewModelScope.launch {
+            _state.update { it.copy(isActionLoading = true, actionFailed = false) }
+            val result = jobsRepository.confirmCustomerBookingCompletion(bookingId, actionPath)
+            if (result.isSuccess) {
+                fetchSync(bookingId)
+                _state.update { it.copy(isActionLoading = false, actionFailed = false) }
+            } else {
+                _state.update { it.copy(isActionLoading = false, actionFailed = true) }
+            }
+        }
+    }
+
+    private fun submitCancel() {
+        val bookingId = currentBookingId ?: return
+        val current = _state.value
+        if (current.isActionLoading) return
+        val actionPath = current.booking?.availableActions
+            ?.firstOrNull { it.kind == BookingActionKind.CANCEL }?.path
+        viewModelScope.launch {
+            _state.update { it.copy(isActionLoading = true, actionFailed = false, showCancelDialog = false) }
+            val result = jobsRepository.cancelCustomerBooking(
+                bookingId = bookingId,
+                reason = current.cancelReason,
+                actionPath = actionPath
+            )
+            if (result.isSuccess) {
+                fetchSync(bookingId)
+                _state.update { it.copy(isActionLoading = false, actionFailed = false) }
+            } else {
+                _state.update { it.copy(isActionLoading = false, actionFailed = true) }
+            }
+        }
+    }
+
+    private fun submitFeedback() {
+        val bookingId = currentBookingId ?: return
+        val current = _state.value.feedback
+        if (current.isSubmitting || current.isSubmitted || current.rating !in 1..5) return
+        viewModelScope.launch {
+            _state.update { it.copy(feedback = it.feedback.copy(isSubmitting = true, errorReason = null)) }
+            val result = jobsRepository.submitProviderFeedback(
+                bookingId = bookingId,
+                rating = current.rating,
+                comment = current.comment
+            )
+            if (result.isSuccess) {
+                _state.update {
+                    it.copy(
+                        feedback = it.feedback.copy(
+                            isSheetOpen = false,
+                            isSubmitting = false,
+                            isSubmitted = true,
+                            errorReason = null
+                        )
+                    )
+                }
+                fetch(bookingId)
+            } else {
+                val reason = result.exceptionOrNull()?.toFeedbackErrorReason() ?: FeedbackErrorReason.GENERIC
+                _state.update {
+                    it.copy(
+                        feedback = it.feedback.copy(
+                            isSubmitting = false,
+                            isSubmitted = reason == FeedbackErrorReason.ALREADY_SUBMITTED,
+                            errorReason = reason
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     private fun fetch(bookingId: String) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, loadFailed = false) }
+            if (_state.value.booking == null) {
+                _state.update { it.copy(isLoading = true, loadFailed = false) }
+            }
             try {
-                val booking = jobsRepository.getCustomerBooking(bookingId)
-                if (booking == null) {
-                    _state.update { it.copy(isLoading = false, loadFailed = false, booking = null) }
-                    return@launch
-                }
-                val provider = booking.providerId.takeIf(String::isNotBlank)?.let { providerId ->
-                    try {
-                        providersRepository.getProvider(providerId).getOrNull()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        loadFailed = false,
-                        booking = booking.toDetailsData(provider)
-                    )
-                }
+                fetchSync(bookingId)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                _state.update { it.copy(isLoading = false, loadFailed = true) }
+                _state.update { it.copy(isLoading = false, loadFailed = _state.value.booking == null) }
             }
+        }
+    }
+
+    private suspend fun fetchSync(bookingId: String) {
+        val booking = jobsRepository.getCustomerBooking(bookingId)
+        if (booking == null) {
+            _state.update { it.copy(isLoading = false, loadFailed = false, booking = null) }
+            return
+        }
+        val provider = booking.providerId.takeIf(String::isNotBlank)?.let { providerId ->
+            try {
+                providersRepository.getProvider(providerId).getOrNull()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+        }
+        _state.update {
+            it.copy(
+                isLoading = false,
+                loadFailed = false,
+                booking = booking.toDetailsData(provider)
+            )
         }
     }
 
@@ -106,19 +247,22 @@ class CustomerBookingDetailsViewModel(
             status = jobStatus,
             scheduledDate = scheduledDateText,
             scheduledTime = scheduledTimeRangeText,
-            address = exactLocation.ifBlank { generalArea },
+            address = exactLocation.ifBlank { locationUrl?.takeIf(String::isNotBlank) ?: generalArea },
             agreedRate = agreedPrice.toInt(),
             estimatedHours = estimatedHours,
             notes = specialInstructions
         )
         return CustomerBookingDetailsData(
             activeJob = activeJob,
+            rawStatus = status,
+            statusLabel = statusOptionLabel,
             category = category,
             issueDescription = description,
             conditions = conditions,
             generalArea = generalArea,
             durationLabel = expectedTimeline.trim().takeIf { it.isNotBlank() },
-            provider = provider
+            provider = provider,
+            availableActions = availableActions
         )
     }
 }

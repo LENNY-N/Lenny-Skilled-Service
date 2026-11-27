@@ -26,6 +26,8 @@ import lenny.shared.generated.resources.home_confirmed
 import lenny.shared.generated.resources.home_in_progress
 import lenny.shared.generated.resources.home_scheduled
 import lenny.shared.generated.resources.home_tab_jobs
+import lenny.shared.generated.resources.jobs_waiting_for_confirmation
+import lenny.shared.generated.resources.marketplace_status_cancelled
 import lenny.shared.generated.resources.options_10_years
 import lenny.shared.generated.resources.options_11_00_am_2_00_pm
 import lenny.shared.generated.resources.options_2_00_pm_5_00_pm
@@ -115,6 +117,8 @@ fun localizedOptionLabel(value: String): String {
         "Scheduled" -> Res.string.home_scheduled
         "In Progress" -> Res.string.home_in_progress
         "Completed" -> Res.string.home_completed
+        "Waiting for confirmation" -> Res.string.jobs_waiting_for_confirmation
+        "Cancelled" -> Res.string.marketplace_status_cancelled
         "Monday" -> Res.string.provider_setup_monday
         "Tuesday" -> Res.string.provider_setup_tuesday
         "Wednesday" -> Res.string.provider_setup_wednesday

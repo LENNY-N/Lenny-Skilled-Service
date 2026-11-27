@@ -1,6 +1,7 @@
 package org.lenny.project.jobs.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import org.lenny.project.jobs.domain.model.BookingActionResult
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
@@ -17,6 +18,39 @@ interface JobsRepository {
     suspend fun getProviderBooking(bookingId: String): JobRequest? = null
     suspend fun getCustomerBookings(status: String? = null): List<CustomerBooking> = emptyList()
     suspend fun getCustomerBooking(bookingId: String): CustomerBooking? = null
+
+    suspend fun startProviderBooking(bookingId: String, actionPath: String? = null): Result<BookingActionResult> =
+        Result.failure(NotImplementedError())
+
+    suspend fun reportProviderBookingComplete(bookingId: String, actionPath: String? = null): Result<BookingActionResult> =
+        Result.failure(NotImplementedError())
+
+    suspend fun confirmCustomerBookingCompletion(bookingId: String, actionPath: String? = null): Result<BookingActionResult> =
+        Result.failure(NotImplementedError())
+
+    suspend fun cancelCustomerBooking(
+        bookingId: String,
+        reason: String? = null,
+        actionPath: String? = null
+    ): Result<BookingActionResult> = Result.failure(NotImplementedError())
+
+    suspend fun cancelProviderBooking(
+        bookingId: String,
+        reason: String? = null,
+        actionPath: String? = null
+    ): Result<BookingActionResult> = Result.failure(NotImplementedError())
+
+    suspend fun submitProviderFeedback(
+        bookingId: String,
+        rating: Int,
+        comment: String? = null
+    ): Result<Unit> = Result.failure(NotImplementedError())
+
+    suspend fun submitCustomerFeedback(
+        bookingId: String,
+        rating: Int,
+        comment: String? = null
+    ): Result<Unit> = Result.failure(NotImplementedError())
 
     suspend fun uploadImage(requestId: String, photoId: Int, bytes: ByteArray): Unit = throw NotImplementedError()
     suspend fun loadImage(attachmentId: String): ByteArray = throw NotImplementedError()
@@ -54,6 +88,7 @@ interface JobsRepository {
         budgetMax: Double? = null,
         urgency: String? = null,
         specialInstructions: String? = null,
-        title: String? = null
+        title: String? = null,
+        locationUrl: String? = null
     ): Result<String> = Result.failure(NotImplementedError())
 }

@@ -2,6 +2,8 @@
 package org.lenny.project.jobs.components
 
 import lenny.shared.generated.resources.ui_duration_hours
+import org.lenny.project.utils.formatDisplayDate
+import org.lenny.project.utils.formatPreferredTime
 import org.lenny.project.utils.localizedOptionLabel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -29,6 +31,12 @@ import lenny.shared.generated.resources.jobs_message_provider
 import lenny.shared.generated.resources.jobs_need_to_make_changes_cancel_job
 import lenny.shared.generated.resources.jobs_proposal_accepted_by_customer_ready_to_schedule_arrival
 import lenny.shared.generated.resources.jobs_provider_job_details
+import lenny.shared.generated.resources.jobs_in_progress_job
+import lenny.shared.generated.resources.jobs_cancel_job
+import lenny.shared.generated.resources.jobs_mark_completed
+import lenny.shared.generated.resources.jobs_report_issue
+import lenny.shared.generated.resources.jobs_view_full_info
+import lenny.shared.generated.resources.jobs_waiting_confirmation_info
 import lenny.shared.generated.resources.jobs_provider_value_will_confirm_schedule_arrival
 import lenny.shared.generated.resources.jobs_scope_materials
 import lenny.shared.generated.resources.jobs_service_is_currently_in_progress
@@ -61,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.call_icon
 import lenny.shared.generated.resources.location_icon
 import lenny.shared.generated.resources.message_icon
 import lenny.shared.generated.resources.time_icon
@@ -83,7 +92,7 @@ fun ActiveJobScaffold(
     isCustomer: Boolean,
     onPrimaryAction: () -> Unit,
     topAppBar: String = if (isCustomer)
-        stringResource(Res.string.jobs_customer_job_details) else stringResource(Res.string.jobs_provider_job_details),
+        stringResource(Res.string.jobs_customer_job_details) else stringResource(Res.string.jobs_in_progress_job),
     primaryLabel: String = if (isCustomer)
         stringResource(Res.string.jobs_message_provider) else stringResource(Res.string.jobs_message_customer),
     onCancelJob: () -> Unit = {},
@@ -98,11 +107,22 @@ fun ActiveJobScaffold(
     landmark: String = "",
     generalArea: String = "",
     durationLabel: String? = null,
+    agreedPriceText: String? = null,
 
-    // Optional photo and customer metadata
+    // Optional photo, customer metadata, and quick actions
     personPhoto: Painter? = null,
     avatarContent: (@Composable () -> Unit)? = null,
     customerSubtitle: String = stringResource(Res.string.auth_customer),
+    onCustomerClick: (() -> Unit)? = null,
+    onCallCustomer: (() -> Unit)? = null,
+    onOpenMap: (() -> Unit)? = null,
+    onCompleteJob: (() -> Unit)? = null,
+    onCancelJobClick: (() -> Unit)? = null,
+    onViewFullInfo: (() -> Unit)? = null,
+    onReportClick: (() -> Unit)? = null,
+    statusLabelOverride: String? = null,
+    isWaitingForConfirmation: Boolean = false,
+    bottomBarContent: (@Composable () -> Unit)? = null,
 
     // Bottom navigation callback
     onBottomNavigation: (String) -> Unit = {}
@@ -116,15 +136,71 @@ fun ActiveJobScaffold(
                 onBack = onBack
             )
         },
-//        bottomBar = {
-////            ActiveJobBottomBar(
-////                isCustomer = isCustomer,
-////                primaryLabel = primaryLabel,
-////                onPrimaryAction = onPrimaryAction,
-////                onCancelJob = onCancelJob,
-////                onNavigate = onBottomNavigation
-////            )
-//        }
+        bottomBar = {
+            if (onCompleteJob != null || onCancelJobClick != null) {
+                Surface(color = background) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        HorizontalDivider(color = border)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (onCancelJobClick != null) {
+                                OutlinedButton(
+                                    onClick = onCancelJobClick,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, errorRed.copy(alpha = 0.4f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = errorRed
+                                    )
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.jobs_cancel_job),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (onCompleteJob != null) {
+                                Button(
+                                    onClick = onCompleteJob,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = primary,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.jobs_mark_completed),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (bottomBarContent != null) {
+                bottomBarContent()
+            }
+        }
     ) { padding ->
 
         LazyColumn(
@@ -146,7 +222,8 @@ fun ActiveJobScaffold(
                     title = jobTitle,
                     category = category,
                     specialization = specialization,
-                    status = job.status
+                    status = job.status,
+                    statusLabelOverride = statusLabelOverride
                 )
             }
 
@@ -155,7 +232,8 @@ fun ActiveJobScaffold(
                 ActiveJobProgressCard(
                     status = job.status,
                     isCustomer = isCustomer,
-                    providerName = job.provider.name
+                    providerName = job.provider.name,
+                    isWaitingForConfirmation = isWaitingForConfirmation
                 )
             }
 
@@ -179,7 +257,9 @@ fun ActiveJobScaffold(
                     else
                         customerSubtitle,
                     photo = personPhoto,
-                    avatarContent = avatarContent
+                    avatarContent = avatarContent,
+                    onCardClick = onCustomerClick,
+                    onCallClick = onCallCustomer
                 )
             }
 
@@ -196,7 +276,9 @@ fun ActiveJobScaffold(
                     isCustomer = isCustomer,
                     issueDescription = issueDescription,
                     conditions = conditions,
-                    durationLabel = durationLabel
+                    durationLabel = durationLabel,
+                    agreedPriceText = agreedPriceText,
+                    onViewFullInfo = onViewFullInfo
                 )
             }
 
@@ -212,7 +294,8 @@ fun ActiveJobScaffold(
                 ActiveJobLocationCard(
                     address = job.address,
                     generalArea = generalArea,
-                    landmark = landmark
+                    landmark = landmark,
+                    onMapClick = onOpenMap
                 )
             }
 
@@ -231,6 +314,24 @@ fun ActiveJobScaffold(
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                             color = secondaryText
+                        )
+                    }
+                }
+            }
+
+            if (onReportClick != null) {
+                item {
+                    OutlinedButton(
+                        onClick = onReportClick,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, border),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = secondaryText)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.jobs_report_issue),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -293,7 +394,8 @@ private fun ActiveJobTitleCard(
     title: String,
     category: String,
     specialization: String,
-    status: JobStatus
+    status: JobStatus,
+    statusLabelOverride: String? = null
 ) {
     ActiveJobCard {
         Row(
@@ -328,7 +430,7 @@ private fun ActiveJobTitleCard(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    text = when (status) {
+                    text = statusLabelOverride ?: when (status) {
                         JobStatus.CONFIRMED -> stringResource(Res.string.home_confirmed)
                         JobStatus.SCHEDULED -> stringResource(Res.string.home_scheduled)
                         JobStatus.IN_PROGRESS -> stringResource(Res.string.home_in_progress)
@@ -359,24 +461,20 @@ private fun ActiveJobTitleCard(
 private fun ActiveJobProgressCard(
     status: JobStatus,
     isCustomer: Boolean,
-    providerName: String
+    providerName: String,
+    isWaitingForConfirmation: Boolean = false
 ) {
-    val statuses = listOf(
-        JobStatus.CONFIRMED,
-        JobStatus.SCHEDULED,
-        JobStatus.IN_PROGRESS,
-        JobStatus.COMPLETED
-    )
-
     val labels = listOf(
         stringResource(Res.string.home_confirmed),
-        stringResource(Res.string.home_scheduled),
         stringResource(Res.string.home_in_progress),
         stringResource(Res.string.home_completed)
     )
 
-    val currentIndex = statuses.indexOf(status)
-        .coerceAtLeast(0)
+    val currentIndex = when (status) {
+        JobStatus.CONFIRMED, JobStatus.SCHEDULED -> 0
+        JobStatus.IN_PROGRESS -> 1
+        JobStatus.COMPLETED -> 2
+    }
 
     ActiveJobCard {
         Row(
@@ -384,6 +482,7 @@ private fun ActiveJobProgressCard(
             verticalAlignment = Alignment.Top
         ) {
             labels.forEachIndexed { index, label ->
+                val isDone = index <= currentIndex
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -391,50 +490,63 @@ private fun ActiveJobProgressCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (index <= currentIndex)
-                                    primary
-                                else softSurface
-                            ),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(30.dp)
                     ) {
-                        if (index <= currentIndex) {
-                         Icon(
-                             painterResource(Res.drawable.right_main_icon),
-                             stringResource(Res.string.jobs_done),
-                             tint =surface,
-                             modifier = Modifier.size(10.dp)
-                         )
-                        } else {
+                        if (index > 0) {
                             Box(
                                 modifier = Modifier
-                                    .size(6.dp)
-                                    .background(
-                                        secondaryText.copy(alpha = 0.45f),
-                                        CircleShape
-                                    )
+                                    .align(Alignment.CenterStart)
+                                    .fillMaxWidth(0.5f)
+                                    .height(2.dp)
+                                    .background(if (isDone) primary else border)
                             )
+                        }
+                        if (index < labels.lastIndex) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .fillMaxWidth(0.5f)
+                                    .height(2.dp)
+                                    .background(if (index < currentIndex) primary else border)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(if (isDone) primary else softSurface),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isDone) {
+                                Icon(
+                                    painterResource(Res.drawable.right_main_icon),
+                                    stringResource(Res.string.jobs_done),
+                                    tint = surface,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .background(
+                                            secondaryText.copy(alpha = 0.45f),
+                                            CircleShape
+                                        )
+                                )
+                            }
                         }
                     }
 
                     Text(
                         text = label,
-                        fontSize = 9.sp,
-                        color = if (index <= currentIndex)
-                            primary else secondaryText,
+                        fontSize = 10.sp,
+                        fontWeight = if (isDone) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isDone) primary else secondaryText,
                         textAlign = TextAlign.Center,
-                        maxLines = 1
-                    )
-                }
-
-                if (index < labels.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier
-                            .weight(0.3f)
-                            .padding(top = 11.dp),
-                        color = border
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -458,20 +570,23 @@ private fun ActiveJobProgressCard(
                 tint = primary
             )
 
-            val statusMessage = when (status) {
-                JobStatus.CONFIRMED ->
+            val statusMessage = when {
+                isWaitingForConfirmation ->
+                    stringResource(Res.string.jobs_waiting_confirmation_info)
+
+                status == JobStatus.CONFIRMED ->
                     if (isCustomer)
                         stringResource(Res.string.jobs_provider_value_will_confirm_schedule_arrival, providerName)
                     else
                         stringResource(Res.string.jobs_proposal_accepted_by_customer_ready_to_schedule_arrival)
 
-                JobStatus.SCHEDULED ->
+                status == JobStatus.SCHEDULED ->
                     stringResource(Res.string.jobs_the_appointment_has_been_scheduled)
 
-                JobStatus.IN_PROGRESS ->
+                status == JobStatus.IN_PROGRESS ->
                     stringResource(Res.string.jobs_service_is_currently_in_progress)
 
-                JobStatus.COMPLETED ->
+                else ->
                     stringResource(Res.string.jobs_the_service_has_been_completed)
             }
 
@@ -490,10 +605,19 @@ private fun ActiveJobPersonCard(
     name: String,
     subtitle: String,
     photo: Painter? = null,
-    avatarContent: (@Composable () -> Unit)? = null
+    avatarContent: (@Composable () -> Unit)? = null,
+    onCardClick: (() -> Unit)? = null,
+    onCallClick: (() -> Unit)? = null
 ) {
-    ActiveJobCard {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { if (onCardClick != null) it.clickable(onClick = onCardClick) else it },
+        color = surface,
+        shape = RoundedCornerShape(12.dp)
+    ) {
         Row(
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -524,21 +648,44 @@ private fun ActiveJobPersonCard(
             }
 
             Column(
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = name,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = text
+                    color = text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = secondaryText
+                        color = secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+
+            if (onCallClick != null) {
+                Surface(
+                    onClick = onCallClick,
+                    color = tealTint,
+                    shape = CircleShape,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(Res.drawable.call_icon),
+                            contentDescription = null,
+                            tint = primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -551,25 +698,44 @@ private fun AgreedServiceDetailsCard(
     isCustomer: Boolean,
     issueDescription: String,
     conditions: String,
-    durationLabel: String? = null
+    durationLabel: String? = null,
+    agreedPriceText: String? = null,
+    onViewFullInfo: (() -> Unit)? = null
 ) {
     ActiveJobCard {
-        if (issueDescription.isNotBlank()) {
+        if (issueDescription.isNotBlank() || onViewFullInfo != null) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(
-                    text = stringResource(Res.string.jobs_issue_description),
-                    fontSize = 11.sp,
-                    color = secondaryText
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(Res.string.jobs_issue_description),
+                        fontSize = 11.sp,
+                        color = secondaryText
+                    )
+                    if (onViewFullInfo != null) {
+                        Text(
+                            text = stringResource(Res.string.jobs_view_full_info),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primary,
+                            modifier = Modifier.clickable(onClick = onViewFullInfo)
+                        )
+                    }
+                }
 
-                Text(
-                    text = issueDescription,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = text
-                )
+                if (issueDescription.isNotBlank()) {
+                    Text(
+                        text = issueDescription,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = text
+                    )
+                }
             }
         }
 
@@ -579,14 +745,15 @@ private fun AgreedServiceDetailsCard(
         ) {
             ActiveJobDetailTile(
                 label = stringResource(Res.string.jobs_agreed_price),
-                value = stringResource(Res.string.jobs_etb_value, job.agreedRate),
+                value = agreedPriceText?.takeIf { it.isNotBlank() }
+                    ?: stringResource(Res.string.jobs_etb_value, job.agreedRate),
                 highlighted = true,
                 modifier = Modifier.weight(1f)
             )
 
             ActiveJobDetailTile(
                 label = stringResource(Res.string.jobs_agreed_date),
-                value = job.scheduledDate,
+                value = formatDisplayDate(job.scheduledDate),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -597,7 +764,7 @@ private fun AgreedServiceDetailsCard(
         ) {
             ActiveJobDetailTile(
                 label = stringResource(Res.string.jobs_agreed_time),
-                value = job.scheduledTime,
+                value = formatPreferredTime(job.scheduledTime),
                 modifier = Modifier.weight(1f)
             )
 
@@ -702,11 +869,12 @@ private fun ActiveJobDetailTile(
 private fun ActiveJobLocationCard(
     address: String,
     generalArea: String = "",
-    landmark: String = ""
+    landmark: String = "",
+    onMapClick: (() -> Unit)? = null
 ) {
     ActiveJobCard {
         Row(
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
@@ -743,6 +911,24 @@ private fun ActiveJobLocationCard(
                         fontSize = 11.sp,
                         color = secondaryText
                     )
+                }
+            }
+
+            if (onMapClick != null) {
+                Surface(
+                    onClick = onMapClick,
+                    color = primary,
+                    shape = CircleShape,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(Res.drawable.main_location_icon),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

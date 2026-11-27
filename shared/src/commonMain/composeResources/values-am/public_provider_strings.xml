@@ -29,4 +29,6 @@
     <string name="public_provider_awarded_year">የተሰጠበት ዓመት %1$d</string>
     <string name="public_provider_work_gallery_hint">የአገልግሎት ሰጪውን የቀድሞ ሥራ ለማየት ያንሸራትቱ።</string>
     <string name="public_provider_close_work">ዝጋ</string>
+    <string name="public_provider_all_reviews_title">ሁሉም ግምገማዎች</string>
+    <string name="public_provider_reviews_retry">ግምገማዎችን እንደገና ይጫኑ</string>
 </resources>

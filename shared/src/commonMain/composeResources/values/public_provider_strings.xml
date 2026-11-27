@@ -29,4 +29,6 @@
     <string name="public_provider_awarded_year">Awarded %1$d</string>
     <string name="public_provider_work_gallery_hint">Swipe to see this provider’s previous work.</string>
     <string name="public_provider_close_work">Close</string>
+    <string name="public_provider_all_reviews_title">All Reviews</string>
+    <string name="public_provider_reviews_retry">Retry loading reviews</string>
 </resources>

@@ -14,7 +14,8 @@ data class ServiceRequestInput(
     val budgetMax: Double? = null,
     val urgency: String? = null,
     val specialInstructions: String? = null,
-    val title: String? = null
+    val title: String? = null,
+    val locationUrl: String? = null
 )
 
 data class PostingFee(val amount: Double, val currency: String, val status: String)

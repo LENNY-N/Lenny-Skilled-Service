@@ -218,6 +218,9 @@ fun JobRequestDetailsContent(
                             if (role == JobsRole.CUSTOMER && !job.exactLocation.isNullOrBlank()) {
                                 RequestDetail(stringResource(Res.string.marketplace_private_address), job.exactLocation)
                             }
+                            if (role == JobsRole.CUSTOMER && !job.locationUrl.isNullOrBlank()) {
+                                RequestDetail(stringResource(Res.string.location_maps_link), job.locationUrl)
+                            }
                             HorizontalDivider(color = border)
                             RequestMetadata(Res.drawable.calendar_icon, requestSchedule(job).ifBlank {
                                 stringResource(Res.string.jobs_list_not_specified)

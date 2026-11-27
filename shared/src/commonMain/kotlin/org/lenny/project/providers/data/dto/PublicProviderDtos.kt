@@ -1,5 +1,6 @@
 package org.lenny.project.providers.data.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.setup.data.dto.ProviderQualificationDto
@@ -47,4 +48,73 @@ internal data class PageResponsePublicProviderResponse(
     val totalItems: Long,
     val totalPages: Int,
     val hasNext: Boolean
+)
+
+@Serializable
+internal data class ReviewAuthorResponse(
+    val id: String? = null,
+    val name: String? = null,
+    val fullName: String? = null,
+    @SerialName("full_name") val fullNameSnake: String? = null,
+    val displayName: String? = null,
+    @SerialName("display_name") val displayNameSnake: String? = null,
+    val profilePhotoUrl: String? = null,
+    @SerialName("profile_photo_url") val profilePhotoUrlSnake: String? = null,
+    val photoUrl: String? = null,
+    @SerialName("photo_url") val photoUrlSnake: String? = null,
+    val avatarUrl: String? = null,
+    @SerialName("avatar_url") val avatarUrlSnake: String? = null
+)
+
+@Serializable
+internal data class ProviderReviewResponse(
+    val id: String = "",
+    val bookingId: String? = null,
+    val customerId: String? = null,
+    val customerName: String? = null,
+    @SerialName("customer_name") val customerNameSnake: String? = null,
+    val customerFullName: String? = null,
+    @SerialName("customer_full_name") val customerFullNameSnake: String? = null,
+    val reviewerName: String? = null,
+    @SerialName("reviewer_name") val reviewerNameSnake: String? = null,
+    val reviewerFullName: String? = null,
+    @SerialName("reviewer_full_name") val reviewerFullNameSnake: String? = null,
+    val authorName: String? = null,
+    @SerialName("author_name") val authorNameSnake: String? = null,
+    val fullName: String? = null,
+    @SerialName("full_name") val fullNameSnake: String? = null,
+    val displayName: String? = null,
+    @SerialName("display_name") val displayNameSnake: String? = null,
+    val name: String? = null,
+    val customerPhotoUrl: String? = null,
+    @SerialName("customer_photo_url") val customerPhotoUrlSnake: String? = null,
+    val customerProfilePhotoUrl: String? = null,
+    @SerialName("customer_profile_photo_url") val customerProfilePhotoUrlSnake: String? = null,
+    val reviewerPhotoUrl: String? = null,
+    @SerialName("reviewer_photo_url") val reviewerPhotoUrlSnake: String? = null,
+    val reviewerProfilePhotoUrl: String? = null,
+    @SerialName("reviewer_profile_photo_url") val reviewerProfilePhotoUrlSnake: String? = null,
+    val profilePhotoUrl: String? = null,
+    @SerialName("profile_photo_url") val profilePhotoUrlSnake: String? = null,
+    val photoUrl: String? = null,
+    @SerialName("photo_url") val photoUrlSnake: String? = null,
+    val avatarUrl: String? = null,
+    @SerialName("avatar_url") val avatarUrlSnake: String? = null,
+    val customer: ReviewAuthorResponse? = null,
+    val reviewer: ReviewAuthorResponse? = null,
+    val author: ReviewAuthorResponse? = null,
+    val rating: Int = 0,
+    val comment: String? = null,
+    val createdAt: String? = null,
+    @SerialName("created_at") val createdAtSnake: String? = null
+)
+
+@Serializable
+internal data class PageResponseProviderReviewResponse(
+    val items: List<ProviderReviewResponse> = emptyList(),
+    val page: Int = 0,
+    val size: Int = 20,
+    val totalItems: Long = 0,
+    val totalPages: Int = 0,
+    val hasNext: Boolean = false
 )

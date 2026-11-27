@@ -2,14 +2,18 @@ package org.lenny.project.jobs.presentation
 
 import org.lenny.project.customers.domain.CustomerProfileTarget
 import org.lenny.project.customers.presentation.CustomerProfileUiState
+import org.lenny.project.jobs.components.BookingFeedbackUiState
+import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobProposal
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.domain.model.ProviderJobsTab
+import org.lenny.project.jobs.domain.model.customerJobsForTab
 import org.lenny.project.jobs.domain.model.providerJobsForTab
 
 data class JobsUiState(
     val selectedTab: JobsTab = JobsTab.INVITED,
+    val customerTab: CustomerJobsTab = CustomerJobsTab.ACTIVE,
     val providerTab: ProviderJobsTab = ProviderJobsTab.PENDING,
     val bookings: List<JobRequest> = emptyList(),
     val bookingsFailed: Boolean = false,
@@ -23,10 +27,13 @@ data class JobsUiState(
     val customers: Map<CustomerProfileTarget, CustomerProfileUiState> = emptyMap(),
     val images: Map<String, RequestImageState> = emptyMap(),
     val submittedProposals: Map<String, JobProposal> = emptyMap(),
-    val submittedRequestIds: Set<String> = emptySet()
+    val submittedRequestIds: Set<String> = emptySet(),
+    val customerFeedback: BookingFeedbackUiState = BookingFeedbackUiState()
 ) {
     val visibleProviderJobs: List<JobRequest> get() = providerJobsForTab(jobs, bookings, providerTab)
+    val visibleCustomerJobs: List<JobRequest> get() = customerJobsForTab(jobs, bookings, customerTab)
     val visibleJobs: List<JobRequest> get() = jobs.filter { it.kind == selectedTab }
+    fun customerTabCount(tab: CustomerJobsTab): Int = customerJobsForTab(jobs, bookings, tab).size
     fun hasSubmittedProposal(requestId: String): Boolean {
         if (requestId in submittedProposals || requestId in submittedRequestIds) return true
         val job = jobs.firstOrNull { it.id == requestId } ?: return false
@@ -36,12 +43,21 @@ data class JobsUiState(
 
 sealed interface JobsUiEvent {
     data class ProviderTabSelected(val tab: ProviderJobsTab) : JobsUiEvent
+    data class CustomerTabSelected(val tab: CustomerJobsTab) : JobsUiEvent
     data class TabSelected(val tab: JobsTab) : JobsUiEvent
     data class JobClicked(val jobId: String) : JobsUiEvent
     data object CancelRequest : JobsUiEvent
     data class RespondToInvitation(val accept: Boolean) : JobsUiEvent
+    data class StartBooking(val bookingId: String, val actionPath: String? = null) : JobsUiEvent
+    data class ReportBookingComplete(val bookingId: String, val actionPath: String? = null) : JobsUiEvent
+    data class CancelBooking(val bookingId: String, val reason: String? = null, val actionPath: String? = null) : JobsUiEvent
     data class LoadImage(val attachmentId: String) : JobsUiEvent
     data object Retry : JobsUiEvent
+    data object OpenCustomerFeedback : JobsUiEvent
+    data object DismissCustomerFeedback : JobsUiEvent
+    data class SelectCustomerRating(val rating: Int) : JobsUiEvent
+    data class UpdateCustomerFeedbackComment(val comment: String) : JobsUiEvent
+    data class SubmitCustomerFeedback(val bookingId: String) : JobsUiEvent
 }
 
 sealed interface JobsEffect {

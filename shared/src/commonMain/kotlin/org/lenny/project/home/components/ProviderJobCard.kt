@@ -32,6 +32,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.JobStatus
 import org.lenny.project.theme.*
+import org.lenny.project.utils.formatDisplayDate
+import org.lenny.project.utils.formatPreferredTime
 
 @Composable
 fun ProviderJobCard(
@@ -154,7 +156,7 @@ fun ProviderJobCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "${job.scheduledDate} · ${job.scheduledTime}",
+                        text = "${formatDisplayDate(job.scheduledDate)} · ${formatPreferredTime(job.scheduledTime)}",
                         fontSize = 13.sp,
                         color = secondaryText
                     )

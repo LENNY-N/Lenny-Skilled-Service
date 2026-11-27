@@ -31,7 +31,10 @@ data class JobRequest(
     val bookingId: String? = null,
     val postedAt: String? = null,
     val myProposalId: String? = null,
-    val myProposalStatus: String? = null
+    val myProposalStatus: String? = null,
+    val customerPhone: String? = null,
+    val locationUrl: String? = null,
+    val availableActions: List<BookingActionItem> = emptyList()
 )
 
 val JobRequest.isPendingInvitation: Boolean
@@ -50,6 +53,29 @@ val JobRequest.canCancelPosting: Boolean
 
 
 enum class ProviderJobsTab { ACTIVE, PENDING, HISTORY }
+
+enum class CustomerJobsTab { ACTIVE, INVITED, POSTED, HISTORY }
+
+fun customerJobsForTab(requests: List<JobRequest>, bookings: List<JobRequest>, tab: CustomerJobsTab): List<JobRequest> {
+    val bookedRequestIds = bookings.map { it.id }.toSet()
+    val terminalBookingStatuses = setOf("COMPLETED", "CANCELLED", "CANCELED")
+    val terminalRequestStatuses = setOf("COMPLETED", "CANCELLED", "CANCELED", "DECLINED", "WITHDRAWN", "EXPIRED")
+    fun JobRequest.isClosedRequest(): Boolean =
+        status.uppercase() in terminalRequestStatuses ||
+            invitationStatus?.uppercase() in setOf("DECLINED", "WITHDRAWN", "EXPIRED")
+
+    return when (tab) {
+        CustomerJobsTab.ACTIVE -> bookings.filter { it.status.uppercase() !in terminalBookingStatuses }
+        CustomerJobsTab.INVITED -> requests.filter {
+            it.kind == JobsTab.INVITED && it.id !in bookedRequestIds && !it.isClosedRequest()
+        }
+        CustomerJobsTab.POSTED -> requests.filter {
+            it.kind == JobsTab.POSTED && it.id !in bookedRequestIds && !it.isClosedRequest()
+        }
+        CustomerJobsTab.HISTORY -> bookings.filter { it.status.uppercase() in terminalBookingStatuses } +
+            requests.filter { it.id !in bookedRequestIds && it.isClosedRequest() }
+    }
+}
 
 fun providerJobsForTab(requests: List<JobRequest>, bookings: List<JobRequest>, tab: ProviderJobsTab): List<JobRequest> {
     val bookedRequests = bookings.map { it.id }.toSet()

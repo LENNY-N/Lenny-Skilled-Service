@@ -14,18 +14,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
-import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.theme.*
 
 @Composable
 fun JobsTabRow(
-    selectedTab: JobsTab,
-    counts: Map<JobsTab, Int>,
-    onTabSelected: (JobsTab) -> Unit,
+    selectedTab: CustomerJobsTab,
+    counts: Map<CustomerJobsTab, Int>,
+    onTabSelected: (CustomerJobsTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = surface) {
@@ -33,19 +34,28 @@ fun JobsTabRow(
             modifier = Modifier.fillMaxWidth().selectableGroup().padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            JobsTab.entries.forEach { tab ->
+            CustomerJobsTab.entries.forEach { tab ->
                 val selected = selectedTab == tab
-                val label = stringResource(if (tab == JobsTab.INVITED) Res.string.jobs_list_invited else Res.string.jobs_list_posted)
+                val label = stringResource(
+                    when (tab) {
+                        CustomerJobsTab.ACTIVE -> Res.string.provider_jobs_active
+                        CustomerJobsTab.INVITED -> Res.string.jobs_list_invited
+                        CustomerJobsTab.POSTED -> Res.string.jobs_list_posted
+                        CustomerJobsTab.HISTORY -> Res.string.provider_jobs_history
+                    }
+                )
                 Box(
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                         .background(if (selected) primary else Color.Transparent)
                         .selectable(selected = selected, role = Role.Tab, onClick = { onTabSelected(tab) })
-                        .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+                        .heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = stringResource(Res.string.jobs_list_tab_count, label, counts[tab] ?: 0),
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (selected) Color.White else secondaryText
                     )

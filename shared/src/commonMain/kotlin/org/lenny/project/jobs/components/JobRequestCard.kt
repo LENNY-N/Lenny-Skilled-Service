@@ -27,6 +27,7 @@ import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.theme.*
+import org.lenny.project.utils.formatDisplayDate
 import org.lenny.project.utils.formatPreferredTime
 import org.lenny.project.utils.localizedOptionLabel
 
@@ -214,6 +215,7 @@ internal fun requestStatus(job: JobRequest, role: JobsRole): String = stringReso
     when {
         job.status in setOf("CANCELLED", "CANCELED") -> Res.string.marketplace_status_cancelled
         job.status == "COMPLETED" -> Res.string.provider_job_completed
+        job.status.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW") -> Res.string.jobs_waiting_for_confirmation
         job.bookingId != null && job.status == "CONFIRMED" -> Res.string.provider_job_confirmed
         job.bookingId != null && job.status == "IN_PROGRESS" -> Res.string.provider_job_in_progress
         job.bookingId != null -> Res.string.provider_jobs_active
@@ -241,6 +243,6 @@ internal fun requestBudget(job: JobRequest): String = when {
 
 @Composable
 internal fun requestSchedule(job: JobRequest): String = listOf(
-    job.preferredDate.takeIf { it.isNotBlank() }?.let { localizedOptionLabel(it) },
+    job.preferredDate.takeIf { it.isNotBlank() }?.let { formatDisplayDate(it) },
     job.timeWindow.takeIf { it.isNotBlank() }?.let { formatPreferredTime(it) }
 ).filterNotNull().joinToString(" · ")

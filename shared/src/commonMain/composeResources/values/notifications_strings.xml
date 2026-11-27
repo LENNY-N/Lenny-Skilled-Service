@@ -1,0 +1,24 @@
+<resources>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_heading">Your latest updates</string>
+    <string name="notifications_subtitle">Stay on top of your jobs and bookings.</string>
+    <string name="notifications_all">All</string>
+    <string name="notifications_all_count">All · %1$d</string>
+    <string name="notifications_unread">Unread</string>
+    <string name="notifications_mark_all">Mark all read</string>
+    <string name="notifications_today">Today</string>
+    <string name="notifications_yesterday">Yesterday</string>
+    <string name="notifications_earlier">Earlier</string>
+    <string name="notifications_empty_title">No notifications yet</string>
+    <string name="notifications_empty_body">Your job and booking updates will appear here.</string>
+    <string name="notifications_caught_up">You’re all caught up</string>
+    <string name="notifications_no_unread">You have no unread notifications.</string>
+    <string name="notifications_load_failed">Couldn’t load your notifications.</string>
+    <string name="notifications_update_failed">Couldn’t mark notifications as read. Please try again.</string>
+    <string name="notifications_retry">Retry</string>
+    <string name="notifications_back">Back</string>
+    <string name="notifications_refresh">Refresh notifications</string>
+    <string name="notifications_sign_in_required">Please sign in to load or update your notifications.</string>
+    <string name="notifications_forbidden">You don’t have permission to access these notifications.</string>
+    <!-- Messaging copy and notification rows will be added with the messaging feature. -->
+</resources>

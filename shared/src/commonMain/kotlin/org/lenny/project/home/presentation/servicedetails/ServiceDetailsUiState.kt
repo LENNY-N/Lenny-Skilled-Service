@@ -3,6 +3,8 @@ package org.lenny.project.home.presentation.servicedetails
 import org.lenny.project.home.JobDraft
 import org.lenny.project.home.JobPhoto
 import org.lenny.project.home.domain.model.HomeCategory
+import org.lenny.project.jobs.domain.model.isGoogleMapsLink
+import org.lenny.project.jobs.domain.model.MAX_SERVICE_ADDRESS_LENGTH
 
 sealed interface ServiceDetailsNavigation {
     data class MatchingProviders(val draft: JobDraft) : ServiceDetailsNavigation
@@ -28,6 +30,8 @@ data class ServiceDetailsUiState(
     val availableDistricts: List<String> = emptyList(),
     val instructions: String = "",
     val exactLocation: String = "",
+    val mapsLink: String = "",
+    val mapsOpenFailed: Boolean = false,
     val photos: List<JobPhoto> = emptyList(),
     val categories: List<HomeCategory> = emptyList(),
     val isPostJob: Boolean = false,
@@ -40,6 +44,11 @@ data class ServiceDetailsUiState(
     val navigation: ServiceDetailsNavigation? = null,
     val errorMessage: String? = null
 ) {
+    val hasValidLocation: Boolean
+        get() = (mapsLink.isBlank() || isGoogleMapsLink(mapsLink)) &&
+            exactLocation.trim().length <= MAX_SERVICE_ADDRESS_LENGTH &&
+            (exactLocation.isNotBlank() || isGoogleMapsLink(mapsLink))
+
     fun toJobDraft(): JobDraft {
         val minVal = budgetMin.toLongOrNull()
         val maxVal = budgetMax.toLongOrNull()
@@ -53,6 +62,7 @@ data class ServiceDetailsUiState(
             category = category,
             categoryId = categoryId,
             exactLocation = exactLocation.trim(),
+            locationUrl = mapsLink.trim().takeIf(String::isNotBlank),
             service = service,
             tags = if (service.isNotBlank() && service !in tags) tags + service else tags,
             description = description,
@@ -85,6 +95,8 @@ sealed interface ServiceDetailsUiEvent {
     data class BudgetMaxChanged(val budgetMax: String) : ServiceDetailsUiEvent
     data class AreaChanged(val area: String) : ServiceDetailsUiEvent
     data class ExactLocationChanged(val address: String) : ServiceDetailsUiEvent
+    data class MapsLinkChanged(val link: String) : ServiceDetailsUiEvent
+    data class MapsOpenResult(val opened: Boolean) : ServiceDetailsUiEvent
     data class InstructionsChanged(val instructions: String) : ServiceDetailsUiEvent
     data class PhotoAdded(val photo: JobPhoto) : ServiceDetailsUiEvent
     data class PhotoRemoved(val photoId: Int) : ServiceDetailsUiEvent

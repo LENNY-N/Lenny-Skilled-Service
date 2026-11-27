@@ -8,10 +8,14 @@
     <string name="jobs_list_provider_intro">Review direct invitations and publicly posted requests.</string>
     <string name="jobs_list_customer_invited_empty">No invitations sent yet</string>
     <string name="jobs_list_customer_posted_empty">No jobs posted yet</string>
+    <string name="jobs_list_customer_active_empty">No active jobs</string>
+    <string name="jobs_list_customer_history_empty">No job history yet</string>
     <string name="jobs_list_provider_invited_empty">No invitations received yet</string>
     <string name="jobs_list_provider_posted_empty">No posted jobs available yet</string>
     <string name="jobs_list_customer_invited_hint">Requests you send directly to a provider will appear here.</string>
     <string name="jobs_list_customer_posted_hint">Your public job requests will appear here after you post them.</string>
+    <string name="jobs_list_customer_active_hint">Your confirmed and in-progress bookings will appear here.</string>
+    <string name="jobs_list_customer_history_hint">Completed, cancelled, and closed jobs will appear here.</string>
     <string name="jobs_list_provider_invited_hint">Requests addressed to you will appear here.</string>
     <string name="jobs_list_provider_posted_hint">Public customer requests available to review will appear here.</string>
     <string name="jobs_list_load_failed">Couldn’t load your jobs. Please try again.</string>

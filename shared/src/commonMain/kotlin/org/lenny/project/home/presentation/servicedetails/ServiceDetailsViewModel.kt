@@ -8,6 +8,8 @@ import kotlinx.coroutines.launch
 import org.lenny.project.core.db.DistrictDao
 import org.lenny.project.home.domain.model.HomeCategory
 import org.lenny.project.home.domain.repository.CustomerHomeRepository
+import org.lenny.project.jobs.domain.model.serviceLocationAddress
+import org.lenny.project.jobs.domain.model.serviceLocationLink
 
 class ServiceDetailsViewModel(
     private val repository: CustomerHomeRepository,
@@ -131,7 +133,9 @@ class ServiceDetailsViewModel(
                             budgetMax = event.draft.budgetMax.ifBlank { "1200" },
                             area = event.draft.area.ifBlank { "Bole, Addis Ababa" },
                             instructions = event.draft.instructions,
-                            exactLocation = event.draft.exactLocation,
+                            exactLocation = serviceLocationAddress(event.draft.exactLocation),
+                            mapsLink = event.draft.locationUrl ?: serviceLocationLink(event.draft.exactLocation).orEmpty(),
+                            mapsOpenFailed = false,
                             photos = event.draft.photos,
                             isPostJob = event.isPostJob,
                             aiPrefilled = event.draft.aiPrefilled
@@ -185,6 +189,8 @@ class ServiceDetailsViewModel(
             is ServiceDetailsUiEvent.BudgetMaxChanged -> _uiState.update { it.copy(budgetMax = event.budgetMax) }
             is ServiceDetailsUiEvent.AreaChanged -> _uiState.update { it.copy(area = event.area, showAreaPicker = false) }
             is ServiceDetailsUiEvent.ExactLocationChanged -> _uiState.update { it.copy(exactLocation = event.address) }
+            is ServiceDetailsUiEvent.MapsLinkChanged -> _uiState.update { it.copy(mapsLink = event.link) }
+            is ServiceDetailsUiEvent.MapsOpenResult -> _uiState.update { it.copy(mapsOpenFailed = !event.opened) }
             is ServiceDetailsUiEvent.InstructionsChanged -> _uiState.update { it.copy(instructions = event.instructions) }
             is ServiceDetailsUiEvent.PhotoAdded -> _uiState.update { it.copy(photos = it.photos + event.photo) }
             is ServiceDetailsUiEvent.PhotoRemoved -> _uiState.update {
@@ -197,6 +203,7 @@ class ServiceDetailsViewModel(
                 _uiState.update { it.copy(showAreaPicker = true) }
             }
             ServiceDetailsUiEvent.FindProvidersClicked -> {
+                if (!_uiState.value.hasValidLocation) return
                 val draft = _uiState.value.toJobDraft()
                 _uiState.update {
                     it.copy(
@@ -207,6 +214,7 @@ class ServiceDetailsViewModel(
                 }
             }
             ServiceDetailsUiEvent.PostJobClicked -> {
+                if (!_uiState.value.hasValidLocation) return
                 val draft = _uiState.value.toJobDraft()
                 _uiState.update {
                     it.copy(

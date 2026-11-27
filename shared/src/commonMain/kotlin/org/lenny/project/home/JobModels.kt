@@ -41,7 +41,8 @@ data class JobDraft(
     val photos: List<JobPhoto> = emptyList(),
     val aiPrefilled: Boolean = false,
     val categoryId: String = "",
-    val exactLocation: String = ""
+    val exactLocation: String = "",
+    val locationUrl: String? = null
 )
 
 data class JobPhoto(
@@ -120,7 +121,9 @@ data class ProviderReview(
     val reviewerName: String,
     val rating: Float,
     val comment: String,
-    val date: String
+    val date: String,
+    val reviewerPhotoUrl: String? = null,
+    val reviewerPhotoPath: String? = null
 )
 
 

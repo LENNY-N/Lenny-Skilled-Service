@@ -66,7 +66,8 @@ class ReviewInvitationViewModel(private val jobsRepository: JobsRepository, priv
                     budgetMax = input.budgetMax,
                     urgency = input.urgency,
                     specialInstructions = instructions,
-                    title = input.title
+                    title = input.title,
+                    locationUrl = input.locationUrl
                 ).getOrThrow().also { savedState["createdInvitationId"] = it }
                 val uploaded = savedState.get<IntArray>("uploadedPhotoIds")?.toMutableSet() ?: mutableSetOf()
                 for (photo in event.draft.photos) {

@@ -25,6 +25,7 @@ import org.lenny.project.jobs.presentation.addisDate
 import org.lenny.project.jobs.presentation.validServiceDate
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.setup.domain.model.normalizeProviderTime
+import kotlin.math.roundToLong
 
 internal data class JobProposalsUiState(
     val job: JobRequest? = null,
@@ -131,7 +132,7 @@ internal class JobProposalsViewModel(
                             budget = listOf(job.budgetMin, job.budgetMax).filter { it.isNotBlank() }.joinToString(" - "),
                             receivedAt = proposal.createdAt,
                             postedTimeAgo = "",
-                            priceText = proposal.proposedPrice.toString().removeSuffix(".0"),
+                            priceText = proposal.proposedPrice.roundToLong().toString(),
                             canAccept = proposal.status in setOf("PENDING", "SUBMITTED") &&
                                 job.acceptsProposals,
                             isOpenForProposals = job.status == "OPEN"

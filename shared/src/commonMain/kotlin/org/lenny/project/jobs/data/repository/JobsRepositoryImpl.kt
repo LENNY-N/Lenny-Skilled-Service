@@ -18,6 +18,7 @@ import org.lenny.project.core.db.CategoryDao
 import org.lenny.project.jobs.data.dto.*
 import org.lenny.project.jobs.domain.model.*
 import org.lenny.project.jobs.domain.repository.JobsRepository
+import kotlin.math.roundToLong
 
 internal class JobsRepositoryImpl(
     private val service: Service,
@@ -25,12 +26,27 @@ internal class JobsRepositoryImpl(
     private val sessionManager: SessionManager? = null,
     private val submittedProposalsStore: SubmittedProposalsStore = InMemorySubmittedProposalsStore()
 ) : JobsRepository {
-    override suspend fun getProviderBookings(): List<JobRequest> =
-        allPages<ProviderBookingResponse>(service::getProviderBookings).map { it.toDomain() }
+    override suspend fun getProviderBookings(): List<JobRequest> {
+        val invitations = invitationIdsByRequest()
+        return allPages<ProviderBookingResponse>(service::getProviderBookings)
+            .map { it.toDomain(invitations[it.requestId]) }
+    }
 
     override suspend fun getProviderBooking(bookingId: String): JobRequest? {
         val response = service.getProviderBooking(bookingId)
-        return if (response.status.value == 404) null else response.checked().body<ProviderBookingResponse>().toDomain()
+        if (response.status.value == 404) return null
+        val booking = response.checked().body<ProviderBookingResponse>()
+        val invitationId = invitationIdsByRequest()[booking.requestId]
+        return booking.toDomain(invitationId)
+    }
+
+    private suspend fun invitationIdsByRequest(): Map<String, String> = try {
+        allPages<ProviderInvitationResponse>(service::getProviderInvitations)
+            .associate { it.requestId to it.invitationId }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        emptyMap()
     }
 
     override suspend fun getCustomerBookings(status: String?): List<CustomerBooking> = coroutineScope {
@@ -95,25 +111,33 @@ internal class JobsRepositoryImpl(
             currency = currency,
             description = description.ifBlank { request?.description.orEmpty() },
             generalArea = generalArea.ifBlank { request?.generalArea.orEmpty() },
-            exactLocation = exactLocation.ifBlank { request?.exactLocation.orEmpty() },
+            exactLocation = exactLocation.orEmpty().ifBlank { request?.exactLocation.orEmpty() },
+            locationUrl = locationUrl?.takeIf(String::isNotBlank) ?: request?.locationUrl,
             scheduledStart = scheduledStart,
             scheduledEnd = scheduledEnd,
             title = resolvedTitle,
             category = category,
             conditions = proposal?.conditions.orEmpty(),
             expectedTimeline = proposal?.expectedTimeline.orEmpty(),
-            specialInstructions = request?.specialInstructions.orEmpty()
+            specialInstructions = request?.specialInstructions.orEmpty(),
+            cancellationReason = cancellationReason,
+            availableActions = parseAvailableActions(availableActions)
         )
     }
 
-    private suspend fun ProviderBookingResponse.toDomain(): JobRequest {
+    private suspend fun ProviderBookingResponse.toDomain(invitationId: String? = null): JobRequest {
         val local = scheduledLocalStart ?: (kotlin.time.Instant.parse(scheduledStart) + kotlin.time.Duration.parse("3h")).toString()
         return JobRequest(
-            id = requestId, bookingId = id, kind = JobsTab.POSTED, customerId = customerId,
+            id = requestId, bookingId = id, kind = if (invitationId != null) JobsTab.INVITED else JobsTab.POSTED,
+            customerId = customerId,
             customerName = customerName.orEmpty(), title = title, category = categoryName(categoryId),
             description = description, location = generalArea, exactLocation = exactLocation,
+            invitationId = invitationId,
+            customerPhone = customerPhone,
+            locationUrl = locationUrl,
             preferredDate = local.substringBefore('T'), timeWindow = local.substringAfter('T').take(5),
-            budgetMin = agreedPrice.toString().removeSuffix(".0"), budgetMax = agreedPrice.toString().removeSuffix(".0"), status = status
+            budgetMin = agreedPrice.toIntString(), budgetMax = agreedPrice.toIntString(), status = status,
+            availableActions = parseAvailableActions(availableActions)
         )
     }
 
@@ -205,11 +229,12 @@ internal class JobsRepositoryImpl(
         budgetMax: Double?,
         urgency: String?,
         specialInstructions: String?,
-        title: String?
+        title: String?,
+        locationUrl: String?
     ): Result<String> = try {
         val input = ServiceRequestInput(
             categoryId, description, generalArea, exactLocation, preferredDate,
-            preferredStartTime, preferredEndTime, budgetMin, budgetMax, urgency, specialInstructions, title
+            preferredStartTime, preferredEndTime, budgetMin, budgetMax, urgency, specialInstructions, title, locationUrl
         )
         Result.success(createRequest(input, type = "DIRECT_INVITATION", providerId = providerId))
     } catch (error: CancellationException) {
@@ -224,12 +249,18 @@ internal class JobsRepositoryImpl(
     private suspend fun createRequest(input: ServiceRequestInput, type: String, providerId: String? = null): String {
         val description = input.description.trim()
         require(description.length in MIN_SERVICE_DESCRIPTION_LENGTH..4000)
+        val address = serviceLocationAddress(input.exactLocation)
+        val link = input.locationUrl?.trim()?.takeIf(String::isNotBlank) ?: serviceLocationLink(input.exactLocation)
+        require(address.length <= MAX_SERVICE_ADDRESS_LENGTH)
+        require(link == null || isGoogleMapsLink(link))
+        require(address.isNotBlank() || link != null)
         val request = CreateServiceRequestRequest(
             type = type,
             categoryId = input.categoryId,
             description = description,
             title = input.title,
-            exactLocation = input.exactLocation,
+            exactLocation = address.takeIf(String::isNotBlank),
+            locationUrl = link,
             generalArea = input.generalArea,
             preferredDate = input.preferredDate,
             providerId = providerId,
@@ -374,6 +405,75 @@ internal class JobsRepositoryImpl(
         }
     }
 
+    override suspend fun submitProviderFeedback(
+        bookingId: String,
+        rating: Int,
+        comment: String?
+    ): Result<Unit> = submitFeedback(rating, comment) { payload ->
+        service.submitProviderFeedback(bookingId, payload)
+    }
+
+    override suspend fun submitCustomerFeedback(
+        bookingId: String,
+        rating: Int,
+        comment: String?
+    ): Result<Unit> = submitFeedback(rating, comment) { payload ->
+        service.submitCustomerFeedback(bookingId, payload)
+    }
+
+    override suspend fun startProviderBooking(bookingId: String, actionPath: String?): Result<BookingActionResult> =
+        performBookingAction { service.startProviderBooking(bookingId, actionPath) }
+
+    override suspend fun reportProviderBookingComplete(bookingId: String, actionPath: String?): Result<BookingActionResult> =
+        performBookingAction { service.reportProviderBookingComplete(bookingId, actionPath) }
+
+    override suspend fun confirmCustomerBookingCompletion(bookingId: String, actionPath: String?): Result<BookingActionResult> =
+        performBookingAction { service.confirmCustomerBookingCompletion(bookingId, actionPath) }
+
+    override suspend fun cancelCustomerBooking(
+        bookingId: String,
+        reason: String?,
+        actionPath: String?
+    ): Result<BookingActionResult> = performBookingAction {
+        service.cancelCustomerBooking(bookingId, reason, actionPath)
+    }
+
+    override suspend fun cancelProviderBooking(
+        bookingId: String,
+        reason: String?,
+        actionPath: String?
+    ): Result<BookingActionResult> = performBookingAction {
+        service.cancelProviderBooking(bookingId, reason, actionPath)
+    }
+
+    private suspend inline fun performBookingAction(
+        call: () -> HttpResponse
+    ): Result<BookingActionResult> = try {
+        val body = call().checked().body<BookingActionResponse>()
+        Result.success(BookingActionResult(status = body.status, availableActions = parseAvailableActions(body.availableActions)))
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    private suspend inline fun submitFeedback(
+        rating: Int,
+        comment: String?,
+        call: (org.lenny.project.jobs.data.dto.BookingFeedbackRequest) -> HttpResponse
+    ): Result<Unit> {
+        require(rating in 1..5) { "Rating must be between 1 and 5" }
+        val normalizedComment = comment?.trim()?.takeIf { it.isNotEmpty() }
+        return try {
+            call(org.lenny.project.jobs.data.dto.BookingFeedbackRequest(rating, normalizedComment)).checked()
+            Result.success(Unit)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
     private suspend fun categoryName(categoryId: String): String =
         categoryDao.getAll().firstOrNull { it.id == categoryId }?.nameEn.orEmpty()
 
@@ -390,12 +490,13 @@ internal class JobsRepositoryImpl(
         location = generalArea,
         preferredDate = preferredDate,
         timeWindow = schedule(preferredStartTime, preferredEndTime),
-        budgetMin = budgetMin?.toString().orEmpty(),
-        budgetMax = budgetMax?.toString().orEmpty(),
+        budgetMin = budgetMin?.toIntString().orEmpty(),
+        budgetMax = budgetMax?.toIntString().orEmpty(),
         instructions = specialInstructions.orEmpty(),
         status = status,
         invitationStatus = invitationStatus,
-        exactLocation = exactLocation
+        exactLocation = exactLocation,
+        locationUrl = locationUrl
     )
 
     private suspend fun ProviderInvitationResponse.toDomain() = JobRequest(
@@ -410,8 +511,8 @@ internal class JobsRepositoryImpl(
         location = generalArea,
         preferredDate = preferredDate,
         timeWindow = schedule(preferredStartTime, preferredEndTime),
-        budgetMin = budgetMin?.toString().orEmpty(),
-        budgetMax = budgetMax?.toString().orEmpty(),
+        budgetMin = budgetMin?.toIntString().orEmpty(),
+        budgetMax = budgetMax?.toIntString().orEmpty(),
         instructions = specialInstructions.orEmpty(),
         status = invitationStatus,
         invitationId = invitationId,
@@ -433,14 +534,16 @@ internal class JobsRepositoryImpl(
         location = generalArea,
         preferredDate = preferredDate,
         timeWindow = schedule(preferredStartTime, preferredEndTime),
-        budgetMin = budgetMin?.toString().orEmpty(),
-        budgetMax = budgetMax?.toString().orEmpty(),
+        budgetMin = budgetMin?.toIntString().orEmpty(),
+        budgetMax = budgetMax?.toIntString().orEmpty(),
         instructions = specialInstructions.orEmpty(),
         status = status,
         postedAt = publishedAt,
         myProposalId = myProposal?.id,
         myProposalStatus = myProposal?.status
     )
+
+    private fun Double.toIntString(): String = roundToLong().toString()
 
     private fun schedule(start: String?, end: String?): String = listOfNotNull(start, end).joinToString(" - ")
 

@@ -41,7 +41,12 @@ internal sealed interface RelativeTimeValue {
 
 private val bareDateTimeRegex = Regex("""^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$""")
 private val spaceDateTimeWithZoneRegex = Regex("""^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}.*)$""")
+private val isoDateRegex = Regex("""^(\d{4})-(\d{2})-(\d{2})$""")
 private val timePartRegex = Regex("""^(\d{1,2}):(\d{2})(?::\d{2})?$""")
+private val shortMonthNames = listOf(
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+)
 
 internal fun parseIsoTimestampOrNull(raw: String): Instant? {
     val trimmed = raw.trim()
@@ -161,4 +166,36 @@ private fun formatClockTime(hour24: Int, minute: String): String {
     val clockHour = (hour24 % 12).takeUnless { it == 0 } ?: 12
     val format = if (hour24 < 12) Res.string.public_provider_time_am else Res.string.public_provider_time_pm
     return stringResource(format, clockHour, minute)
+}
+
+private fun currentAddisYear(): Int =
+    (Clock.System.now() + 3.hours).toString().substring(0, 4).toIntOrNull() ?: 2026
+
+internal fun formatIsoDateForDisplay(
+    rawDate: String,
+    currentYear: Int = currentAddisYear()
+): String? {
+    val match = isoDateRegex.matchEntire(rawDate.trim()) ?: return null
+    val year = match.groupValues[1].toIntOrNull() ?: return null
+    val month = match.groupValues[2].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
+    val day = match.groupValues[3].toIntOrNull()?.takeIf { it in 1..31 } ?: return null
+    val monthName = shortMonthNames[month - 1]
+    return if (year == currentYear) "$monthName $day" else "$monthName $day, $year"
+}
+
+@Composable
+internal fun formatDisplayDate(rawDate: String): String {
+    val trimmed = rawDate.trim()
+    if (trimmed.isEmpty()) return ""
+    return formatIsoDateForDisplay(trimmed) ?: localizedOptionLabel(trimmed)
+}
+
+@Composable
+internal fun formatScheduleSummary(rawSchedule: String): String {
+    val trimmed = rawSchedule.trim()
+    if (trimmed.isEmpty()) return ""
+    return trimmed.split(" · ")
+        .map { segment -> formatIsoDateForDisplay(segment) ?: formatPreferredTime(segment) }
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
 }

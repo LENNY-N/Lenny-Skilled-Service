@@ -30,6 +30,8 @@ import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiState
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.jobs.domain.model.MIN_SERVICE_DESCRIPTION_LENGTH
+import org.lenny.project.jobs.domain.model.serviceLocationMapsUrl
+import org.lenny.project.utils.rememberBookingLinkLauncher
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 import org.lenny.project.utils.localizedOptionLabel
@@ -83,6 +85,7 @@ fun ServiceDetailsContent(
     submitting: Boolean = false,
     submissionFeedback: @Composable () -> Unit = {}
 ) {
+    val openLink = rememberBookingLinkLauncher()
     if (state.showDatePicker) {
         AppDatePickerDialog(
             initialDate = state.preferredDate,
@@ -171,7 +174,7 @@ fun ServiceDetailsContent(
                         },
                         enabled = !submitting && state.title.isNotBlank() &&
                             state.categories.any { it.id == state.categoryId } &&
-                            state.exactLocation.isNotBlank() &&
+                            state.hasValidLocation &&
                             state.description.trim().length >= MIN_SERVICE_DESCRIPTION_LENGTH
                     )
                 }
@@ -489,9 +492,18 @@ fun ServiceDetailsContent(
 
             ServiceFormCard {
                 ServiceFormLabel(title = stringResource(Res.string.marketplace_private_address))
-                OutlinedTextField(
-                    value = state.exactLocation,
-                    onValueChange = { onEvent(ServiceDetailsUiEvent.ExactLocationChanged(it)) },
+                ServiceLocationField(
+                    address = state.exactLocation,
+                    mapsLink = state.mapsLink,
+                    openFailed = state.mapsOpenFailed,
+                    onAddressChange = { onEvent(ServiceDetailsUiEvent.ExactLocationChanged(it)) },
+                    onMapsLinkChange = { onEvent(ServiceDetailsUiEvent.MapsLinkChanged(it)) },
+                    onOpenMaps = {
+                        val url = serviceLocationMapsUrl(state.exactLocation, state.area, false, state.mapsLink)
+                            ?: serviceLocationMapsUrl(state.area, "", false)
+                            ?: "https://www.google.com/maps"
+                        onEvent(ServiceDetailsUiEvent.MapsOpenResult(openLink(url)))
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
             }

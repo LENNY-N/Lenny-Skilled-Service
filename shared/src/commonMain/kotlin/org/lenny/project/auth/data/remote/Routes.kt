@@ -1,6 +1,7 @@
 package org.lenny.project.auth.data.remote
 
 object Routes {
+    const val NOTIFICATIONS = "api/v1/me/notifications"
     const val PROFILE_PREFERENCES = "api/v1/me/preferences"
     const val CUSTOMER_VERIFICATION = "api/v1/customers/me/verification"
     const val PROVIDER_VERIFICATION = "api/v1/providers/me/verification"

@@ -1,6 +1,9 @@
 <resources>
     <string name="jobs_customer_job_details">Customer Job Details</string>
     <string name="jobs_provider_job_details">Provider Job Details</string>
+    <string name="jobs_in_progress_job">In progress job</string>
+    <string name="jobs_cancel_job">Cancel Job</string>
+    <string name="jobs_mark_completed">Job Completed</string>
     <string name="jobs_message_provider">Message Provider</string>
     <string name="jobs_message_customer">Message Customer</string>
     <string name="jobs_service_provider">SERVICE PROVIDER</string>
@@ -16,6 +19,7 @@
     <string name="jobs_service_is_currently_in_progress">Service is currently in progress.</string>
     <string name="jobs_the_service_has_been_completed">The service has been completed.</string>
     <string name="jobs_issue_description">Issue Description</string>
+    <string name="jobs_view_full_info">View full info</string>
     <string name="jobs_agreed_price">Agreed Price</string>
     <string name="jobs_etb_value">ETB %1$s</string>
     <string name="jobs_agreed_date">Agreed Date</string>
@@ -84,4 +88,28 @@
     <string name="jobs_review_the_service_details_before_sending_your_request">Review the service details before sending your request.</string>
     <string name="jobs_sending_an_invitation_is_completely_free">Sending an invitation is completely free.</string>
     <string name="jobs_no_upfront_payment_is_required_until_the_provider_accepts_and_mutually_agre">No upfront payment is required until the provider accepts and mutually agreed project terms are established.</string>
+    <string name="jobs_rate_provider">Rate Provider</string>
+    <string name="jobs_rate_customer">Rate Customer</string>
+    <string name="jobs_rate_provider_subtitle">Share how your experience was with this service provider.</string>
+    <string name="jobs_rate_customer_subtitle">Share how your experience was working with this customer.</string>
+    <string name="jobs_select_rating">Select a rating (1 to 5 stars)</string>
+    <string name="jobs_review_comment_label">Comment (optional)</string>
+    <string name="jobs_review_comment_placeholder">Write a short note about your experience...</string>
+    <string name="jobs_submit_review">Submit Review</string>
+    <string name="jobs_submitting_review">Submitting...</string>
+    <string name="jobs_review_submitted">Review submitted</string>
+    <string name="jobs_review_already_submitted">You have already submitted feedback for this booking.</string>
+    <string name="jobs_review_submit_failed">Could not submit your review. Please try again.</string>
+    <string name="jobs_review_not_completed">Feedback can only be submitted after the booking is completed.</string>
+    <string name="jobs_waiting_for_confirmation">Waiting for confirmation</string>
+    <string name="jobs_waiting_confirmation_info">Provider has reported the work complete. Please confirm completion.</string>
+    <string name="jobs_start_work">Start Work</string>
+    <string name="jobs_report_work_complete">Report Work Complete</string>
+    <string name="jobs_confirm_completion">Confirm Completion</string>
+    <string name="jobs_cancel_reason_label">Reason for cancellation (optional)</string>
+    <string name="jobs_cancel_reason_placeholder">e.g. Schedule changed</string>
+    <string name="jobs_cancel_confirm_message">Are you sure you want to cancel this job before work starts?</string>
+    <string name="jobs_report_issue">Report</string>
+    <string name="jobs_report_coming_soon">Reporting will be available soon.</string>
+    <string name="jobs_action_failed">Could not update job status. Please try again.</string>
 </resources>

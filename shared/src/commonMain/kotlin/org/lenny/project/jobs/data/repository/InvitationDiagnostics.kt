@@ -24,6 +24,7 @@ internal fun invitationRejectionLog(
         input.description,
         input.title,
         input.exactLocation,
+        input.locationUrl,
         input.generalArea,
         input.specialInstructions,
         providerId,

@@ -1,5 +1,7 @@
 package org.lenny.project.jobs.components
 
+import org.lenny.project.utils.formatDisplayDate
+import org.lenny.project.utils.formatPreferredTime
 import org.lenny.project.utils.localizedOptionLabel
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -120,7 +122,7 @@ fun InvitationServiceDetailsCard(
                 InvitationDetailLine(
                     icon = Res.drawable.calendar_icon,
                     label = stringResource(Res.string.jobs_preferred_schedule),
-                    value = "${localizedOptionLabel(draft.preferredDate)} · ${localizedOptionLabel(draft.timeWindow)}"
+                    value = "${formatDisplayDate(draft.preferredDate)} · ${formatPreferredTime(draft.timeWindow)}"
                 )
             }
 

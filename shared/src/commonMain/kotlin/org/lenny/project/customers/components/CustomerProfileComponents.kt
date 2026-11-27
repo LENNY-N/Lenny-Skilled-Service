@@ -20,6 +20,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.customers.domain.CustomerProfile
 import org.lenny.project.customers.presentation.CustomerProfileUiState
 import org.lenny.project.theme.*
+import org.lenny.project.utils.components.shimmer
 import kotlin.math.round
 
 @Composable
@@ -58,16 +59,15 @@ internal fun CustomerSummaryContent(
 
 @Composable
 internal fun CustomerAvatar(state: CustomerProfileUiState, name: String, size: Dp, modifier: Modifier = Modifier) {
+    val imageModel: Any? = state.photo ?: state.profile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
     Surface(modifier = modifier.size(size), color = tealTint, shape = CircleShape) {
         Box(Modifier.clip(CircleShape), contentAlignment = Alignment.Center) {
             when {
-                state.photoLoading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                state.photo != null -> SubcomposeAsyncImage(
-                    model = state.photo, contentDescription = name, contentScale = ContentScale.Crop,
+                state.photoLoading -> Box(Modifier.fillMaxSize().shimmer())
+                imageModel != null -> SubcomposeAsyncImage(
+                    model = imageModel, contentDescription = name, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
-                    loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } },
+                    loading = { Box(Modifier.fillMaxSize().shimmer()) },
                     error = { CustomerAvatarFallback() }
                 )
                 else -> CustomerAvatarFallback()

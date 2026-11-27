@@ -21,6 +21,7 @@ import org.lenny.project.proposals.presentation.*
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 import org.lenny.project.utils.rememberRelativeTimeText
+import kotlin.math.roundToLong
 
 @Composable
 internal fun ReviewProposalContent(
@@ -175,7 +176,7 @@ private fun SubmittedProposalDetailsBody(
         ProposalSection {
             ProposalLabel(stringResource(Res.string.provider_proposed_price))
             ReadOnlyProposalField(
-                value = proposal.proposedPrice.toString().removeSuffix(".0"),
+                value = proposal.proposedPrice.roundToLong().toString(),
                 prefix = stringResource(Res.string.provider_currency)
             )
             if (!customerBudget.isNullOrBlank()) {

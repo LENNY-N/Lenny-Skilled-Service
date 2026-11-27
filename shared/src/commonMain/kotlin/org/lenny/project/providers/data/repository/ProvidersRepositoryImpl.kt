@@ -9,12 +9,23 @@ import io.ktor.http.contentType
 import io.ktor.http.fullPath
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
+import kotlinx.coroutines.CancellationException
+import kotlin.time.Duration.Companion.hours
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
+import org.lenny.project.home.ProviderReview
 import org.lenny.project.providers.domain.model.ProviderMainCategory
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.home.Provider
+import org.lenny.project.providers.data.dto.PageResponseProviderReviewResponse
 import org.lenny.project.providers.data.dto.PageResponsePublicProviderResponse
+import org.lenny.project.providers.data.dto.ProviderReviewResponse
 import org.lenny.project.providers.data.dto.PublicProviderResponse
 import org.lenny.project.providers.domain.repository.ProvidersRepository
+import org.lenny.project.utils.formatIsoDateForDisplay
+import org.lenny.project.utils.parseIsoTimestampOrNull
 
 internal class ProvidersRepositoryImpl(
     private val service: Service
@@ -52,6 +63,28 @@ internal class ProvidersRepositoryImpl(
         }
         val publicProvider = response.body<PublicProviderResponse>()
         publicProvider.toDomain(response.call.request.url)
+    }
+
+    override suspend fun getProviderReviews(
+        providerId: String,
+        page: Int,
+        size: Int
+    ): Result<List<ProviderReview>> = try {
+        val response = service.getProviderReviews(providerId, page, size)
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException("Failed to get provider reviews: ${response.status}")
+        }
+        val element = response.body<JsonElement>()
+        val items = if (element is JsonArray) {
+            reviewJson.decodeFromJsonElement<List<ProviderReviewResponse>>(element)
+        } else {
+            reviewJson.decodeFromJsonElement<PageResponseProviderReviewResponse>(element).items
+        }
+        Result.success(items.mapIndexed { index, dto -> dto.toDomain(index, response.call.request.url) })
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 
     override suspend fun getProfilePhoto(path: String): ByteArray {
@@ -133,4 +166,78 @@ internal fun publicPhotoUrl(base: Url, path: String?): String? {
             it.host.isNotBlank() && it.protocol in setOf(URLProtocol.HTTP, URLProtocol.HTTPS)
         }?.toString()
     }.getOrNull()
+}
+
+private val reviewJson = Json { ignoreUnknownKeys = true }
+
+private fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderReview {
+    val authorInfo = reviewer ?: customer ?: author
+    val resolvedName = listOf(
+        reviewerName,
+        reviewerNameSnake,
+        reviewerFullName,
+        reviewerFullNameSnake,
+        customerName,
+        customerNameSnake,
+        customerFullName,
+        customerFullNameSnake,
+        authorName,
+        authorNameSnake,
+        fullName,
+        fullNameSnake,
+        displayName,
+        displayNameSnake,
+        name,
+        authorInfo?.fullName,
+        authorInfo?.fullNameSnake,
+        authorInfo?.displayName,
+        authorInfo?.displayNameSnake,
+        authorInfo?.name
+    ).firstNotNullOfOrNull { it?.trim()?.takeIf { value -> value.isNotEmpty() } }.orEmpty()
+
+    val rawPhotoUrl = listOf(
+        customerPhotoUrl,
+        customerPhotoUrlSnake,
+        customerProfilePhotoUrl,
+        customerProfilePhotoUrlSnake,
+        reviewerPhotoUrl,
+        reviewerPhotoUrlSnake,
+        reviewerProfilePhotoUrl,
+        reviewerProfilePhotoUrlSnake,
+        profilePhotoUrl,
+        profilePhotoUrlSnake,
+        photoUrl,
+        photoUrlSnake,
+        avatarUrl,
+        avatarUrlSnake,
+        authorInfo?.profilePhotoUrl,
+        authorInfo?.profilePhotoUrlSnake,
+        authorInfo?.photoUrl,
+        authorInfo?.photoUrlSnake,
+        authorInfo?.avatarUrl,
+        authorInfo?.avatarUrlSnake
+    ).firstNotNullOfOrNull { it?.trim()?.takeIf { value -> value.isNotEmpty() } }
+
+    val photoUrl = publicPhotoUrl(base, rawPhotoUrl)
+    val protectedPhotoPath = photoUrl?.let(::Url)?.takeIf {
+        it.host.equals(base.host, ignoreCase = true) && it.protocol == base.protocol && it.port == base.port
+    }?.fullPath
+
+    val rawCreatedAt = createdAt ?: createdAtSnake
+    val formattedDate = rawCreatedAt?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+        val isoDate = parseIsoTimestampOrNull(raw)
+            ?.let { (it + 3.hours).toString().substring(0, 10) }
+            ?: if (raw.length >= 10 && raw[4] == '-' && raw[7] == '-') raw.substring(0, 10) else raw
+        formatIsoDateForDisplay(isoDate) ?: isoDate
+    }.orEmpty()
+
+    return ProviderReview(
+        id = id.ifBlank { "review-$index" },
+        reviewerName = resolvedName,
+        rating = rating.coerceIn(0, 5).toFloat(),
+        comment = comment?.trim().orEmpty(),
+        date = formattedDate,
+        reviewerPhotoUrl = photoUrl,
+        reviewerPhotoPath = protectedPhotoPath
+    )
 }

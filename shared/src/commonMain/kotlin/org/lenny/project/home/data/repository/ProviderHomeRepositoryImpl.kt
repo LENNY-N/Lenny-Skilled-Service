@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.map
 import org.lenny.project.auth.core.preferences.ProviderSetupPreferences
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.home.domain.model.ProviderHomeHeader
 import org.lenny.project.home.domain.repository.ProviderHomeRepository
 import org.lenny.project.setup.data.dto.ProviderProfileResponse
@@ -60,10 +61,20 @@ internal class ProviderHomeRepositoryImpl(
         check(profile.accountId == accountId && session.currentUser.value?.id == accountId) {
             "Provider profile account mismatch"
         }
+        val categoryNames = runCatching {
+            val catResp = service.getProviderCategories()
+            if (catResp.status.isSuccess()) {
+                catResp.body<List<CategoryResponse>>()
+                    .flatMap { listOf(it.name.en.trim().lowercase(), it.name.am.trim().lowercase()) }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+            } else emptySet()
+        }.getOrDefault(emptySet())
         return ProviderHomeHeader(
             fullName = profile.fullName?.trim()?.takeIf(String::isNotBlank),
             district = profile.serviceArea.trim().takeIf(String::isNotBlank),
-            accountId = accountId
+            accountId = accountId,
+            serviceCategoryNames = categoryNames
         )
     }
 }

@@ -7,6 +7,10 @@ import kotlin.time.Instant
 import org.lenny.project.home.JobDraft
 import org.lenny.project.jobs.domain.model.ServiceRequestInput
 import org.lenny.project.jobs.domain.model.MIN_SERVICE_DESCRIPTION_LENGTH
+import org.lenny.project.jobs.domain.model.MAX_SERVICE_ADDRESS_LENGTH
+import org.lenny.project.jobs.domain.model.isGoogleMapsLink
+import org.lenny.project.jobs.domain.model.serviceLocationAddress
+import org.lenny.project.jobs.domain.model.serviceLocationLink
 
 internal fun JobDraft.toServiceRequestInput(onInvalid: (String) -> Unit = {}): ServiceRequestInput? {
     fun invalid(reason: String): ServiceRequestInput? {
@@ -28,7 +32,11 @@ internal fun JobDraft.toServiceRequestInput(onInvalid: (String) -> Unit = {}): S
     val district = area.substringBefore(',').trim()
     if (categoryId.isBlank()) return invalid("categoryId is missing")
     if (district.isBlank()) return invalid("generalArea is missing")
-    if (exactLocation.isBlank()) return invalid("exactLocation is missing")
+    val address = serviceLocationAddress(exactLocation)
+    val link = locationUrl?.trim()?.takeIf(String::isNotBlank) ?: serviceLocationLink(exactLocation)
+    if (address.length > MAX_SERVICE_ADDRESS_LENGTH) return invalid("exactLocation is too long")
+    if (link != null && !isGoogleMapsLink(link)) return invalid("locationUrl is invalid")
+    if (address.isBlank() && link == null) return invalid("a service address or locationUrl is required")
     if (date < addisDate()) return invalid("preferredDate is in the past")
 
     val times = timeWindow.split('\u2013').map { preferredTime(it.trim()) }
@@ -44,7 +52,8 @@ internal fun JobDraft.toServiceRequestInput(onInvalid: (String) -> Unit = {}): S
         categoryId = categoryId,
         description = serviceDescription,
         generalArea = district,
-        exactLocation = exactLocation.trim(),
+        exactLocation = address,
+        locationUrl = link,
         preferredDate = date,
         preferredStartTime = start.takeIf { end != null },
         preferredEndTime = end.takeIf { start != null },

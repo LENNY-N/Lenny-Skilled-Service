@@ -24,6 +24,7 @@ import org.lenny.project.providers.presentation.ProviderDetailsUiState
 import org.lenny.project.providers.presentation.ProviderDetailsUiEvent
 import org.lenny.project.providers.presentation.ProviderDetailsViewModel
 import org.lenny.project.utils.TopBar
+import kotlin.math.roundToLong
 
 @Composable
 internal fun LoadProvider(
@@ -84,7 +85,7 @@ internal fun PostingFeeScreen(
     }
     MarketplacePage(stringResource(Res.string.home_job_posting_fee), onBack) {
         state.fee?.let { fee ->
-            JobPostingFeeCard(currency = fee.currency, displayAmount = fee.amount.toString().removeSuffix(".0"))
+            JobPostingFeeCard(currency = fee.currency, displayAmount = fee.amount.roundToLong().toString())
             val feeStatus = when (fee.status) {
                 "PAID", "VERIFIED" -> Res.string.marketplace_payment_paid
                 "PROCESSING" -> Res.string.marketplace_payment_pending

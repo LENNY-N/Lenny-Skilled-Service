@@ -15,5 +15,11 @@ interface ProvidersRepository {
 
     suspend fun getProvider(providerId: String): Result<Provider>
 
+    suspend fun getProviderReviews(
+        providerId: String,
+        page: Int = 0,
+        size: Int = 20
+    ): Result<List<org.lenny.project.home.ProviderReview>> = Result.success(emptyList())
+
     suspend fun getProfilePhoto(path: String): ByteArray = throw UnsupportedOperationException()
 }

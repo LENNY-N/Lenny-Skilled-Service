@@ -7,7 +7,7 @@ internal data class CreateServiceRequestRequest(
     val type: String,
     val categoryId: String,
     val description: String,
-    val exactLocation: String,
+    val exactLocation: String?,
     val generalArea: String,
     val preferredDate: String,
     val providerId: String? = null,
@@ -17,7 +17,8 @@ internal data class CreateServiceRequestRequest(
     val budgetMax: Double? = null,
     val urgency: String? = null,
     val specialInstructions: String? = null,
-    val title: String? = null
+    val title: String? = null,
+    val locationUrl: String? = null
 )
 
 @Serializable
@@ -37,7 +38,7 @@ internal data class CustomerServiceRequestResponse(
     val status: String,
     val categoryId: String,
     val description: String? = null,
-    val exactLocation: String,
+    val exactLocation: String? = null,
     val generalArea: String,
     val preferredDate: String,
     val published: Boolean,
@@ -54,7 +55,8 @@ internal data class CustomerServiceRequestResponse(
     val createdAt: String,
     val updatedAt: String,
     val cancelledAt: String? = null,
-    val title: String? = null
+    val title: String? = null,
+    val locationUrl: String? = null
 )
 
 @Serializable

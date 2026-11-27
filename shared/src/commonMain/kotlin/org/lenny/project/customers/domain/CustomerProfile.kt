@@ -10,6 +10,7 @@ data class CustomerProfile(
     val districtNameAm: String? = null,
     val city: String? = null,
     val hasPhoto: Boolean = false,
+    val profilePhotoUrl: String? = null,
     val averageRating: Double? = null,
     val reviewCount: Long = 0
 )

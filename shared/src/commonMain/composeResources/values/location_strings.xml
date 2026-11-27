@@ -1,0 +1,22 @@
+<resources>
+    <string name="location_manual_address">Address or landmark</string>
+    <string name="location_address_hint">Street, building, house number, or nearby landmark</string>
+    <string name="location_pin_selected">Selected location: %1$s</string>
+    <string name="location_privacy">Your private address is shown to your booked provider. Enter an address, paste a Google Maps location link, or add both.</string>
+    <string name="location_booking_contact">Customer contact and location</string>
+    <string name="location_address_unavailable">Private address unavailable</string>
+    <string name="location_open_maps">Open Google Maps</string>
+    <string name="location_directions">Directions</string>
+    <string name="location_manual_directions_hint">This address was entered manually. Check the destination in Google Maps before travelling.</string>
+    <string name="location_call_customer">Call customer</string>
+    <string name="location_phone_unavailable">Customer phone number unavailable</string>
+    <string name="location_open_failed">Could not open this action. Check that a maps app, browser, or phone app is available.</string>
+    <string name="location_copy_link_hint">In Google Maps, select your location and choose Share, then Copy link. Return here and paste the link below.</string>
+    <string name="location_maps_link">Google Maps location link</string>
+    <string name="location_maps_link_hint">Paste your copied Google Maps link</string>
+    <string name="location_invalid_link">Paste a valid HTTPS Google Maps location link of up to 2048 characters, or clear this field to use only your address.</string>
+    <string name="location_address_too_long">Use an address of up to 1000 characters.</string>
+    <string name="location_remove_link">Remove location link</string>
+    <string name="location_link_saved">Customer shared a Google Maps location</string>
+    <string name="location_shared_directions_hint">Open the shared location, then choose Directions in Google Maps.</string>
+</resources>

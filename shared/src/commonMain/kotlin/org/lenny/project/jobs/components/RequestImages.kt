@@ -17,6 +17,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.jobs.domain.model.RequestAttachment
 import org.lenny.project.jobs.presentation.RequestImageState
 import org.lenny.project.theme.*
+import org.lenny.project.utils.components.shimmer
 
 @Composable
 internal fun RequestImages(
@@ -65,10 +66,10 @@ private fun RequestImage(
     scale: ContentScale, onRetry: () -> Unit
 ) {
     when {
-        state == null || state.loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) }
+        state == null || state.loading -> Box(modifier.shimmer())
         state.bytes != null -> SubcomposeAsyncImage(
             model = state.bytes, contentDescription = label, modifier = modifier, contentScale = scale,
-            loading = { CircularProgressIndicator(Modifier.size(28.dp)) },
+            loading = { Box(Modifier.fillMaxSize().shimmer()) },
             error = { Text(stringResource(Res.string.request_photo_failed), color = secondaryText) }
         )
         else -> Column(modifier) {

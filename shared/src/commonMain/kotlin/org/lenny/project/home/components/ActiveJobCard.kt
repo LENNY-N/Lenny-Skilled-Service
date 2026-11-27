@@ -1,5 +1,6 @@
 package org.lenny.project.home.components
 
+import org.lenny.project.utils.formatScheduleSummary
 import org.lenny.project.utils.localizedOptionLabel
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.home_clock_icon
@@ -134,7 +135,7 @@ fun ActiveJobCard(
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        job.schedule.ifBlank { stringResource(Res.string.jobs_list_not_specified) },
+                        formatScheduleSummary(job.schedule).ifBlank { stringResource(Res.string.jobs_list_not_specified) },
                         fontSize = 11.sp,
                         color = secondaryText
                     )

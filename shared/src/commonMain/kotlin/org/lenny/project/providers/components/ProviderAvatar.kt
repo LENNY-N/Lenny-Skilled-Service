@@ -89,7 +89,7 @@ private fun ProviderAvatarFallback(
 }
 
 @Composable
-private fun providerPhotoModel(url: String, protectedPath: String?): Any {
+internal fun providerPhotoModel(url: String, protectedPath: String?): Any {
     if (protectedPath == null) return url
 
     val context = LocalPlatformContext.current

@@ -61,4 +61,14 @@ class RelativeTimeTest {
         assertNull(parseClockTimeParts("25:00"))
         assertNull(parseClockTimeParts("Flexible"))
     }
+
+    @Test
+    fun formatsIsoDatesWithShortMonthAndConditionalYear() {
+        assertEquals("Nov 26", formatIsoDateForDisplay("2026-11-26", currentYear = 2026))
+        assertEquals("Oct 8", formatIsoDateForDisplay("2026-10-08", currentYear = 2026))
+        assertEquals("Oct 20, 2025", formatIsoDateForDisplay("2025-10-20", currentYear = 2026))
+        assertEquals("Jan 5, 2027", formatIsoDateForDisplay("2027-01-05", currentYear = 2026))
+        assertNull(formatIsoDateForDisplay("Tomorrow", currentYear = 2026))
+        assertNull(formatIsoDateForDisplay("2026-13-01", currentYear = 2026))
+    }
 }

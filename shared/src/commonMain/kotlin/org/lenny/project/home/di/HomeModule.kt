@@ -25,6 +25,11 @@ import org.lenny.project.jobs.presentation.PostingViewModel
 import org.lenny.project.proposals.presentation.JobProposalsViewModel
 
 val homeModule = module {
+    viewModel { params ->
+        org.lenny.project.notifications.presentation.NotificationsViewModel(
+            org.lenny.project.notifications.data.NotificationsRepositoryImpl(get(), get(), params.get<String>())
+        )
+    }
     single<org.lenny.project.customers.domain.ProviderCustomersRepository> {
         org.lenny.project.customers.data.ProviderCustomersRepositoryImpl(get())
     }

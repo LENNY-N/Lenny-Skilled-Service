@@ -14,7 +14,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Lenny lets you choose a photo for your profile.</string>
 	<key>LennyAPIBaseURL</key>
-	<string>https://lenny-mbqd.onrender.com</string>
+	<string>https://lenny.tera.et/</string>
     <key>GIDClientID</key>
     <string>$(GOOGLE_IOS_CLIENT_ID)</string>
     <key>GIDServerClientID</key>

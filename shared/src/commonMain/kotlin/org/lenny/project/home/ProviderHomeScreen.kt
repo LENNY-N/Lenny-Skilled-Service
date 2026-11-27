@@ -105,7 +105,9 @@ fun ProviderHomeScreen(
     languageViewModel: LanguageSelectorViewModel = koinViewModel(),
     jobsState: JobsUiState? = null,
     onOpenRequest: (JobRequest) -> Unit = {},
-    onRetryJobs: () -> Unit = {}
+    onRetryJobs: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
@@ -119,13 +121,11 @@ fun ProviderHomeScreen(
             HomeTopAppBar(
                 title = stringResource(Res.string.customer_home_title),
                 language = languageState.language.language.accountCode,
-                hasNotifications = true,
+                hasNotifications = hasUnreadNotifications,
                 onLanguageClick = {
                     languageViewModel.onEvent(LanguageSelectorUiEvent.Open)
                 },
-                onNotificationClick = {
-                    // Navigate to notifications
-                }
+                onNotificationClick = onNotificationsClick
             )
         }
     ) { innerPadding ->
@@ -207,7 +207,7 @@ fun ProviderHomeScreen(
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val tabs = listOf("Current Jobs", "Recommended", "Invites")
+                    val tabs = listOf("Job Posts", "Invites")
                     tabs.forEachIndexed { index, tabTitle ->
                         val isSelected = state.selectedTab == index
                         Box(
@@ -259,18 +259,14 @@ fun ProviderHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when (state.selectedTab) {
-                    0 -> {
-                        items(mockProviderJobs, key = { it.title }) { job ->
-                            ProviderJobCard(
-                                job = job,
-                                onViewDetails = { onEvent(ProviderHomeUiEvent.JobClicked(job)) }
-                            )
+                    0, 1 -> {
+                        val tab = if (state.selectedTab == 0) JobsTab.POSTED else JobsTab.INVITED
+                        val baseRequests = jobsState?.jobs.orEmpty().filter { it.kind == tab }
+                        val requests = if (tab == JobsTab.POSTED && state.header.serviceCategoryNames.isNotEmpty()) {
+                            baseRequests.filter { it.category.trim().lowercase() in state.header.serviceCategoryNames }
+                        } else {
+                            baseRequests
                         }
-                    }
-
-                    1, 2 -> {
-                        val tab = if (state.selectedTab == 1) JobsTab.POSTED else JobsTab.INVITED
-                        val requests = jobsState?.jobs.orEmpty().filter { it.kind == tab }
                         when {
                             jobsState?.isLoading == true -> items(3) {
                                 JobRequestCardSkeleton()

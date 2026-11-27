@@ -57,6 +57,7 @@ import org.lenny.project.jobs.CustomerConfirmedJobScreen
 import org.lenny.project.jobs.CustomerInProgressJobScreen
 import org.lenny.project.jobs.JobConfirmationScreen
 import org.lenny.project.jobs.JobPostedScreen
+import org.lenny.project.jobs.ProviderBookingDetailsScreen
 import org.lenny.project.jobs.ProviderConfirmedJobScreen
 import org.lenny.project.jobs.ProviderInProgressJobScreen
 import org.lenny.project.jobs.ReviewServiceInvitationScreen
@@ -121,6 +122,16 @@ fun HomeNavigation(
     val mainSessionStore = koinInject<MainSessionStore>()
     val user by mainSessionStore.authUserFlow.collectAsStateWithLifecycle()
     val cachedPreferences by mainSessionStore.appPreferencesFlow.collectAsStateWithLifecycle()
+    val notificationsModel = user?.let { account ->
+        koinViewModel<org.lenny.project.notifications.presentation.NotificationsViewModel>(
+            key = "notifications-${account.id}",
+            parameters = { parametersOf(account.id) }
+        )
+    }
+    val hasUnreadNotifications = notificationsModel?.let { model ->
+        val notificationsState by model.uiState.collectAsStateWithLifecycle()
+        notificationsState.unreadCount > 0
+    } ?: false
     // A factory instance is retained only for this account's home session.
     val isJobsDestination = currentDestination?.hasRoute<CustomerJobs>() == true ||
         currentDestination?.hasRoute<ProviderJobs>() == true
@@ -165,6 +176,7 @@ fun HomeNavigation(
     val activeJobs = remember {
         mutableStateMapOf<String, ActiveJob>()
     }
+    var openCustomerActiveTabNonce by remember { mutableStateOf(0) }
 
     // Back Navigation
 
@@ -273,6 +285,12 @@ fun HomeNavigation(
                 ) + fadeOut(animationSpec = tween(300))
             }
         ) {
+
+            composable<NotificationsRoute> {
+                notificationsModel?.let { model ->
+                    org.lenny.project.notifications.NotificationsScreen(model, onBack)
+                }
+            }
 
             // Customer Setup
 
@@ -395,6 +413,7 @@ fun HomeNavigation(
                 val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
                 androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                     homeViewModel.onEvent(CustomerHomeUiEvent.RefreshBookedJobs)
+                    notificationsModel?.onEvent(org.lenny.project.notifications.presentation.NotificationsUiEvent.Refresh)
                 }
                 LaunchedEffect(homeViewModel, homeState.navigation) {
                     when (val navigation = homeViewModel.takeNavigation()) {
@@ -409,7 +428,10 @@ fun HomeNavigation(
                             isFindProviderFlow = true
                             showStartJobSheet = true
                         }
-                        CustomerHomeNavigation.OpenAllJobs -> navigateHomeTab(CustomerJobs)
+                        CustomerHomeNavigation.OpenAllJobs -> {
+                            openCustomerActiveTabNonce++
+                            navigateHomeTab(CustomerJobs)
+                        }
                         is CustomerHomeNavigation.OpenJob -> {
                             navigation.job.id?.takeIf { it.isNotBlank() }?.let { bookingId ->
                                 navController.navigate(CustomerBookingDetails(bookingId))
@@ -423,7 +445,11 @@ fun HomeNavigation(
                         null -> Unit
                     }
                 }
-                CustomerHomeScreen(viewModel = homeViewModel)
+                CustomerHomeScreen(
+                    viewModel = homeViewModel,
+                    onNotificationsClick = { navController.navigate(NotificationsRoute) { launchSingleTop = true } },
+                    hasUnreadNotifications = hasUnreadNotifications
+                )
 
                 if (showStartJobSheet) {
                     StartJobSheet(
@@ -446,9 +472,20 @@ fun HomeNavigation(
                     key = "customer-jobs-${user?.id}",
                     parameters = { parametersOf(JobsRole.CUSTOMER, user?.id.orEmpty()) }
                 )
-                JobsScreen(JobsRole.CUSTOMER, model, onJobClick = { jobId ->
-                    navController.navigate(JobRequestDetails(jobId))
-                }, onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) })
+                LaunchedEffect(openCustomerActiveTabNonce) {
+                    if (openCustomerActiveTabNonce > 0) {
+                        model.onEvent(org.lenny.project.jobs.presentation.JobsUiEvent.CustomerTabSelected(
+                            org.lenny.project.jobs.domain.model.CustomerJobsTab.ACTIVE
+                        ))
+                    }
+                }
+                JobsScreen(
+                    role = JobsRole.CUSTOMER,
+                    viewModel = model,
+                    onJobClick = { jobId -> navController.navigate(JobRequestDetails(jobId)) },
+                    onBookingClick = { bookingId -> navController.navigate(CustomerBookingDetails(bookingId)) },
+                    onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) }
+                )
             }
             composable<ProviderJobs> {
                 val model: JobsViewModel = koinViewModel(
@@ -471,14 +508,12 @@ fun HomeNavigation(
                     key = "provider-booking-${user?.id}-${route.bookingId}",
                     parameters = { parametersOf(JobsRole.PROVIDER, user?.id.orEmpty(), JobsDetailTarget("", null, route.bookingId)) }
                 )
-                val bookingState by model.uiState.collectAsStateWithLifecycle()
-                JobRequestDetailsScreen(
-                    bookingState.jobs.firstOrNull()?.id.orEmpty(),
-                    JobsRole.PROVIDER,
-                    model,
-                    onBack,
-                    onReviewProposal = { navController.navigate(ReviewSubmittedProposal(it.id, it.invitationId)) },
-                    onCustomerProfile = { requestId, invitationId -> navController.navigate(CustomerProfileRoute(requestId, invitationId)) }
+                ProviderBookingDetailsScreen(
+                    bookingId = route.bookingId,
+                    viewModel = model,
+                    onBack = onBack,
+                    onCustomerProfile = { requestId, invitationId -> navController.navigate(CustomerProfileRoute(requestId, invitationId)) },
+                    onViewFullInfo = { job -> navController.navigate(JobRequestDetails(job.id, isProvider = true, invitationId = job.invitationId)) }
                 )
             }
             composable<JobRequestDetails> { entry ->
@@ -588,6 +623,7 @@ fun HomeNavigation(
                 val jobsState by jobs.uiState.collectAsStateWithLifecycle()
                 androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                     jobs.onEvent(JobsUiEvent.Retry)
+                    notificationsModel?.onEvent(org.lenny.project.notifications.presentation.NotificationsUiEvent.Refresh)
                 }
                 ProviderHomeScreen(
                     viewModel = model,
@@ -595,7 +631,9 @@ fun HomeNavigation(
                     onOpenRequest = { request ->
                         navController.navigate(JobRequestDetails(request.id, isProvider = true, invitationId = request.invitationId))
                     },
-                    onRetryJobs = { jobs.onEvent(JobsUiEvent.Retry) }
+                    onRetryJobs = { jobs.onEvent(JobsUiEvent.Retry) },
+                    onNotificationsClick = { navController.navigate(NotificationsRoute) { launchSingleTop = true } },
+                    hasUnreadNotifications = hasUnreadNotifications
                 )
             }
             composable<ServiceDetails> {
@@ -718,7 +756,14 @@ fun HomeNavigation(
                         onToggleAvailability = { onProfileEvent(ProviderDetailsUiEvent.ToggleAvailability) },
                         selectedWorkIndex = profile.selectedWorkIndex,
                         onViewWork = { onProfileEvent(ProviderDetailsUiEvent.ViewWorkSample(it)) },
-                        onDismissWork = { onProfileEvent(ProviderDetailsUiEvent.DismissWorkSample) }
+                        onDismissWork = { onProfileEvent(ProviderDetailsUiEvent.DismissWorkSample) },
+                        reviewsLoading = profile.reviewsLoading,
+                        reviewsFailed = profile.reviewsFailed,
+                        onRetryReviews = { onProfileEvent(ProviderDetailsUiEvent.RetryReviews) },
+                        ratingCounts = profile.ratingCounts,
+                        showAllReviews = profile.showAllReviews,
+                        onOpenAllReviews = { onProfileEvent(ProviderDetailsUiEvent.OpenAllReviews) },
+                        onDismissAllReviews = { onProfileEvent(ProviderDetailsUiEvent.DismissAllReviews) }
                     )
                 }
             }
@@ -829,13 +874,13 @@ fun HomeNavigation(
                 val scheduleText = when {
                     route.start.isNotBlank() && route.end.isNotBlank() -> stringResource(
                         Res.string.marketplace_confirmed_window,
-                        route.start.substringBefore('T'),
+                        org.lenny.project.utils.formatDisplayDate(route.start.substringBefore('T')),
                         route.start.substringAfter('T').take(5),
                         route.end.substringAfter('T').take(5)
                     )
                     route.start.isNotBlank() -> stringResource(
                         Res.string.marketplace_confirmed_start_only,
-                        route.start.substringBefore('T'),
+                        org.lenny.project.utils.formatDisplayDate(route.start.substringBefore('T')),
                         route.start.substringAfter('T').take(5)
                     )
                     else -> ""
@@ -870,7 +915,8 @@ fun HomeNavigation(
                 val route = entry.toRoute<CustomerBookingDetails>()
                 CustomerBookingDetailsScreen(
                     bookingId = route.bookingId,
-                    onBack = onBack
+                    onBack = onBack,
+                    onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) }
                 )
             }
             composable<CustomerConfirmedJob> { entry ->
@@ -1032,6 +1078,9 @@ data object CustomerHome
 
 @Serializable
 data object ProviderHome
+
+@Serializable
+data object NotificationsRoute
 
 @Serializable
 data object CustomerJobs

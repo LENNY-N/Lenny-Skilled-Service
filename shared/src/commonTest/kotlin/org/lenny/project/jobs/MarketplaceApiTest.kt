@@ -42,6 +42,114 @@ import org.lenny.project.setup.TestSession
 import kotlin.test.*
 
 class MarketplaceApiTest {
+    @Test fun customerBookingReadsDedicatedLinkWhenAddressIsNull() = runTest {
+        withMarketClient(MockEngine { request ->
+            if (request.url.encodedPath == "/api/v1/customers/me/bookings/booking-1") {
+                respond("""{"id":"booking-1","requestId":"request-1","proposalId":"proposal-1","providerId":"provider-1",
+                    "status":"CONFIRMED","agreedPrice":500,"description":"Repair a leaking tap","generalArea":"Bole",
+                    "exactLocation":null,"locationUrl":"https://maps.app.goo.gl/Example123",
+                    "scheduledStart":"2026-12-05T06:00:00Z"}""", headers = jsonHeaders)
+            } else respond("{}", HttpStatusCode.NotFound, jsonHeaders)
+        }) { _, repository ->
+            val booking = assertNotNull(repository.getCustomerBooking("booking-1"))
+            assertEquals("", booking.exactLocation)
+            assertEquals("https://maps.app.goo.gl/Example123", booking.locationUrl)
+        }
+    }
+
+    @Test fun invitationDiagnosticsRedactDedicatedLocationUrl() {
+        val link = "https://maps.app.goo.gl/PrivatePin123"
+        val input = ServiceRequestInput("repairs", "Repair a leaking tap", "Bole", "", "2026-12-05", locationUrl = link)
+        val problem = Json.parseToJsonElement("""{"detail":"Rejected location $link"}""").jsonObject
+        val log = invitationRejectionLog(400, problem, input, "provider-1")
+        assertFalse(log.contains(link))
+        assertTrue(log.contains("[redacted]"))
+    }
+
+    @Test fun sendsDedicatedLocationUrlForPostingAndInvitationIncludingLinkOnly() = runTest {
+        val link = "https://maps.app.goo.gl/Example123"
+        var calls = 0
+        withMarketClient(MockEngine { request ->
+            assertEquals("/api/v1/customers/me/requests", request.url.encodedPath)
+            val payload = Json.parseToJsonElement((request.body as OutgoingContent.ByteArrayContent)
+                .bytes().decodeToString()).jsonObject
+            assertEquals(link, payload["locationUrl"]?.jsonPrimitive?.content)
+            if (calls++ == 0) {
+                assertEquals("JOB_POSTING", payload["type"]?.jsonPrimitive?.content)
+                assertEquals("Blue gate", payload["exactLocation"]?.jsonPrimitive?.content)
+            } else {
+                assertEquals("DIRECT_INVITATION", payload["type"]?.jsonPrimitive?.content)
+                assertTrue(payload["exactLocation"] == null || payload["exactLocation"] == kotlinx.serialization.json.JsonNull)
+            }
+            respond("""{"id":"request-1"}""", headers = jsonHeaders)
+        }) { _, repository ->
+            repository.createPosting(ServiceRequestInput("repairs", "Repair a leaking tap", "Bole", "Blue gate",
+                "2026-12-05", locationUrl = link))
+            repository.createDirectInvitation("provider-1", "repairs", "Repair a leaking tap", "", "Bole",
+                "2026-12-05", locationUrl = link).getOrThrow()
+            assertEquals(2, calls)
+        }
+    }
+
+    @Test fun providerBookingListAndDetailReadDedicatedLinkWithNullAddress() = runTest {
+        val link = "https://maps.app.goo.gl/Example123"
+        val booking = """{"id":"booking-1","requestId":"request-1","status":"CONFIRMED",
+            "title":"Tap repair","customerId":"customer-1","description":"Repair a leaking tap",
+            "generalArea":"Bole","exactLocation":null,"locationUrl":"$link",
+            "scheduledStart":"2026-12-05T06:00:00Z","scheduledEnd":"2026-12-05T08:00:00Z","agreedPrice":500}"""
+        withMarketClient(MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/providers/me/bookings" -> respond("""{"items":[$booking],"hasNext":false}""", headers = jsonHeaders)
+                "/api/v1/providers/me/bookings/booking-1" -> respond(booking, headers = jsonHeaders)
+                else -> error("Unexpected endpoint")
+            }
+        }) { _, repository ->
+            val detail = assertNotNull(repository.getProviderBooking("booking-1"))
+            val item = repository.getProviderBookings().single()
+            for (job in listOf(detail, item)) {
+                assertNull(job.exactLocation)
+                assertEquals(link, job.locationUrl)
+                assertEquals(link, org.lenny.project.jobs.domain.model.serviceLocationMapsUrl(
+                    job.exactLocation.orEmpty(), job.location, false, job.locationUrl))
+            }
+        }
+    }
+
+    @Test fun customerRequestReadsLinkOnlyResponse() = runTest {
+        withMarketClient(MockEngine {
+            respond("""{"id":"request-1","type":"JOB_POSTING","status":"OPEN","categoryId":"repairs",
+                "exactLocation":null,"locationUrl":"https://maps.app.goo.gl/Example123","generalArea":"Bole",
+                "preferredDate":"2026-12-05","published":true,"postingFeeRequired":false,"createdAt":"now","updatedAt":"now"}""",
+                headers = jsonHeaders)
+        }) { _, repository ->
+            val job = assertNotNull(repository.getRequest("request-1", JobsRole.CUSTOMER))
+            assertNull(job.exactLocation)
+            assertEquals("https://maps.app.goo.gl/Example123", job.locationUrl)
+        }
+    }
+
+    @Test fun providerBookingPreservesPrivateLocationAndOptionalCustomerPhone() = runTest {
+        val location = "Blue gate\nhttps://www.google.com/maps/search/?api=1&query=9.0192,38.7525"
+        var includePhone = true
+        withMarketClient(MockEngine { request ->
+            assertEquals("/api/v1/providers/me/bookings/booking-1", request.url.encodedPath)
+            val phoneField = if (includePhone) "\"customerPhone\":\"+251911234567\"," else ""
+            val escapedLocation = kotlinx.serialization.json.JsonPrimitive(location).toString()
+            respond("""{"id":"booking-1","requestId":"request-1","status":"CONFIRMED",
+                "title":"Tap repair","customerId":"customer-1","customerName":"Sara",
+                $phoneField "description":"Repair a leaking tap","generalArea":"Bole","exactLocation":$escapedLocation,
+                "scheduledStart":"2026-12-05T06:00:00Z","scheduledEnd":"2026-12-05T08:00:00Z","agreedPrice":500} """,
+                headers = jsonHeaders)
+        }) { _, repository ->
+            val booking = assertNotNull(repository.getProviderBooking("booking-1"))
+            assertEquals("booking-1", booking.bookingId)
+            assertEquals(location, booking.exactLocation)
+            assertEquals("+251911234567", booking.customerPhone)
+            includePhone = false
+            assertNull(assertNotNull(repository.getProviderBooking("booking-1")).customerPhone)
+        }
+    }
+
     @Test fun loadsCustomerProposalsFromTheReviewResponseEnvelope() = runTest {
         withMarketClient(MockEngine { request ->
             assertEquals("/api/v1/customers/me/requests/request-1/proposals", request.url.encodedPath)

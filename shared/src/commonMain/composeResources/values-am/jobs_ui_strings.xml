@@ -2,6 +2,9 @@
 <resources>
     <string name="jobs_customer_job_details">የደንበኛ ሥራ ዝርዝር</string>
     <string name="jobs_provider_job_details">የአገልግሎት ሰጪ ሥራ ዝርዝር</string>
+    <string name="jobs_in_progress_job">በሂደት ላይ ያለ ሥራ</string>
+    <string name="jobs_cancel_job">ሥራውን ሰርዝ</string>
+    <string name="jobs_mark_completed">ሥራው ተጠናቋል</string>
     <string name="jobs_message_provider">ለአገልግሎት ሰጪው መልእክት ይላኩ</string>
     <string name="jobs_message_customer">ለደንበኛው መልእክት ይላኩ</string>
     <string name="jobs_service_provider">አገልግሎት ሰጪ</string>
@@ -17,6 +20,7 @@
     <string name="jobs_service_is_currently_in_progress">አገልግሎቱ በሂደት ላይ ነው።</string>
     <string name="jobs_the_service_has_been_completed">አገልግሎቱ ተጠናቋል።</string>
     <string name="jobs_issue_description">የችግሩ መግለጫ</string>
+    <string name="jobs_view_full_info">ሙሉ መረጃ ይመልከቱ</string>
     <string name="jobs_agreed_price">የተስማሙት ዋጋ</string>
     <string name="jobs_etb_value">%1$s ብር</string>
     <string name="jobs_agreed_date">የተስማሙት ቀን</string>
@@ -85,4 +89,17 @@
     <string name="jobs_review_the_service_details_before_sending_your_request">ጥያቄዎን ከመላክዎ በፊት የአገልግሎቱን ዝርዝር ይመልከቱ።</string>
     <string name="jobs_sending_an_invitation_is_completely_free">ግብዣ መላክ ሙሉ በሙሉ ነጻ ነው።</string>
     <string name="jobs_no_upfront_payment_is_required_until_the_provider_accepts_and_mutually_agre">አገልግሎት ሰጪው እስኪቀበልና በሁለቱም ወገን የሥራ ሁኔታዎች እስኪስማሙ ድረስ ቅድመ ክፍያ አያስፈልግም።</string>
+    <string name="jobs_rate_provider">አገልግሎት ሰጪውን ይገምግሙ</string>
+    <string name="jobs_rate_customer">ደንበኛውን ይገምግሙ</string>
+    <string name="jobs_rate_provider_subtitle">ከዚህ አገልግሎት ሰጪ ጋር የነበረዎትን ተሞክሮ ያጋሩ።</string>
+    <string name="jobs_rate_customer_subtitle">ከዚህ ደንበኛ ጋር የነበረዎትን የሥራ ተሞክሮ ያጋሩ።</string>
+    <string name="jobs_select_rating">ደረጃ ይምረጡ (ከ1 እስከ 5 ኮከቦች)</string>
+    <string name="jobs_review_comment_label">አስተያየት (አማራጭ)</string>
+    <string name="jobs_review_comment_placeholder">ስለ ተሞክሮዎ አጭር ማስታወሻ ይጻፉ…</string>
+    <string name="jobs_submit_review">ግምገማ ይላኩ</string>
+    <string name="jobs_submitting_review">በመላክ ላይ…</string>
+    <string name="jobs_review_submitted">ግምገማ ተልኳል</string>
+    <string name="jobs_review_already_submitted">ለዚህ ቀጠሮ ቀድመው ግምገማ ሰጥተዋል።</string>
+    <string name="jobs_review_submit_failed">ግምገማዎን መላክ አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
+    <string name="jobs_review_not_completed">ግምገማ መስጠት የሚቻለው ሥራው ከተጠናቀቀ በኋላ ብቻ ነው።</string>
 </resources>

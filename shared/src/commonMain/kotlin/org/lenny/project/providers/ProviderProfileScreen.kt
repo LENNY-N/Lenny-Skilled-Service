@@ -91,7 +91,14 @@ internal fun ProviderProfileContent(
     onToggleAvailability: (() -> Unit)? = null,
     selectedWorkIndex: Int? = null,
     onViewWork: (Int) -> Unit = {},
-    onDismissWork: () -> Unit = {}
+    onDismissWork: () -> Unit = {},
+    reviewsLoading: Boolean = false,
+    reviewsFailed: Boolean = false,
+    onRetryReviews: (() -> Unit)? = null,
+    ratingCounts: Map<Int, Int> = emptyMap(),
+    showAllReviews: Boolean = false,
+    onOpenAllReviews: (() -> Unit)? = null,
+    onDismissAllReviews: () -> Unit = {}
 ) {
     val work = provider.previousWork.mapIndexed { index, sample ->
         ProviderWorkItem(
@@ -102,6 +109,12 @@ internal fun ProviderProfileContent(
         )
     }
     selectedWorkIndex?.let(work::getOrNull)?.let { WorkSampleDialog(it, onDismissWork) }
+    if (showAllReviews) {
+        AllProviderReviewsSheet(
+            reviews = provider.reviews,
+            onDismiss = onDismissAllReviews
+        )
+    }
 
     Scaffold(
         containerColor = background,
@@ -180,8 +193,8 @@ internal fun ProviderProfileContent(
             item {ProviderPricingCard(
                     startingRate = provider.hourlyRate,
                     modifier = Modifier.padding(horizontal = 16.dp),
-                    headerIcon = Res.drawable.cash_icon,
-                    rateIcon = Res.drawable.price_icon,
+                    headerIcon = Res.drawable.money_icon,
+                    rateIcon = Res.drawable.cash_icon,
                     infoIcon = Res.drawable.info_icon
                 )
             }
@@ -305,11 +318,54 @@ internal fun ProviderProfileContent(
                     rating = provider.rating,
                     reviewCount = provider.reviewCount,
                     reviews = provider.reviews,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    onViewAllReviews = onOpenAllReviews,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    ratingCounts = ratingCounts,
+                    isLoading = reviewsLoading,
+                    failed = reviewsFailed,
+                    onRetry = onRetryReviews
                 )
             }
 
             item { Spacer(Modifier.height(80.dp)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AllProviderReviewsSheet(
+    reviews: List<org.lenny.project.home.ProviderReview>,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(Res.string.public_provider_all_reviews_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = text
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(reviews, key = { it.id }) { review ->
+                    ReviewCard(review = review)
+                }
+            }
         }
     }
 }

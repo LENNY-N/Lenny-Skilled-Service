@@ -12,6 +12,11 @@ import kotlinx.coroutines.ensureActive
 import org.lenny.project.customers.domain.CustomerProfileTarget
 import org.lenny.project.customers.domain.ProviderCustomersRepository
 import org.lenny.project.customers.presentation.CustomerProfileUiState
+import org.lenny.project.jobs.components.FeedbackErrorReason
+import org.lenny.project.jobs.components.toFeedbackErrorReason
+import org.lenny.project.jobs.domain.model.CustomerBooking
+import org.lenny.project.jobs.domain.model.CustomerJobsTab
+import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.model.canCancelPosting
 import org.lenny.project.providers.domain.repository.ProvidersRepository
@@ -29,6 +34,7 @@ class JobsViewModel(
     private val customersRepository: ProviderCustomersRepository? = null
 ) : ViewModel() {
     private val providerTab = MutableStateFlow(org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING)
+    private val customerTab = MutableStateFlow(CustomerJobsTab.ACTIVE)
     private val selectedTab = MutableStateFlow(JobsTab.INVITED)
     private val updateState = MutableStateFlow(JobsUiState(isLoading = false))
     private val retries = MutableStateFlow(0)
@@ -36,32 +42,38 @@ class JobsViewModel(
     private val effectChannel = Channel<JobsEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
 
+    private var hasLoadedOnce = false
+
     private val requests = retries.flatMapLatest {
         flow {
-            emit(JobsUiState())
+            if (!hasLoadedOnce) emit(JobsUiState())
             val source = if (detail == null) repository.observeJobs(role, accountId)
             else flow { emit(listOfNotNull(if (detail.bookingId != null) repository.getProviderBooking(detail.bookingId)
                 else repository.getRequest(detail.requestId, role, detail.invitationId))) }
             emitAll(source.map { jobs ->
+                var bookingsFailed = false
+                val bookings = if (detail == null && accountId.isNotBlank()) try {
+                    when (role) {
+                        JobsRole.PROVIDER -> repository.getProviderBookings()
+                        JobsRole.CUSTOMER -> repository.getCustomerBookings().map { it.toJobRequest(accountId) }
+                    }
+                } catch (error: CancellationException) { throw error }
+                catch (_: Exception) { bookingsFailed = true; emptyList() } else emptyList()
                 val profiles = mutableMapOf<String, org.lenny.project.home.Provider>()
                 val failures = mutableSetOf<String>()
-                jobs.mapNotNull { it.providerId }.distinct().forEach { id ->
+                (jobs + bookings).mapNotNull { it.providerId }.distinct().forEach { id ->
                     val result = providersRepository?.getProvider(id)
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     result?.getOrNull()?.let { profiles[id] = it } ?: failures.add(id)
                 }
-                var bookingsFailed = false
-                val bookings = if (role == JobsRole.PROVIDER && detail == null && accountId.isNotBlank()) try {
-                    repository.getProviderBookings()
-                } catch (error: CancellationException) { throw error }
-                catch (_: Exception) { bookingsFailed = true; emptyList() } else emptyList()
                 val submitted = if (role == JobsRole.PROVIDER) repository.getSubmittedProposals() else emptyMap()
                 val submittedIds = if (role == JobsRole.PROVIDER) {
                     submitted.keys + repository.getSubmittedConflictRequestIds()
                 } else emptySet()
-                if (role == JobsRole.PROVIDER && detail == null && customersRepository != null) {
+                if (role == JobsRole.PROVIDER && customersRepository != null) {
                     loadCustomers((jobs + bookings).map { CustomerProfileTarget(it.id, it.invitationId) }.distinct())
                 }
+                hasLoadedOnce = true
                 JobsUiState(jobs = jobs, bookings = bookings, bookingsFailed = bookingsFailed,
                     isLoading = false, providers = profiles, providerFailures = failures,
                     submittedProposals = submitted, submittedRequestIds = submittedIds)
@@ -72,22 +84,25 @@ class JobsViewModel(
         }
     }
 
-    val uiState: StateFlow<JobsUiState> = combine(requests, selectedTab, updateState, providerTab) { state, tab, update, providerSelection ->
+    val uiState: StateFlow<JobsUiState> = combine(requests, selectedTab, customerTab, updateState, providerTab) { state, tab, custTab, update, providerSelection ->
         state.copy(
             selectedTab = tab,
+            customerTab = custTab,
             providerTab = providerSelection,
             isUpdating = update.isUpdating,
             updateFailed = update.updateFailed,
             images = update.images,
-            customers = update.customers
+            customers = update.customers,
+            customerFeedback = update.customerFeedback
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), JobsUiState())
 
     fun onEvent(event: JobsUiEvent) {
         when (event) {
             is JobsUiEvent.ProviderTabSelected -> providerTab.value = event.tab
+            is JobsUiEvent.CustomerTabSelected -> customerTab.value = event.tab
             is JobsUiEvent.TabSelected -> selectedTab.value = event.tab
-            is JobsUiEvent.JobClicked -> (if (role == JobsRole.PROVIDER) uiState.value.visibleProviderJobs else uiState.value.visibleJobs)
+            is JobsUiEvent.JobClicked -> (if (role == JobsRole.PROVIDER) uiState.value.visibleProviderJobs else uiState.value.visibleCustomerJobs)
                 .firstOrNull { (it.bookingId ?: it.id) == event.jobId }?.let {
                     effectChannel.trySend(it.bookingId?.let { id -> JobsEffect.OpenBooking(id) } ?: JobsEffect.OpenJob(it.id, it.invitationId))
                 }
@@ -104,6 +119,69 @@ class JobsViewModel(
                 val invitationId = detail?.invitationId ?: return
                 if (role == JobsRole.PROVIDER && job.isPendingInvitation) {
                     updateRequest { repository.respondToInvitation(invitationId, event.accept) }
+                }
+            }
+            is JobsUiEvent.StartBooking -> updateRequest {
+                repository.startProviderBooking(event.bookingId, event.actionPath).getOrThrow()
+            }
+            is JobsUiEvent.ReportBookingComplete -> updateRequest {
+                repository.reportProviderBookingComplete(event.bookingId, event.actionPath).getOrThrow()
+            }
+            is JobsUiEvent.CancelBooking -> updateRequest {
+                repository.cancelProviderBooking(event.bookingId, event.reason, event.actionPath).getOrThrow()
+            }
+            JobsUiEvent.OpenCustomerFeedback -> updateState.update {
+                if (it.customerFeedback.isSubmitted) it
+                else it.copy(customerFeedback = it.customerFeedback.copy(isSheetOpen = true, errorReason = null))
+            }
+            JobsUiEvent.DismissCustomerFeedback -> updateState.update {
+                if (it.customerFeedback.isSubmitting) it
+                else it.copy(customerFeedback = it.customerFeedback.copy(isSheetOpen = false, errorReason = null))
+            }
+            is JobsUiEvent.SelectCustomerRating -> updateState.update {
+                it.copy(customerFeedback = it.customerFeedback.copy(rating = event.rating.coerceIn(1, 5), errorReason = null))
+            }
+            is JobsUiEvent.UpdateCustomerFeedbackComment -> updateState.update {
+                it.copy(customerFeedback = it.customerFeedback.copy(comment = event.comment, errorReason = null))
+            }
+            is JobsUiEvent.SubmitCustomerFeedback -> submitCustomerFeedback(event.bookingId)
+        }
+    }
+
+    private fun submitCustomerFeedback(bookingId: String) {
+        val current = updateState.value.customerFeedback
+        if (current.isSubmitting || current.isSubmitted || current.rating !in 1..5) return
+        viewModelScope.launch {
+            updateState.update {
+                it.copy(customerFeedback = it.customerFeedback.copy(isSubmitting = true, errorReason = null))
+            }
+            val result = repository.submitCustomerFeedback(
+                bookingId = bookingId,
+                rating = current.rating,
+                comment = current.comment
+            )
+            if (result.isSuccess) {
+                updateState.update {
+                    it.copy(
+                        customerFeedback = it.customerFeedback.copy(
+                            isSheetOpen = false,
+                            isSubmitting = false,
+                            isSubmitted = true,
+                            errorReason = null
+                        )
+                    )
+                }
+                retries.update { it + 1 }
+            } else {
+                val reason = result.exceptionOrNull()?.toFeedbackErrorReason() ?: FeedbackErrorReason.GENERIC
+                updateState.update {
+                    it.copy(
+                        customerFeedback = it.customerFeedback.copy(
+                            isSubmitting = false,
+                            isSubmitted = reason == FeedbackErrorReason.ALREADY_SUBMITTED,
+                            errorReason = reason
+                        )
+                    )
                 }
             }
         }
@@ -188,3 +266,25 @@ class JobsViewModel(
         }
     }
 }
+
+private fun CustomerBooking.toJobRequest(accountId: String): JobRequest = JobRequest(
+    id = requestId,
+    bookingId = id,
+    kind = JobsTab.POSTED,
+    customerId = accountId,
+    customerName = "",
+    providerId = providerId.takeIf { it.isNotBlank() },
+    title = title.ifBlank { description.lineSequence().firstOrNull()?.trim().orEmpty() },
+    category = category,
+    description = description,
+    location = generalArea,
+    exactLocation = exactLocation.takeIf { it.isNotBlank() },
+    locationUrl = locationUrl,
+    preferredDate = scheduledDateText,
+    timeWindow = scheduledTimeRangeText,
+    budgetMin = agreedPrice.toInt().toString(),
+    budgetMax = agreedPrice.toInt().toString(),
+    instructions = specialInstructions,
+    status = status,
+    availableActions = availableActions
+)

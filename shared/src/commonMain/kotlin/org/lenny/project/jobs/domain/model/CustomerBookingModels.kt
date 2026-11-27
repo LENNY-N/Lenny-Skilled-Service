@@ -4,6 +4,23 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import org.lenny.project.home.JobStatus
 
+enum class BookingActionKind {
+    START,
+    REPORT_COMPLETE,
+    CONFIRM_COMPLETION,
+    CANCEL
+}
+
+data class BookingActionItem(
+    val kind: BookingActionKind,
+    val path: String? = null
+)
+
+data class BookingActionResult(
+    val status: String,
+    val availableActions: List<BookingActionItem> = emptyList()
+)
+
 /** Domain representation of a customer's booked job enriched with request and proposal metadata. */
 data class CustomerBooking(
     val id: String,
@@ -22,7 +39,10 @@ data class CustomerBooking(
     val category: String = "",
     val conditions: String = "",
     val expectedTimeline: String = "",
-    val specialInstructions: String = ""
+    val specialInstructions: String = "",
+    val locationUrl: String? = null,
+    val cancellationReason: String? = null,
+    val availableActions: List<BookingActionItem> = emptyList()
 ) {
     val isActiveForCustomerHome: Boolean
         get() = status.uppercase() !in setOf("COMPLETED", "CANCELLED", "CANCELED")
@@ -35,12 +55,19 @@ data class CustomerBooking(
             else -> JobStatus.CONFIRMED
         }
 
+    val isWaitingForConfirmation: Boolean
+        get() = status.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW")
+
     val statusOptionLabel: String
-        get() = when (jobStatus) {
-            JobStatus.CONFIRMED -> "Confirmed"
-            JobStatus.SCHEDULED -> "Scheduled"
-            JobStatus.IN_PROGRESS -> "In Progress"
-            JobStatus.COMPLETED -> "Completed"
+        get() = when (status.uppercase()) {
+            "COMPLETION_PENDING", "UNDER_REVIEW" -> "Waiting for confirmation"
+            "CANCELLED", "CANCELED" -> "Cancelled"
+            else -> when (jobStatus) {
+                JobStatus.CONFIRMED -> "Confirmed"
+                JobStatus.SCHEDULED -> "Scheduled"
+                JobStatus.IN_PROGRESS -> "In Progress"
+                JobStatus.COMPLETED -> "Completed"
+            }
         }
 
     val localStartIso: String

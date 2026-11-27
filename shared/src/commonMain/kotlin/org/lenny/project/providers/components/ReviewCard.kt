@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,11 +12,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.SubcomposeAsyncImage
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.jobs_customer
+import lenny.shared.generated.resources.person_icon
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.home.ProviderReview
 import org.lenny.project.theme.*
+import org.lenny.project.utils.components.shimmer
+import org.lenny.project.utils.formatIsoDateForDisplay
 
 @Composable
 fun ReviewCard(
@@ -23,6 +33,10 @@ fun ReviewCard(
     modifier: Modifier = Modifier,
     location: String? = null
 ) {
+    val displayName = review.reviewerName.trim().ifEmpty { stringResource(Res.string.jobs_customer) }
+    val displayDate = formatIsoDateForDisplay(review.date) ?: review.date
+    val photoUrl = review.reviewerPhotoUrl?.trim()?.takeIf { it.isNotEmpty() }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(9.dp),
@@ -44,18 +58,18 @@ fun ReviewCard(
                         .background(Color(0xFFDCE6FF)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = review.reviewerName
-                            .split(" ")
-                            .filter { name -> name.isNotBlank() }
-                            .take(2)
-                            .joinToString("") { name ->
-                                name.take(1).uppercase()
-                            },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = secondaryText
-                    )
+                    if (photoUrl != null) {
+                        SubcomposeAsyncImage(
+                            model = providerPhotoModel(photoUrl, review.reviewerPhotoPath),
+                            contentDescription = displayName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            loading = { Box(Modifier.fillMaxSize().shimmer()) },
+                            error = { ReviewerAvatarFallback(review.reviewerName) }
+                        )
+                    } else {
+                        ReviewerAvatarFallback(review.reviewerName)
+                    }
                 }
 
                 Column(
@@ -63,7 +77,7 @@ fun ReviewCard(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
-                        text = review.reviewerName,
+                        text = displayName,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = text
@@ -72,7 +86,7 @@ fun ReviewCard(
                     Text(
                         text = listOfNotNull(
                             location?.takeIf { it.isNotBlank() },
-                            review.date
+                            displayDate.takeIf { it.isNotBlank() }
                         ).joinToString(" • "),
                         fontSize = 10.sp,
                         color = secondaryText
@@ -97,12 +111,39 @@ fun ReviewCard(
                 }
             }
 
-            Text(
-                text = "“${review.comment}”",
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                color = text
-            )
+            if (review.comment.isNotBlank()) {
+                Text(
+                    text = "“${review.comment}”",
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = text
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ReviewerAvatarFallback(reviewerName: String) {
+    val initials = reviewerName
+        .split(" ")
+        .filter { name -> name.isNotBlank() }
+        .take(2)
+        .joinToString("") { name -> name.take(1).uppercase() }
+
+    if (initials.isNotEmpty()) {
+        Text(
+            text = initials,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = secondaryText
+        )
+    } else {
+        Icon(
+            painter = painterResource(Res.drawable.person_icon),
+            contentDescription = null,
+            tint = secondaryText,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

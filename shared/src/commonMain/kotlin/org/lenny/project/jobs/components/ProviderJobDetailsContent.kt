@@ -19,6 +19,7 @@ import org.lenny.project.jobs.domain.model.*
 import org.lenny.project.jobs.presentation.JobsUiState
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.formatDisplayDate
 import org.lenny.project.utils.formatPreferredTime
 import org.lenny.project.utils.localizedOptionLabel
 import org.lenny.project.utils.rememberRelativeTimeText
@@ -152,7 +153,7 @@ internal fun ProviderJobDetailsContent(
                                 ProviderDetailTile(
                                     Res.drawable.calendar_icon,
                                     stringResource(Res.string.home_preferred_date),
-                                    localizedOptionLabel(job.preferredDate),
+                                    formatDisplayDate(job.preferredDate),
                                     Modifier.weight(1f).fillMaxHeight()
                                 )
                                 ProviderDetailTile(
@@ -235,13 +236,6 @@ internal fun ProviderJobDetailsContent(
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                            } else if (!job.exactLocation.isNullOrBlank()) {
-                                ProviderDetailTile(
-                                    Res.drawable.location_icon,
-                                    stringResource(Res.string.marketplace_private_address),
-                                    job.exactLocation,
-                                    Modifier.fillMaxWidth()
-                                )
                             }
                         }
                     }
