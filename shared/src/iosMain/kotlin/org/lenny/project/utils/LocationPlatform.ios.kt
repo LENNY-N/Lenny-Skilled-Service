@@ -14,8 +14,13 @@ actual fun rememberBookingLinkLauncher(): (String) -> Boolean = remember {
     { value ->
         val isPhone = value.startsWith("tel:") && customerDialerUrl(value.removePrefix("tel:")) == value
         val url = NSURL.URLWithString(value)
-        if ((isPhone || isGoogleMapsLink(value)) && url != null) {
-            UIApplication.sharedApplication.openURL(url)
-        } else false
+        (if ((isPhone || isGoogleMapsLink(value)) && url != null) {
+            UIApplication.sharedApplication.openURL(url,
+                options = emptyMap<Any?,Any>(),
+                completionHandler = {
+                        success->
+                }
+            )
+        } else false) as Boolean
     }
 }

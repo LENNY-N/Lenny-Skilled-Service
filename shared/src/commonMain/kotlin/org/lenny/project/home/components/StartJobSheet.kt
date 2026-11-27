@@ -26,6 +26,7 @@ import lenny.shared.generated.resources.chooe_self_icon
 import org.lenny.project.theme.background
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.text
+import org.lenny.project.utils.TextScale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,48 +50,50 @@ fun StartJobSheet(
 //        modifier = Modifier.fillMaxHeight(0.7f),
 
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.7f)
-                .padding(
-                    start = 20.dp,
-                    end = 20.dp,
-                    bottom = 28.dp
+
+        TextScale {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.7f)
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        bottom = 28.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    stringResource(Res.string.home_how_would_you_like_to_get_started),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = text,
                 )
-                ,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                stringResource(Res.string.home_how_would_you_like_to_get_started),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = text
-            )
 
-            Text(
-                stringResource(Res.string.home_choose_how_you_want_to_describe_the_service_you_need),
-                fontSize = 12.sp,
-                color = secondaryText
-            )
+                Text(
+                    stringResource(Res.string.home_choose_how_you_want_to_describe_the_service_you_need),
+                    fontSize = 12.sp,
+                    color = secondaryText
+                )
 
-            Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(5.dp))
 
-            StartChoice(
-                icon = Res.drawable.ai_icon,
-                title = stringResource(Res.string.home_help_me_choose),
-                label = stringResource(Res.string.home_ai_assisted),
-                description = stringResource(Res.string.home_describe_your_problem_and_we_ll_help_suggest_the_right_service_category),
-                onClick = onHelpMeChoose
-            )
+                StartChoice(
+                    icon = Res.drawable.ai_icon,
+                    title = stringResource(Res.string.home_help_me_choose),
+                    label = stringResource(Res.string.home_ai_assisted),
+                    description = stringResource(Res.string.home_describe_your_problem_and_we_ll_help_suggest_the_right_service_category),
+                    onClick = onHelpMeChoose
+                )
 
-            StartChoice(
-                icon = Res.drawable.chooe_self_icon,
-                title = stringResource(Res.string.home_choose_myself),
-                label = stringResource(Res.string.home_direct_selection),
-                description = stringResource(Res.string.home_select_the_service_category_and_enter_the_details_yourself),
-                onClick = onChooseMyself
-            )
+                StartChoice(
+                    icon = Res.drawable.chooe_self_icon,
+                    title = stringResource(Res.string.home_choose_myself),
+                    label = stringResource(Res.string.home_direct_selection),
+                    description = stringResource(Res.string.home_select_the_service_category_and_enter_the_details_yourself),
+                    onClick = onChooseMyself
+                )
+            }
         }
     }
 }

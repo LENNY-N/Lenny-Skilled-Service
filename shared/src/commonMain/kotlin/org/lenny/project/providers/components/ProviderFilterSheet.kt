@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lenny.project.home.FilterState
 import org.lenny.project.theme.*
+import org.lenny.project.utils.TextScale
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -55,6 +56,9 @@ fun ProviderFilterSheet(
     }
 
     val matchingCount = providerCount(filters)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
+        )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -64,6 +68,7 @@ fun ProviderFilterSheet(
             topStart = 24.dp,
             topEnd = 24.dp
         ),
+        sheetState = sheetState,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -80,343 +85,357 @@ fun ProviderFilterSheet(
             )
         }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.9f)
-        ) {
-
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = 14.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement =
-                        Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        text = stringResource(Res.string.providers_filter_providers),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = text
-                    )
-
-                    Text(
-                        text = stringResource(Res.string.providers_refine_results_for_addis_ababa),
-                        fontSize = 11.sp,
-                        color = secondaryText
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(softSurface)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "×",
-                        fontSize = 22.sp,
-                        color = secondaryText
-                    )
-                }
-            }
-
-            HorizontalDivider(color = border)
-
-            // Scrollable filter content
+        TextScale {
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement =
-                    Arrangement.spacedBy(20.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.9f)
             ) {
 
-                // 1. Service areas
-                Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(10.dp)
-                ) {FilterSectionTitle(
-                        stringResource(Res.string.providers_service_area_sub_city)
-                    )
-
-                    val areas = availableAreas
-
-                    FlowRow(
-                        horizontalArrangement =
-                            Arrangement.spacedBy(7.dp),
-                        verticalArrangement =
-                            Arrangement.spacedBy(7.dp)
-                    ) {
-                        areas.forEach { area ->FilterChipItem(
-                                label = localizedOptionLabel(area),
-                                selected =
-                                    area in filters.selectedAreas,
-                                showCheck = true,
-                                onClick = {
-                                    val updatedAreas =
-                                        if (area in filters.selectedAreas) {
-                                            filters.selectedAreas - area
-                                        } else {
-                                            filters.selectedAreas + area
-                                        }
-
-                                    filters = filters.copy(
-                                        selectedAreas = updatedAreas
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // 2. Availability
-                Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(10.dp)
-                ) {FilterSectionTitle(stringResource(Res.string.providers_availability))
-
-                    val availabilityOptions = listOf(
-                        "Today (< 24h)",
-                        "Tomorrow",
-                        "This Weekend",
-                        "Flexible"
-                    )
-
-                    FlowRow(
-                        horizontalArrangement =
-                            Arrangement.spacedBy(7.dp),
-                        verticalArrangement =
-                            Arrangement.spacedBy(7.dp)
-                    ) {
-                        availabilityOptions.forEach { option ->FilterChipItem(
-                                label = localizedOptionLabel(option),
-                                selected =
-                                    filters.availability == option,
-                                onClick = {
-                                    filters = filters.copy(
-                                        availability =
-                                            if (filters.availability == option)
-                                                null
-                                            else option
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // 3. Minimum rating
-                Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(10.dp)
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = 14.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                  FilterSectionTitle(stringResource(Res.string.providers_minimum_rating))
-
-                    val ratingOptions = listOf(
-                        stringResource(Res.string.providers_any) to 0f,
-                        "4.0 ★" to 4f,
-                        "4.5 ★" to 4.5f,
-                        "4.8 ★" to 4.8f
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(softSurface)
-                            .padding(3.dp),
-                        horizontalArrangement =
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement =
                             Arrangement.spacedBy(3.dp)
                     ) {
-                        ratingOptions.forEach { (label, rating) ->
-                            val selected =
-                                filters.minRating == rating
+                        Text(
+                            text = stringResource(Res.string.providers_filter_providers),
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = text
+                        )
 
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(
-                                        RoundedCornerShape(7.dp)
-                                    )
-                                    .background(
-                                        if (selected) primary
-                                        else Color.Transparent
-                                    )
-                                    .clickable {
+                        Text(
+                            text = stringResource(Res.string.providers_refine_results_for_addis_ababa),
+                            fontSize = 11.sp,
+                            color = secondaryText
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(softSurface)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "×",
+                            fontSize = 22.sp,
+                            color = secondaryText
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = border)
+
+                // Scrollable filter content
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement =
+                        Arrangement.spacedBy(20.dp)
+                ) {
+
+                    // 1. Service areas
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilterSectionTitle(
+                            stringResource(Res.string.providers_service_area_sub_city)
+                        )
+
+                        val areas = availableAreas
+
+                        FlowRow(
+                            horizontalArrangement =
+                                Arrangement.spacedBy(7.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(7.dp)
+                        ) {
+                            areas.forEach { area ->
+                                FilterChipItem(
+                                    label = localizedOptionLabel(area),
+                                    selected =
+                                        area in filters.selectedAreas,
+                                    showCheck = true,
+                                    onClick = {
+                                        val updatedAreas =
+                                            if (area in filters.selectedAreas) {
+                                                filters.selectedAreas - area
+                                            } else {
+                                                filters.selectedAreas + area
+                                            }
+
                                         filters = filters.copy(
-                                            minRating = rating
+                                            selectedAreas = updatedAreas
                                         )
                                     }
-                                    .padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.sp,
-                                    fontWeight =
-                                        if (selected)
-                                            FontWeight.SemiBold
-                                        else FontWeight.Normal,
-                                    color =
-                                        if (selected) Color.White
-                                        else text
                                 )
                             }
                         }
                     }
-                }
 
-                // 4. Experience level
-                Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(10.dp)
-                ) {FilterSectionTitle(stringResource(Res.string.providers_experience_level))
-
-                    val experienceOptions = listOf(
-                        "Any experience" to stringResource(Res.string.providers_all_vetted_profiles),
-                        "2+ years" to stringResource(Res.string.providers_standard_certified),
-                        "5+ years" to stringResource(Res.string.providers_advanced_expertise),
-                        "10+ years" to stringResource(Res.string.providers_master_tradesperson)
-                    )
-
+                    // 2. Availability
                     Column(
                         verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                            Arrangement.spacedBy(10.dp)
                     ) {
-                        experienceOptions.chunked(2).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(8.dp)
-                            ) {
-                                row.forEach { (title, subtitle) ->ExperienceFilterCard(
-                                        title = localizedOptionLabel(title),
-                                        subtitle = subtitle,
-                                        selected =
-                                            filters.experienceLevel == title,
-                                        onClick = {
+                        FilterSectionTitle(stringResource(Res.string.providers_availability))
+
+                        val availabilityOptions = listOf(
+                            "Today (< 24h)",
+                            "Tomorrow",
+                            "This Weekend",
+                            "Flexible"
+                        )
+
+                        FlowRow(
+                            horizontalArrangement =
+                                Arrangement.spacedBy(7.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(7.dp)
+                        ) {
+                            availabilityOptions.forEach { option ->
+                                FilterChipItem(
+                                    label = localizedOptionLabel(option),
+                                    selected =
+                                        filters.availability == option,
+                                    onClick = {
+                                        filters = filters.copy(
+                                            availability =
+                                                if (filters.availability == option)
+                                                    null
+                                                else option
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. Minimum rating
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilterSectionTitle(stringResource(Res.string.providers_minimum_rating))
+
+                        val ratingOptions = listOf(
+                            stringResource(Res.string.providers_any) to 0f,
+                            "4.0 ★" to 4f,
+                            "4.5 ★" to 4.5f,
+                            "4.8 ★" to 4.8f
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(softSurface)
+                                .padding(3.dp),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(3.dp)
+                        ) {
+                            ratingOptions.forEach { (label, rating) ->
+                                val selected =
+                                    filters.minRating == rating
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(
+                                            RoundedCornerShape(7.dp)
+                                        )
+                                        .background(
+                                            if (selected) primary
+                                            else Color.Transparent
+                                        )
+                                        .clickable {
                                             filters = filters.copy(
-                                                experienceLevel =
-                                                    if (filters.experienceLevel == title)
-                                                        null
-                                                    else title
+                                                minRating = rating
                                             )
-                                        },
-                                        modifier = Modifier.weight(1f)
+                                        }
+                                        .padding(vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight =
+                                            if (selected)
+                                                FontWeight.SemiBold
+                                            else FontWeight.Normal,
+                                        color =
+                                            if (selected) Color.White
+                                            else text
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Experience level
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilterSectionTitle(stringResource(Res.string.providers_experience_level))
+
+                        val experienceOptions = listOf(
+                            "Any experience" to stringResource(Res.string.providers_all_vetted_profiles),
+                            "2+ years" to stringResource(Res.string.providers_standard_certified),
+                            "5+ years" to stringResource(Res.string.providers_advanced_expertise),
+                            "10+ years" to stringResource(Res.string.providers_master_tradesperson)
+                        )
+
+                        Column(
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+                            experienceOptions.chunked(2).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(8.dp)
+                                ) {
+                                    row.forEach { (title, subtitle) ->
+                                        ExperienceFilterCard(
+                                            title = localizedOptionLabel(title),
+                                            subtitle = subtitle,
+                                            selected =
+                                                filters.experienceLevel == title,
+                                            onClick = {
+                                                filters = filters.copy(
+                                                    experienceLevel =
+                                                        if (filters.experienceLevel == title)
+                                                            null
+                                                        else title
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. Starting rate
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilterSectionTitle(
+                            stringResource(Res.string.providers_starting_rate_range)
+                        )
+
+                        val rateOptions = listOf(
+                            "Under ETB 400",
+                            "ETB 400 - 600",
+                            "ETB 600+",
+                            "Any rate"
+                        )
+
+                        Column(
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+                            rateOptions.chunked(2).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(8.dp)
+                                ) {
+                                    row.forEach { rate ->
+                                        RateFilterCard(
+                                            label = localizedOptionLabel(rate),
+                                            selected =
+                                                filters.startingRate == rate,
+                                            onClick = {
+                                                filters = filters.copy(
+                                                    startingRate =
+                                                        if (filters.startingRate == rate)
+                                                            null
+                                                        else rate
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // 5. Starting rate
-                Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(10.dp)
-                ) {FilterSectionTitle(
-                        stringResource(Res.string.providers_starting_rate_range)
-                    )
+                // Fixed footer
+                HorizontalDivider(color = border)
 
-                    val rateOptions = listOf(
-                        "Under ETB 400",
-                        "ETB 400 - 600",
-                        "ETB 600+",
-                        "Any rate"
-                    )
-
-                    Column(
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
-                    ) {
-                        rateOptions.chunked(2).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(8.dp)
-                            ) {
-                                row.forEach { rate ->RateFilterCard(
-                                        label = localizedOptionLabel(rate),
-                                        selected =
-                                            filters.startingRate == rate,
-                                        onClick = {
-                                            filters = filters.copy(
-                                                startingRate =
-                                                    if (filters.startingRate == rate)
-                                                        null
-                                                    else rate
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Fixed footer
-            HorizontalDivider(color = border)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 12.dp,
-                        bottom = 16.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement =
-                    Arrangement.spacedBy(10.dp)
-            ) {
-                TextButton(
-                    onClick = {
-                        filters = FilterState()
-                    },
-                    modifier = Modifier.width(80.dp),
-                    contentPadding = PaddingValues(0.dp)
-                ) {
-                    Text(
-                        text = stringResource(Res.string.providers_clear_all),
-                        color = text,
-                        fontSize = 12.sp
-                    )
-                }
-
-                Button(
-                    onClick = {
-                        onApply(filters)
-                    },
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primary
-                    )
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 12.dp,
+                            bottom = 16.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement =
+                        Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = pluralStringResource(Res.plurals.ui_apply_providers, matchingCount, matchingCount),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    TextButton(
+                        onClick = {
+                            filters = FilterState()
+                        },
+                        modifier = Modifier.width(80.dp),
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.providers_clear_all),
+                            color = text,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            onApply(filters)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(9.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary
+                        )
+                    ) {
+                        Text(
+                            text = pluralStringResource(
+                                Res.plurals.ui_apply_providers,
+                                matchingCount,
+                                matchingCount
+                            ),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }

@@ -55,6 +55,7 @@ import org.lenny.project.theme.starYellow
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.tealTint
 import org.lenny.project.theme.text
+import org.lenny.project.utils.TextScale
 
 enum class FeedbackErrorReason {
     ALREADY_SUBMITTED,
@@ -166,110 +167,115 @@ fun BookingFeedbackSheet(
         sheetState = sheetState,
         containerColor = surface
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = text
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = secondaryText
-                )
-            }
+        TextScale {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = text
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = secondaryText
+                    )
+                }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(Res.string.jobs_select_rating),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = text
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    for (star in 1..5) {
-                        val selected = star <= state.rating
-                        Icon(
-                            painter = painterResource(if (selected) Res.drawable.star_icon else Res.drawable.empty_star),
-                            contentDescription = "$star",
-                            tint = if (selected) starYellow else border,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clickable(
-                                    enabled = !state.isSubmitting,
-                                    role = Role.RadioButton
-                                ) { onRatingSelected(star) }
-                                .padding(4.dp)
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(Res.string.jobs_select_rating),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = text
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            12.dp,
+                            Alignment.CenterHorizontally
+                        ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (star in 1..5) {
+                            val selected = star <= state.rating
+                            Icon(
+                                painter = painterResource(if (selected) Res.drawable.star_icon else Res.drawable.empty_star),
+                                contentDescription = "$star",
+                                tint = if (selected) starYellow else border,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clickable(
+                                        enabled = !state.isSubmitting,
+                                        role = Role.RadioButton
+                                    ) { onRatingSelected(star) }
+                                    .padding(4.dp)
+                            )
+                        }
                     }
                 }
-            }
 
-            OutlinedTextField(
-                value = state.comment,
-                onValueChange = onCommentChanged,
-                enabled = !state.isSubmitting,
-                label = { Text(stringResource(Res.string.jobs_review_comment_label)) },
-                placeholder = { Text(stringResource(Res.string.jobs_review_comment_placeholder)) },
-                minLines = 3,
-                maxLines = 5,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            )
+                OutlinedTextField(
+                    value = state.comment,
+                    onValueChange = onCommentChanged,
+                    enabled = !state.isSubmitting,
+                    label = { Text(stringResource(Res.string.jobs_review_comment_label)) },
+                    placeholder = { Text(stringResource(Res.string.jobs_review_comment_placeholder)) },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
 
-            state.errorReason?.let { reason ->
-                val message = when (reason) {
-                    FeedbackErrorReason.ALREADY_SUBMITTED -> stringResource(Res.string.jobs_review_already_submitted)
-                    FeedbackErrorReason.NOT_COMPLETED -> stringResource(Res.string.jobs_review_not_completed)
-                    FeedbackErrorReason.GENERIC -> stringResource(Res.string.jobs_review_submit_failed)
+                state.errorReason?.let { reason ->
+                    val message = when (reason) {
+                        FeedbackErrorReason.ALREADY_SUBMITTED -> stringResource(Res.string.jobs_review_already_submitted)
+                        FeedbackErrorReason.NOT_COMPLETED -> stringResource(Res.string.jobs_review_not_completed)
+                        FeedbackErrorReason.GENERIC -> stringResource(Res.string.jobs_review_submit_failed)
+                    }
+                    Text(
+                        text = message,
+                        color = errorRed,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
-                Text(
-                    text = message,
-                    color = errorRed,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
 
-            Button(
-                onClick = onSubmit,
-                enabled = state.rating in 1..5 && !state.isSubmitting,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = primary,
-                    contentColor = Color.White
-                )
-            ) {
-                if (state.isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
+                Button(
+                    onClick = onSubmit,
+                    enabled = state.rating in 1..5 && !state.isSubmitting,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primary,
+                        contentColor = Color.White
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(Res.string.jobs_submitting_review),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                } else {
-                    Text(
-                        text = stringResource(Res.string.jobs_submit_review),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                ) {
+                    if (state.isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(Res.string.jobs_submitting_review),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(Res.string.jobs_submit_review),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }

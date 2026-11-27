@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import org.lenny.project.home.FilterState
 import org.lenny.project.home.components.JobPrimaryButton
 import org.lenny.project.theme.*
+import org.lenny.project.utils.TextScale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,167 +47,182 @@ fun FilterBottomSheet(
         containerColor = background,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        TextScale {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Text(
-                    text = stringResource(Res.string.providers_filter_providers),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = text,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = {
-                    distance = 10f
-                    minRating = 0f
-                    availableOnly = false
-                    maxRate = 2000f
-                }) {
-                    Text(stringResource(Res.string.providers_reset), color = primary, fontSize = 13.sp)
-                }
-            }
-
-            HorizontalDivider(color = border)
-
-            // Distance slider
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth()) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        stringResource(Res.string.providers_max_distance),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        text = stringResource(Res.string.providers_filter_providers),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = text,
                         modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        stringResource(Res.string.providers_value_km, distance.toInt()),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = primary
-                    )
-                }
-                Slider(
-                    value = distance,
-                    onValueChange = { distance = it },
-                    valueRange = 1f..30f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = primary,
-                        activeTrackColor = primary,
-                        inactiveTrackColor = border
-                    )
-                )
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.providers_1_km), fontSize = 10.sp, color = secondaryText)
-                    Spacer(Modifier.weight(1f))
-                    Text(stringResource(Res.string.providers_30_km), fontSize = 10.sp, color = secondaryText)
-                }
-            }
-
-            // Min rating
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(Res.string.providers_minimum_rating_2),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = text
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(0f, 3f, 3.5f, 4f, 4.5f).forEach { rating ->
-                        val label = if (rating == 0f) stringResource(Res.string.providers_any) else "★ ${rating}"
-                        val selected = minRating == rating
+                    TextButton(onClick = {
+                        distance = 10f
+                        minRating = 0f
+                        availableOnly = false
+                        maxRate = 2000f
+                    }) {
                         Text(
-                            text = label,
-                            modifier = Modifier
-                                .background(
-                                    if (selected) primary else softSurface,
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) Color.White else text
+                            stringResource(Res.string.providers_reset),
+                            color = primary,
+                            fontSize = 13.sp
                         )
                     }
                 }
-            }
 
-            // Max hourly rate slider
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(color = border)
+
+                // Distance slider
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(Res.string.providers_max_distance),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = text,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            stringResource(Res.string.providers_value_km, distance.toInt()),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primary
+                        )
+                    }
+                    Slider(
+                        value = distance,
+                        onValueChange = { distance = it },
+                        valueRange = 1f..30f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = primary,
+                            activeTrackColor = primary,
+                            inactiveTrackColor = border
+                        )
+                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(Res.string.providers_1_km),
+                            fontSize = 10.sp,
+                            color = secondaryText
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            stringResource(Res.string.providers_30_km),
+                            fontSize = 10.sp,
+                            color = secondaryText
+                        )
+                    }
+                }
+
+                // Min rating
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        stringResource(Res.string.providers_max_hourly_rate),
+                        stringResource(Res.string.providers_minimum_rating_2),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = text
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(0f, 3f, 3.5f, 4f, 4.5f).forEach { rating ->
+                            val label =
+                                if (rating == 0f) stringResource(Res.string.providers_any) else "★ ${rating}"
+                            val selected = minRating == rating
+                            Text(
+                                text = label,
+                                modifier = Modifier
+                                    .background(
+                                        if (selected) primary else softSurface,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) Color.White else text
+                            )
+                        }
+                    }
+                }
+
+                // Max hourly rate slider
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(Res.string.providers_max_hourly_rate),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = text,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            stringResource(Res.string.jobs_etb_value, maxRate.toInt()),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primary
+                        )
+                    }
+                    Slider(
+                        value = maxRate,
+                        onValueChange = { maxRate = it },
+                        valueRange = 100f..3000f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = primary,
+                            activeTrackColor = primary,
+                            inactiveTrackColor = border
+                        )
+                    )
+                }
+
+                // Available only toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(Res.string.providers_available_now_only),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = text,
                         modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        stringResource(Res.string.jobs_etb_value, maxRate.toInt()),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = primary
-                    )
-                }
-                Slider(
-                    value = maxRate,
-                    onValueChange = { maxRate = it },
-                    valueRange = 100f..3000f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = primary,
-                        activeTrackColor = primary,
-                        inactiveTrackColor = border
-                    )
-                )
-            }
-
-            // Available only toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(Res.string.providers_available_now_only),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = text,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = availableOnly,
-                    onCheckedChange = { availableOnly = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = primary,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = border
-                    )
-                )
-            }
-
-            // Apply button
-            JobPrimaryButton(
-                title = stringResource(Res.string.providers_apply_filters),
-                onClick = {
-                    onApply(
-                        FilterState(
-                            maxDistanceKm = distance,
-                            minRating = minRating,
-                            availableOnly = availableOnly,
-                            maxHourlyRate = maxRate.toInt()
+                    Switch(
+                        checked = availableOnly,
+                        onCheckedChange = { availableOnly = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = primary,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = border
                         )
                     )
                 }
-            )
+
+                // Apply button
+                JobPrimaryButton(
+                    title = stringResource(Res.string.providers_apply_filters),
+                    onClick = {
+                        onApply(
+                            FilterState(
+                                maxDistanceKm = distance,
+                                minRating = minRating,
+                                availableOnly = availableOnly,
+                                maxHourlyRate = maxRate.toInt()
+                            )
+                        )
+                    }
+                )
+            }
         }
     }
 }
