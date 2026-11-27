@@ -41,7 +41,7 @@ func configureLennyGoogleSignIn() {
             GIDSignIn.sharedInstance.signIn(withPresenting: presenter) { result, error in
                 DispatchQueue.main.async {
                     if let error = error as NSError? {
-                        if error.domain == kGIDSignInErrorDomain && error.code == GIDSignInErrorCode.canceled.rawValue {
+                        if error.domain == kGIDSignInErrorDomain && error.code == GIDSignInError.Code.canceled.rawValue{
                             finish(nil, nil)
                         } else { finish(nil, "sdk") }
                     } else if let token = result?.user.idToken?.tokenString, !token.isEmpty {
@@ -50,6 +50,6 @@ func configureLennyGoogleSignIn() {
                 }
             }
         }
-        return KotlinUnit.shared
+//        return KotlinUnit.shared
     }
 }

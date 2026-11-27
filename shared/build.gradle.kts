@@ -107,6 +107,8 @@ kotlin {
             implementation(libs.datastore.core)
             implementation(libs.datastore.preferences)
             implementation(libs.room.runtime)
+
+            implementation(libs.sqlite.bundled)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

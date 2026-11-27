@@ -115,6 +115,8 @@ datastore-preferences = { module = "androidx.datastore:datastore-preferences-cor
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
+sqlite-bundled={module="androidx.sqlite:sqlite-bundled", version.ref="sqlite" }
+
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
 androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
