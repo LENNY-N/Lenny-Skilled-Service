@@ -73,6 +73,7 @@ fun InvitationMessageCard(
                     )
                 },
                 textStyle = TextStyle(
+                    fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                     color = text

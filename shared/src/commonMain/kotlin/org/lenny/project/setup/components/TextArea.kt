@@ -1,5 +1,7 @@
 package org.lenny.project.setup.components
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,7 +107,7 @@ fun TextArea(
                 unfocusedTextColor = text,
                 cursorColor = primary
             ),
-            textStyle = TextStyle(fontSize = 12.sp)
+            textStyle = TextStyle(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontSize = 12.sp)
         )
     }
 }

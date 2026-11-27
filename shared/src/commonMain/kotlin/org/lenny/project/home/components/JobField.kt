@@ -1,5 +1,7 @@
 package org.lenny.project.home.components
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +50,7 @@ fun JobField(
                 )
             },
             textStyle = TextStyle(
+                fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                 fontSize = 12.sp,
                 color = text
             ),

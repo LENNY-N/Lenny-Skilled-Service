@@ -1,5 +1,7 @@
 package org.lenny.project.profile.components
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +45,7 @@ internal fun EditField(
             value = value,
             onValueChange = onChange,
             enabled = editable,
-            textStyle = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, color = if (editable) profileText else profileSoftText),
+            textStyle = TextStyle(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontSize = 11.sp, lineHeight = 15.sp, color = if (editable) profileText else profileSoftText),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             singleLine = minLines == 1,
             minLines = minLines,

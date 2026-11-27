@@ -177,6 +177,7 @@ fun LennyTheme(
     CompositionLocalProvider(LocalLennyColors provides colors) {
         MaterialTheme(
             colorScheme = colorScheme,
+            typography = lennyTypography(),
             content = content
         )
     }

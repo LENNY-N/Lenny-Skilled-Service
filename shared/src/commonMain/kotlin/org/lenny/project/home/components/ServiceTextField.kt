@@ -1,5 +1,7 @@
 package org.lenny.project.home.components
 
+import androidx.compose.material3.MaterialTheme
+
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.home_write_icon
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +56,7 @@ fun ServiceTextField(
             keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text
         ),
         textStyle = TextStyle(
+            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
             fontSize = 12.sp,
             lineHeight = 18.sp,
             color = text

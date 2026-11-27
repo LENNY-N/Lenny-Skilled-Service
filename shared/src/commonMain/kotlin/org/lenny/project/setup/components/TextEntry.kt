@@ -1,5 +1,7 @@
 package org.lenny.project.setup.components
 
+import androidx.compose.material3.MaterialTheme
+
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.setup_person_icon
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +101,7 @@ fun TextEntry(
                     )
                 }
             },
-            textStyle = TextStyle(fontSize = 12.sp),
+            textStyle = TextStyle(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontSize = 12.sp),
             prefix = {
                 if(hasPrefix){
                     Text(

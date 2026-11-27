@@ -26,7 +26,7 @@ private fun AppPreview() {
 fun App() {
 //
     var showCatalog by remember { mutableStateOf(true) }
-    AppThemeEnvironment {
+    AppLanguageEnvironment {
 //        ScreenCatalogScreen(
 //            onExitCatalog = { showCatalog = false }
 //        )
@@ -37,7 +37,7 @@ fun App() {
 //                }
 //            )
 //        } else {
-            AppLanguageEnvironment {
+            AppThemeEnvironment {
                 AppNavigation()
             }
 //        }

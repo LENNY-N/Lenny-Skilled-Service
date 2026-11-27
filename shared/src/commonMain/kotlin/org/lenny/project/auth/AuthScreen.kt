@@ -170,6 +170,7 @@ fun AuthTextField(
             enabled = enabled,
             singleLine = true,
             textStyle = TextStyle(
+                fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                 fontSize = 13.sp,
                 color = text
             ),
@@ -348,6 +349,7 @@ fun OtpInput(
         ),
         singleLine = true,
         textStyle = TextStyle(
+            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
             color = Color.Transparent,
             fontSize = 1.sp
         ),

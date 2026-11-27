@@ -1,5 +1,7 @@
 package org.lenny.project.auth.presentation.phone
 
+import androidx.compose.material3.MaterialTheme
+
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -145,6 +147,7 @@ fun PhoneNumberContent(
                         keyboardType = KeyboardType.Phone
                     ),
                     textStyle = TextStyle(
+                        fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                         color = text,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold

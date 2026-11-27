@@ -1,5 +1,7 @@
 package org.lenny.project.providers.components
 
+import androidx.compose.material3.MaterialTheme
+
 import org.lenny.project.utils.localizedOptionLabel
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -74,6 +76,7 @@ fun ExposedSortDropdown(
                 )
             },
             textStyle = TextStyle(
+                fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                 fontSize = 11.sp,
                 color = text
             ),

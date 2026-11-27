@@ -115,6 +115,7 @@ fun DescribeIssueScreen(
                     )
                 },
                 textStyle = TextStyle(
+                    fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
                 ),

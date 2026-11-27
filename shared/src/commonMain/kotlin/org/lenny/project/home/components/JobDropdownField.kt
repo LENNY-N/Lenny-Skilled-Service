@@ -52,6 +52,7 @@ fun JobDropdownField(
                     )
                 },
                 textStyle = TextStyle(
+                    fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                     fontSize = 12.sp,
                     color = text
                 ),
