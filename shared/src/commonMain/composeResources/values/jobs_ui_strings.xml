@@ -54,6 +54,7 @@
     <string name="jobs_verified">VERIFIED</string>
     <string name="jobs_you_are_inviting_this_provider_to_review_your_job_request">You are inviting this provider to review your job request.</string>
     <string name="jobs_view_profile">View Profile</string>
+    <string name="proposal_detail_view">View Proposal</string>
     <string name="jobs_invitation_sent">Invitation Sent!</string>
     <string name="jobs_job_posted">Job Posted!</string>
     <string name="jobs_your_invitation_has_been_sent_to_the_provider_you_ll_be_notified_when_they">Your invitation has been sent to the provider. You'll be notified when they respond.</string>

@@ -55,6 +55,7 @@
     <string name="jobs_verified">ተረጋግጧል</string>
     <string name="jobs_you_are_inviting_this_provider_to_review_your_job_request">ይህን አገልግሎት ሰጪ የሥራ ጥያቄዎን እንዲመለከት እየጋበዙ ነው።</string>
     <string name="jobs_view_profile">የግል ማህደር ይመልከቱ</string>
+    <string name="proposal_detail_view">የዋጋ ሀሳብ ይመልከቱ </string>
     <string name="jobs_invitation_sent">ግብዣ ተልኳል!</string>
     <string name="jobs_job_posted">ሥራው ታውቋል!</string>
     <string name="jobs_your_invitation_has_been_sent_to_the_provider_you_ll_be_notified_when_they">ግብዣዎ ለአገልግሎት ሰጪው ተልኳል። ምላሽ ሲሰጥ ይነገርዎታል።</string>

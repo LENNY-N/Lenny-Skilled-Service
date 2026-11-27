@@ -482,7 +482,7 @@ private fun ProposalAccordionCard(
                         border = BorderStroke(1.dp, border),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
-                        Text(stringResource(Res.string.jobs_view_profile), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(Res.string.proposal_detail_view), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
 
                     if (proposal.canAccept) Button(
