@@ -18,6 +18,27 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProviderSetupViewModelTest {
+    @Test fun invalidProfileReportsEachFieldAndEditingClearsOnlyThatField() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = ProviderSetupFakeRepository()
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+        try {
+            advanceUntilIdle()
+            fillProfile(model)
+            model.onEvent(ProviderSetupUiEvent.NameChanged(""))
+            model.onEvent(ProviderSetupUiEvent.BioChanged("Short"))
+            model.onEvent(ProviderSetupUiEvent.PricingChanged(""))
+            model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
+            val fields = model.uiState.value.profile.issues.map { it.field }
+            assertTrue(fields.containsAll(listOf("fullName", "professionalDescription", "pricingSummary")))
+            assertEquals(0, repo.profileWrites)
+            model.onEvent(ProviderSetupUiEvent.NameChanged("Sara Tadesse"))
+            val remaining = model.uiState.value.profile.issues.map { it.field }
+            assertFalse("fullName" in remaining)
+            assertTrue(remaining.containsAll(listOf("professionalDescription", "pricingSummary")))
+        } finally { model.viewModelScope.cancel(); Dispatchers.resetMain() }
+    }
+
     @Test
     fun profileSaveRetriesLocalProgressWithoutRepeatingConfirmedWritesOrReplacingTokens() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -83,7 +104,7 @@ class ProviderSetupViewModelTest {
             model.onEvent(ProviderSetupUiEvent.PhoneChanged("0999999999"))
             model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
             assertEquals(0, repo.profileWrites)
-            assertEquals(ProviderSetupError.INVALID_CONTACT, model.uiState.value.profile.error)
+            assertTrue(model.uiState.value.profile.issues.any { it.field == "email" })
             model.onEvent(ProviderSetupUiEvent.EmailChanged("provider@example.com"))
             model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
             advanceUntilIdle()
@@ -132,13 +153,12 @@ class ProviderSetupViewModelTest {
             model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
             assertEquals(ProviderSetupError.ID_REQUIRED, model.uiState.value.verification.error)
             assertEquals(ProviderSetupStep.VERIFICATION, repo.progress.step)
-            model.onEvent(ProviderSetupUiEvent.VerificationSkipClicked)
-            model.onEvent(ProviderSetupUiEvent.VerificationSkipClicked)
+            model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
             advanceUntilIdle()
-            assertNull(repo.progress.step)
-            assertEquals(1, repo.finishes)
+            assertEquals(ProviderSetupStep.VERIFICATION, repo.progress.step)
+            assertEquals(0, repo.finishes)
             assertEquals(0, repo.uploads)
-            assertEquals(ProviderSetupNavigation.Finished, model.takeNavigation())
+            assertNull(model.takeNavigation())
             assertFalse(session.currentUser.value!!.contactVerification.emailVerified)
         } finally { model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain() }
     }
@@ -289,6 +309,25 @@ class ProviderSetupViewModelTest {
         assertNull(normalizeProviderTime("00:30 AM"))
     }
 
+    @Test fun missingPhotoBlocksProfileAndRestoredVerification() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = ProviderSetupFakeRepository().apply {
+            storedPhoto = null
+            progress = ProviderSetupProgress(ProviderSetupStep.VERIFICATION)
+        }
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+        try {
+            advanceUntilIdle()
+            assertEquals(ProviderSetupNavigation.Step(ProviderSetupStep.PROFILE), model.takeNavigation())
+            fillProfile(model)
+            model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.profile.issues.any { it.field == "photo" })
+            assertEquals(0, repo.profileWrites)
+            assertEquals(0, repo.finishes)
+        } finally { model.viewModelScope.cancel(); Dispatchers.resetMain() }
+    }
+
     private fun fillProfile(model: ProviderSetupViewModel) {
         model.onEvent(ProviderSetupUiEvent.NameChanged("Sara Tadesse"))
         model.onEvent(ProviderSetupUiEvent.PhoneChanged("0911234567"))
@@ -350,9 +389,33 @@ internal class ProviderSetupFakeRepository : ProviderSetupRepository {
     override suspend fun getCategories(language: String) = categories
     override suspend fun getSelectedCategories() = selectedCategories
     override suspend fun saveCategories(ids: Set<String>) { categoryWrites++; selectedCategories = ids }
-    override suspend fun getProfile(): ProviderProfessionalProfile? { check(!failProfileLoad); return profile }
+    var storedPhoto: ByteArray? = byteArrayOf(1, 2, 3)
+    override suspend fun getProfile(): ProviderProfessionalProfile? {
+        check(!failProfileLoad)
+        val saved = profile ?: ProviderProfessionalProfile("", "", null, 0, emptyList(), "", "", "")
+        return saved.copy(profilePhotoBytes = storedPhoto)
+    }
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile { profileWrites++; this.profile = profile; return profile }
-    override suspend fun uploadProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String) = Unit
+    var photoUploads = 0
+    var failPhotoUpload = false
+    override suspend fun uploadProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String) {
+        photoUploads++
+        check(!failPhotoUpload) { "Photo upload failed" }
+        storedPhoto = bytes
+    }
+    var previousWorkUploads = 0
+    var failPreviousWorkUpload = false
+    override suspend fun uploadPreviousWork(
+        title: String,
+        description: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): ProviderPreviousWork {
+        previousWorkUploads++
+        check(!failPreviousWorkUpload) { "Previous work upload failed" }
+        return ProviderPreviousWork(title, description, "https://example.test/previous-work/$previousWorkUploads.jpg")
+    }
     override suspend fun getAvailability() = availability
     override suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability { availabilityWrites++; this.availability = availability; return availability }
     override suspend fun submitVerification(evidence: List<ProviderEvidence>) {

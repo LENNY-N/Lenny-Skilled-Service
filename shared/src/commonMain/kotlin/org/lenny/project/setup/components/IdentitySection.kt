@@ -66,6 +66,7 @@ fun IdentitySection(
             icon = Res.drawable.person_icon,
             enabled = !state.isInteractionLocked
         )
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "fullName" }, autoScroll = state.issues.firstOrNull()?.field == "fullName")
 
         Hint(stringResource(Res.string.setup_name_should_be_the_same_as_on_your_official_identification))
 
@@ -82,6 +83,7 @@ fun IdentitySection(
                 enabled = !state.isInteractionLocked,
                 hasPrefix = true
             )
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "phone" }, autoScroll = state.issues.firstOrNull()?.field == "phone")
         }
         if (!state.emailProvidedByAuth) {
             TextEntry(
@@ -95,6 +97,7 @@ fun IdentitySection(
                 icon = Res.drawable.email_icon,
                 enabled = !state.isInteractionLocked
             )
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "email" }, autoScroll = state.issues.firstOrNull()?.field == "email")
         }
 //        println(
 //            "DEBUG UI email = '${state.email}', " +
@@ -112,6 +115,7 @@ fun IdentitySection(
             enabled = !state.isInteractionLocked && !state.isLoadingDistricts &&
                 !state.districtLoadFailed && state.districtOptions.isNotEmpty()
         )
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "serviceAreaId" }, autoScroll = state.issues.firstOrNull()?.field == "serviceAreaId")
 
         when {
             state.isLoadingDistricts -> ShimmerBox(
@@ -139,6 +143,7 @@ fun IdentitySection(
             enabled = !state.isInteractionLocked,
             useLanguageCodes = true
         )
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "preferredLanguage" }, autoScroll = state.issues.firstOrNull()?.field == "preferredLanguage")
 
     }
 }

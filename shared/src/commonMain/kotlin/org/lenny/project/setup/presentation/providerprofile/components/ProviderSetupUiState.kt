@@ -1,5 +1,7 @@
 package org.lenny.project.setup.presentation.providerprofile.components
 
+import org.lenny.project.setup.presentation.SetupIssue
+
 import io.github.vinceglb.filekit.PlatformFile
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.preferences.ServiceArea
@@ -9,8 +11,8 @@ enum class ProviderSetupError {
     INVALID_PORTFOLIO_ENTRY, PORTFOLIO_LIMIT, PORTFOLIO_SAVE_UNCONFIRMED,
     LOAD_FAILED, OPTIONS_FAILED, REQUIRED_FIELDS, INVALID_CONTACT, INVALID_EXPERIENCE,
     INVALID_AVAILABILITY, SUMMARY_TOO_LONG, SAVE_FAILED, SESSION_EXPIRED,
-    INVALID_DOCUMENT, TOO_MANY_DOCUMENTS, DOCUMENT_READ_FAILED, ID_REQUIRED,
-    PROFILE_REQUIRED, INVALID_RESPONSE, INVALID_PHOTO, PHOTO_READ_FAILED, INVALID_COVERAGE
+    INVALID_DOCUMENT, TOO_MANY_DOCUMENTS, DOCUMENT_READ_FAILED, ID_REQUIRED, UNSAVED_ATTACHMENT,
+    PROFILE_REQUIRED, INVALID_RESPONSE, INVALID_PHOTO, PHOTO_REQUIRED, PHOTO_READ_FAILED, INVALID_COVERAGE
 }
 
 data class ProviderProfileState(
@@ -30,6 +32,8 @@ data class ProviderProfileState(
     val experienceRange: ProviderExperienceRange? = null,
     val photo: PlatformFile? = null,
     val photoError: ProviderSetupError? = null,
+    val hasUploadedPhoto: Boolean = false,
+    val savedPhoto: Any? = null,
     val phoneError: String? = null,
     val emailError: String? = null,
     val skills: List<String> = emptyList(),
@@ -41,6 +45,7 @@ data class ProviderProfileState(
     val isSaving: Boolean = false,
     val optionsLoading: Boolean = false,
     val optionsFailed: Boolean = false,
+    val issues: List<SetupIssue> = emptyList(),
     val error: ProviderSetupError? = null
 )
 
@@ -57,6 +62,7 @@ data class ProviderAvailabilityState(
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
     val isSaving: Boolean = false,
+    val issues: List<SetupIssue> = emptyList(),
     val error: ProviderSetupError? = null
 )
 
@@ -74,6 +80,7 @@ data class ProviderExperienceState(
     val editingWorkIndex: Int? = null,
     val attachmentEditor: ProviderAttachmentEditor? = null,
     val isSaving: Boolean = false,
+    val issues: List<SetupIssue> = emptyList(),
     val error: ProviderSetupError? = null
 )
 
@@ -84,6 +91,7 @@ data class ProviderAttachmentEditor(
     val kind: ProviderDocumentKind,
     val entryIndex: Int?,
     val files: List<ProviderSelectedDocument>,
+    val issues: List<SetupIssue> = emptyList(),
     val error: ProviderSetupError? = null
 )
 
@@ -98,7 +106,8 @@ data class ProviderSelectedDocument(
     val file: PlatformFile,
     val name: String,
     val sizeBytes: Long,
-    val entryIndex: Int? = null
+    val entryIndex: Int? = null,
+    val localFileId: String? = null
 )
 
 data class ProviderVerificationState(
@@ -106,6 +115,8 @@ data class ProviderVerificationState(
     val identity: ProviderSelectedDocument? = null,
     val supportingDocuments: List<ProviderSelectedDocument> = emptyList(),
     val isSubmitting: Boolean = false,
+    val isStaging: Boolean = false,
+    val issues: List<SetupIssue> = emptyList(),
     val error: ProviderSetupError? = null
 )
 
@@ -121,7 +132,7 @@ data class ProviderSetupUiState(
     val fileRequest: ProviderFileRequest? = null
 ) {
     val isBusy: Boolean get() = isInitializing || profile.isSaving || availability.isSaving ||
-        experience.isSaving || verification.isSubmitting
+        experience.isSaving || verification.isSubmitting || verification.isStaging
 }
 
 sealed interface ProviderSetupNavigation {
@@ -185,6 +196,5 @@ sealed interface ProviderSetupUiEvent {
     data class DocumentPickerFailed(val kind: ProviderDocumentKind, val editorId: Int? = null) : ProviderSetupUiEvent
     data class RemoveDocument(val index: Int? = null) : ProviderSetupUiEvent
     data object VerificationSubmitClicked : ProviderSetupUiEvent
-    data object VerificationSkipClicked : ProviderSetupUiEvent
     data class BackClicked(val from: ProviderSetupStep) : ProviderSetupUiEvent
 }

@@ -63,7 +63,7 @@ actual fun platformModule(baseUrl: String): Module = module {
     single(named("app_datastore")) {
         createAppDataStore(get())
     }
-    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get(), getOrNull()) }
+    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { CustomerHomeViewModel(get(), get(), getOrNull(), getOrNull()) }
     viewModel { CustomerProfileSetupViewModel(get(), get(), get(), get()) }
 

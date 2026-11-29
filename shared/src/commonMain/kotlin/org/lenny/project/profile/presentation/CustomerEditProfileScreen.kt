@@ -35,12 +35,13 @@ fun CustomerEditProfileContent(
     hasUnsavedChanges: Boolean = false,
     fieldErrors: Map<String, ProfileError> = emptyMap(),
     isAvatarLoading: Boolean = false,
+    onSettingsClick: (() -> Unit)? = null,
     locationContent: @Composable () -> Unit,
     accountContent: @Composable () -> Unit
 ) {
     val draft = profile
 
-    ProfilePage(modifier) {
+    ProfilePage(modifier, onSettingsClick = onSettingsClick) {
         ProfileHero(
             name = draft.fullName,
             avatar = avatar,

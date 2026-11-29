@@ -29,7 +29,9 @@ import org.lenny.project.home.components.HomeActionCard
 import org.lenny.project.home.components.HomeTopAppBar
 import org.lenny.project.home.components.JobCard
 import org.lenny.project.theme.*
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 import org.lenny.project.utils.components.ShimmerLine
+import org.lenny.project.utils.localizedServiceArea
 
 @Composable
 fun CustomerHomeScreen(
@@ -58,13 +60,18 @@ fun CustomerHomeScreen(
                 )
             }
         ) { padding ->
-            LazyColumn(
+            LennyPullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { onEvent(CustomerHomeUiEvent.Refresh) },
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(padding)
             ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 item {
 
                     Row(
@@ -99,7 +106,8 @@ fun CustomerHomeScreen(
                                     ShimmerLine(fraction = 0.42f, height = 12.dp)
                                 } else {
                                     Text(
-                                        location ?: stringResource(Res.string.customer_home_location_missing),
+                                        location?.let { localizedServiceArea(it) }
+                                            ?: stringResource(Res.string.customer_home_location_missing),
                                         fontSize = 12.sp,
                                         color = secondaryText
                                     )
@@ -235,6 +243,7 @@ fun CustomerHomeScreen(
                         onRetry = { onEvent(CustomerHomeUiEvent.RetryCategories) }
                     )
                 }
+            }
             }
         }
     }

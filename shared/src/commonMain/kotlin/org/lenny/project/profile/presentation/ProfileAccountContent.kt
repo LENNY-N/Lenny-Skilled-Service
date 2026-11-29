@@ -1,16 +1,24 @@
 package org.lenny.project.profile.presentation
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,14 +83,8 @@ fun ProfileSectionStatus(section: ProfileSection<*>, onRetry: () -> Unit) {
 internal fun ProfileAccountContent(
     state: ProfileAccountUiState,
     controller: ProfileAccountController,
-    onHelp: () -> Unit,
-    onLogout: () -> Unit,
-    onAccountDeleted: () -> Unit,
-    onSaved: suspend () -> Unit,
-    themeViewModel: ThemeSelectorViewModel = koinViewModel()
+    onSaved: suspend () -> Unit
 ) {
-    val themeState by themeViewModel.uiState.collectAsStateWithLifecycle()
-    ThemeSelectorDialog(themeState, themeViewModel::onEvent)
     var dialog by remember { mutableStateOf<String?>(null) }
     var documentType by remember { mutableStateOf("") }
     var document by remember { mutableStateOf<PlatformFile?>(null) }
@@ -111,7 +113,6 @@ internal fun ProfileAccountContent(
         }
     }
     val currentOnSaved by rememberUpdatedState(onSaved)
-    val currentOnAccountDeleted by rememberUpdatedState(onAccountDeleted)
     LaunchedEffect(controller) {
         controller.effects.collect { effect ->
             when (effect) {
@@ -134,10 +135,7 @@ internal fun ProfileAccountContent(
                     currentOnSaved()
                 }
 
-                ProfileAccountEffect.AccountDeleted -> {
-                    dialog = null
-                    currentOnAccountDeleted()
-                }
+                ProfileAccountEffect.AccountDeleted -> Unit
             }
         }
     }
@@ -163,123 +161,16 @@ internal fun ProfileAccountContent(
                 documentType = "National ID"
                 dialog = "upload"
             },
-            stringResource(Res.string.edit_profile_replace_re_upload)
+            stringResource(Res.string.edit_profile_replace_re_upload),
+            canReplaceDocument = !state.verification.isLoading && !state.verification.isSaving &&
+                (verification == null || verification.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")),
+            showUploadAgain = verification?.status == "REJECTED"
         )
         ProfileSectionStatus(state.verification, retry)
     }
     if (state.isDownloading) CircularProgressIndicator(Modifier.size(24.dp))
-    Section(stringResource(Res.string.edit_profile_settings)) {
-        SettingsRow(
-            stringResource(Res.string.profile_preferences),
-            stringResource(Res.string.profile_preferences_hint),
-            stringResource(Res.string.edit_profile_chevron),
-            { dialog = "preferences" })
-        if (state.preferences.error != null) {
-            ProfileSectionStatus(state.preferences, retry)
-        }
-        SettingsRow(
-            stringResource(Res.string.theme_setting_title),
-            stringResource(Res.string.theme_setting_hint),
-            stringResource(themeState.themeState.theme.labelResource()),
-            { themeViewModel.onEvent(ThemeSelectorUiEvent.Open) }
-        )
-        SettingsRow(
-            stringResource(Res.string.edit_profile_help_support),
-            stringResource(Res.string.edit_profile_faqs_contact_assistance),
-            stringResource(Res.string.edit_profile_chevron),
-            onHelp
-        )
-        SettingsRow(
-            stringResource(Res.string.edit_profile_log_out),
-            stringResource(Res.string.edit_profile_end_current_session),
-            stringResource(Res.string.edit_profile_chevron),
-            onLogout,
-            destructive = true
-        )
-        SettingsRow(
-            stringResource(Res.string.edit_profile_delete_account),
-            stringResource(Res.string.edit_profile_delete_account_hint),
-            stringResource(Res.string.edit_profile_chevron),
-            {
-                controller.onEvent(ProfileAccountUiEvent.ClearDeleteAccountError)
-                dialog = "delete_account"
-            },
-            destructive = true
-        )
-    }
 
     when (dialog) {
-        "preferences" -> ProfileDialog(
-            stringResource(Res.string.profile_preferences),
-            { dialog = null }) {
-            val section = state.preferences
-            ProfileSectionStatus(section, retry)
-            section.draft?.let { preferences ->
-                Text(stringResource(Res.string.profile_preferred_language))
-                Text(stringResource(Res.string.profile_language_hint))
-                Row {
-                    listOf(
-                        "EN" to Res.string.profile_english,
-                        "AM" to Res.string.profile_amharic
-                    ).forEach { (code, label) ->
-                        FilterChip(
-                            selected = preferences.preferredLanguage == code,
-                            onClick = {
-                                controller.onEvent(
-                                    ProfileAccountUiEvent.PreferencesChanged(
-                                        preferences.copy(preferredLanguage = code)
-                                    )
-                                )
-                            },
-                            enabled = !section.isSaving, label = { Text(stringResource(label)) })
-                    }
-                }
-                ProfileToggle(
-                    stringResource(Res.string.profile_marketplace_notifications),
-                    preferences.marketplaceNotificationsEnabled,
-                    !section.isSaving
-                ) {
-                    controller.onEvent(
-                        ProfileAccountUiEvent.PreferencesChanged(
-                            preferences.copy(
-                                marketplaceNotificationsEnabled = it
-                            )
-                        )
-                    )
-                }
-                ProfileToggle(
-                    stringResource(Res.string.profile_communication_notifications),
-                    preferences.communicationNotificationsEnabled,
-                    !section.isSaving
-                ) {
-                    controller.onEvent(
-                        ProfileAccountUiEvent.PreferencesChanged(
-                            preferences.copy(
-                                communicationNotificationsEnabled = it
-                            )
-                        )
-                    )
-                }
-                ProfileToggle(
-                    stringResource(Res.string.profile_support_notifications),
-                    preferences.supportNotificationsEnabled,
-                    !section.isSaving
-                ) {
-                    controller.onEvent(
-                        ProfileAccountUiEvent.PreferencesChanged(
-                            preferences.copy(
-                                supportNotificationsEnabled = it
-                            )
-                        )
-                    )
-                }
-                SaveButton(section.isSaving, section.isDirty) {
-                    controller.onEvent(
-                        ProfileAccountUiEvent.SavePreferences
-                    )
-                }
-            }
-        }
 
         "evidence" -> ProfileDialog(
             stringResource(Res.string.profile_evidence),
@@ -303,7 +194,7 @@ internal fun ProfileAccountContent(
         "upload" -> ProfileDialog(
             stringResource(Res.string.profile_submit_document),
             { dialog = null }) {
-            val isAllowed = verification == null || verification.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED", "PENDING")
+            val isAllowed = verification == null || verification.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")
             if (!isAllowed) {
                 Text(stringResource(Res.string.profile_resubmit_unavailable))
             } else {
@@ -335,53 +226,6 @@ internal fun ProfileAccountContent(
                 }
             }
         }
-
-        "delete_account" -> AlertDialog(
-            onDismissRequest = {
-                if (!state.isDeletingAccount) {
-                    controller.onEvent(ProfileAccountUiEvent.ClearDeleteAccountError)
-                    dialog = null
-                }
-            },
-            title = { Text(stringResource(Res.string.profile_delete_account_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.profile_delete_account_body))
-                    state.deleteAccountError?.let { ProfileFieldError(it) }
-                    if (state.isDeletingAccount) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(Modifier.size(20.dp))
-                            Text(stringResource(Res.string.profile_delete_account_deleting))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { controller.onEvent(ProfileAccountUiEvent.DeleteAccount) },
-                    enabled = !state.isDeletingAccount
-                ) {
-                    Text(
-                        text = stringResource(Res.string.profile_delete_account_confirm),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        controller.onEvent(ProfileAccountUiEvent.ClearDeleteAccountError)
-                        dialog = null
-                    },
-                    enabled = !state.isDeletingAccount
-                ) {
-                    Text(stringResource(Res.string.profile_delete_account_cancel))
-                }
-            }
-        )
     }
 }
 
@@ -453,38 +297,39 @@ internal fun ProfileCategoriesContent(
     if (show) ProfileDialog(stringResource(Res.string.profile_categories), { show = false }) {
         Text(stringResource(Res.string.profile_categories_hint))
         if (state.categoryOptions.isEmpty()) Text(stringResource(Res.string.profile_no_categories))
+        val draftIds = section.draft.orEmpty()
         state.categoryOptions.forEach { category ->
-            val selected = category.id in section.draft.orEmpty()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    selected,
-                    { checked ->
-                        val ids = section.draft.orEmpty()
-                        controller.onEvent(ProfileAccountUiEvent.CategoriesChanged(if (checked) ids + category.id else ids - category.id))
-                    },
-                    enabled = section.original != null && !section.isSaving && (selected || section.draft.orEmpty().size < 20)
-                )
-                Text(category.name)
-            }
-            category.subcategories.forEach { subcategory ->
-                val subSelected = subcategory.id in section.draft.orEmpty()
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 16.dp)
-                ) {
-                    Checkbox(
-                        subSelected,
-                        { checked ->
-                            val ids = section.draft.orEmpty()
+            val selected = category.id in draftIds
+            val hasSelectedSubcategory = category.subcategories.any { it.id in draftIds }
+            CategoryCheckboxRow(
+                label = category.name,
+                checked = selected,
+                enabled = section.original != null && !section.isSaving && (selected || draftIds.size < 20),
+                onCheckedChange = { checked ->
+                    val updatedIds = if (checked) {
+                        draftIds + category.id
+                    } else {
+                        draftIds - category.id - category.subcategories.map { it.id }.toSet()
+                    }
+                    controller.onEvent(ProfileAccountUiEvent.CategoriesChanged(updatedIds))
+                }
+            )
+            if (selected || hasSelectedSubcategory) {
+                category.subcategories.forEach { subcategory ->
+                    val subSelected = subcategory.id in draftIds
+                    CategoryCheckboxRow(
+                        label = subcategory.name,
+                        checked = subSelected,
+                        enabled = section.original != null && !section.isSaving && (subSelected || draftIds.size < 20),
+                        onCheckedChange = { checked ->
                             controller.onEvent(
                                 ProfileAccountUiEvent.CategoriesChanged(
-                                    if (checked) ids + subcategory.id else ids - subcategory.id
+                                    if (checked) draftIds + subcategory.id else draftIds - subcategory.id
                                 )
                             )
                         },
-                        enabled = section.original != null && !section.isSaving && (subSelected || section.draft.orEmpty().size < 20)
+                        modifier = Modifier.padding(start = 24.dp)
                     )
-                    Text(subcategory.name)
                 }
             }
         }
@@ -493,6 +338,77 @@ internal fun ProfileCategoriesContent(
             section.isSaving,
             section.isDirty && section.draft.orEmpty().size in 1..20
         ) { controller.onEvent(ProfileAccountUiEvent.SaveCategories) }
+    }
+}
+
+@Composable
+private fun CategoryCheckboxRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(
+                enabled = enabled,
+                role = Role.Checkbox,
+                onClick = { onCheckedChange(!checked) }
+            )
+            .padding(vertical = 8.dp, horizontal = 4.dp)
+    ) {
+        RoundCheckbox(
+            checked = checked,
+            enabled = enabled
+        )
+        Text(
+            text = label,
+            color = if (enabled) text else secondaryText
+        )
+    }
+}
+
+@Composable
+private fun RoundCheckbox(
+    checked: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val alpha = if (enabled) 1f else 0.38f
+    val fillColor = if (checked) primary.copy(alpha = alpha) else surface
+    val strokeColor = if (checked) primary.copy(alpha = alpha) else border.copy(alpha = alpha)
+    Box(
+        modifier = modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(fillColor, CircleShape)
+            .border(1.5.dp, strokeColor, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (checked) {
+            val checkColor = surface
+            Canvas(modifier = Modifier.size(11.dp)) {
+                val path = Path().apply {
+                    moveTo(size.width * 0.15f, size.height * 0.52f)
+                    lineTo(size.width * 0.42f, size.height * 0.78f)
+                    lineTo(size.width * 0.85f, size.height * 0.24f)
+                }
+                drawPath(
+                    path = path,
+                    color = checkColor,
+                    style = Stroke(
+                        width = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
+        }
     }
 }
 
@@ -592,20 +508,32 @@ internal fun verificationStatus(status: String): String = when (status) {
 }
 
 @Composable
-private fun ProfileToggle(
+internal fun ProfileToggle(
     label: String,
     value: Boolean,
     enabled: Boolean,
     onChange: (Boolean) -> Unit
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(value, onChange, enabled = enabled)
+        Text(label, Modifier.weight(0.5f))
+
+        Switch(
+            checked = value,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = surface,
+                checkedTrackColor = primary,
+                uncheckedThumbColor = surface,
+                uncheckedTrackColor = border,
+                uncheckedBorderColor = border
+            )
+        )
     }
 }
 
 @Composable
-private fun ProfileDialog(
+internal fun ProfileDialog(
     title: String,
     onClose: () -> Unit,
     content: @Composable ColumnScope.() -> Unit

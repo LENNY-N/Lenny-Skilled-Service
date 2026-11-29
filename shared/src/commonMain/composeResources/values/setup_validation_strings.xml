@@ -1,0 +1,36 @@
+<resources>
+    <string name="setup_error_name_required">Enter your full name.</string>
+    <string name="setup_error_bio_short">Bio must contain at least 20 characters.</string>
+    <string name="setup_error_bio_long">Bio must contain no more than 4,000 characters.</string>
+    <string name="setup_error_pricing_short">Pricing summary must contain at least 2 characters.</string>
+    <string name="setup_error_pricing_long">Pricing summary must contain no more than 1,000 characters.</string>
+    <string name="setup_error_district_required">Select your service district.</string>
+    <string name="setup_error_district_invalid">This district is no longer available. Select another district.</string>
+    <string name="setup_error_categories_required">Select at least one category.</string>
+    <string name="setup_error_categories_invalid">A selected category is no longer available. Update your selection.</string>
+    <string name="setup_error_email_invalid">Enter a valid email address.</string>
+    <string name="setup_error_phone_invalid">Enter a valid phone number.</string>
+    <string name="setup_error_phone_required">Enter your phone number.</string>
+    <string name="setup_error_language_required">Select your preferred language.</string>
+    <string name="setup_error_years_invalid">Experience must be a number between 0 and 80 years.</string>
+    <string name="setup_error_work_title">Enter a title for the previous work item.</string>
+    <string name="setup_error_work_description">Enter a description for the previous work item.</string>
+    <string name="setup_error_qualification_title">Enter the qualification title.</string>
+    <string name="setup_error_session">Your session has expired. Sign in again.</string>
+    <string name="setup_error_file_large">The uploaded file is too large.</string>
+    <string name="setup_error_request_invalid">The server rejected the submitted information. Review the fields and try again.</string>
+    <string name="setup_error_conflict">The submitted information conflicts with an existing record.</string>
+    <string name="setup_error_request_failed">The setup request failed. Please try again.</string>
+    <string name="setup_field_name">Full name</string>
+    <string name="setup_field_email">Email</string>
+    <string name="setup_field_phone">Phone</string>
+    <string name="setup_field_bio">Bio</string>
+    <string name="setup_field_pricing">Pricing summary</string>
+    <string name="setup_field_district">Service district</string>
+    <string name="setup_field_categories">Categories</string>
+    <string name="setup_field_language">Language</string>
+    <string name="setup_field_description">Description</string>
+    <string name="setup_field_title">Title</string>
+    <string name="setup_field_previous_work">Previous work %1$d — %2$s</string>
+    <string name="setup_field_error">%1$s: %2$s</string>
+</resources>

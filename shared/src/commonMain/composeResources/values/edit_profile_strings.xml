@@ -21,7 +21,7 @@
     <string name="edit_profile_available_working_hours">AVAILABLE WORKING HOURS</string>
     <string name="edit_profile_active_service">Active Service</string>
     <string name="edit_profile_expand_symbol">⌄</string>
-    <string name="edit_profile_replace_re_upload">Replace / Re-upload</string>
+    <string name="edit_profile_replace_re_upload">Upload again</string>
     <string name="edit_profile_documents_portfolio">Documents &amp; Portfolio</string>
     <string name="edit_profile_verification_status">VERIFICATION STATUS</string>
     <string name="edit_profile_verified_member">Verified Member</string>
@@ -64,10 +64,10 @@
     <string name="edit_profile_end_current_session">End current session</string>
     <string name="edit_profile_delete_account">Delete Account</string>
     <string name="edit_profile_delete_account_hint">Permanently delete your account</string>
-    <string name="profile_delete_account_title">Delete Account</string>
-    <string name="profile_delete_account_body">Are you sure you want to permanently delete your account? This action cannot be undone.</string>
-    <string name="profile_delete_account_confirm">Delete</string>
-    <string name="profile_delete_account_cancel">Cancel</string>
+    <string name="profile_delete_account_title">Are you sure?</string>
+    <string name="profile_delete_account_body">Once deleted, all your data will be permanently deleted.</string>
+    <string name="profile_delete_account_confirm">Yes</string>
+    <string name="profile_delete_account_cancel">No</string>
     <string name="profile_delete_account_deleting">Deleting account…</string>
     <string name="profile_delete_account_failed">Unable to delete your account. Please try again.</string>
 </resources>

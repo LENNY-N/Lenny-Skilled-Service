@@ -8,8 +8,10 @@ import org.lenny.project.home.presentation.providerhome.ProviderHomeViewModel
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.home.domain.repository.ProviderHomeRepository
 import org.lenny.project.home.data.repository.ProviderHomeRepositoryImpl
+import org.lenny.project.jobs.data.repository.DataStoreSubmittedFeedbackStore
 import org.lenny.project.jobs.data.repository.DataStoreSubmittedProposalsStore
 import org.lenny.project.jobs.data.repository.JobsRepositoryImpl
+import org.lenny.project.jobs.data.repository.SubmittedFeedbackStore
 import org.lenny.project.jobs.data.repository.SubmittedProposalsStore
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.repository.JobsRepository
@@ -43,7 +45,8 @@ val homeModule = module {
     viewModelOf(::JobProposalsViewModel)
     viewModelOf(::ServiceDetailsViewModel)
     single<SubmittedProposalsStore> { DataStoreSubmittedProposalsStore(get(named("app_datastore"))) }
-    single<JobsRepository> { JobsRepositoryImpl(get(), get(), getOrNull(), get()) }
+    single<SubmittedFeedbackStore> { DataStoreSubmittedFeedbackStore(get(named("app_datastore"))) }
+    single<JobsRepository> { JobsRepositoryImpl(get(), get(), getOrNull(), get(), get()) }
     viewModelOf(::ReviewInvitationViewModel)
     viewModelOf(::CustomerBookingDetailsViewModel)
     viewModel { params ->

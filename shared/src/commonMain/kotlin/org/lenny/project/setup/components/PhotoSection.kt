@@ -1,5 +1,6 @@
 package org.lenny.project.setup.components
 
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -29,7 +30,8 @@ fun PhotoSection(
     photo: PlatformFile?,
     enabled: Boolean = true,
     description: String = stringResource(Res.string.profile_photo_customer_hint),
-    onPhotoError: () -> Unit = {}
+    onPhotoError: () -> Unit = {},
+    savedPhoto: Any? = null
 ) {
     val reportError by rememberUpdatedState(onPhotoError)
     val imageBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = photo) {
@@ -53,9 +55,12 @@ fun PhotoSection(
                 imageBitmap?.let { bitmap ->
                     Image(bitmap = bitmap, contentDescription = stringResource(Res.string.profile_photo_description),
                         modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                } ?: Image(painterResource(Res.drawable.image_icon),
+                } ?: if (photo == null && savedPhoto != null) {
+                    AsyncImage(model = savedPhoto, contentDescription = stringResource(Res.string.profile_photo_description),
+                        modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                } else Image(painterResource(Res.drawable.image_icon),
                     contentDescription = stringResource(Res.string.profile_photo_description), modifier = Modifier.size(52.dp))
-                if (imageBitmap == null) {
+                if (imageBitmap == null && savedPhoto == null) {
                     Icon(painterResource(Res.drawable.second_camera_icon), contentDescription = null,
                         modifier = Modifier.align(Alignment.BottomEnd).size(24.dp), tint = Color.Unspecified)
                 }
@@ -74,9 +79,6 @@ fun PhotoSection(
                 }
             }
             Hint(stringResource(Res.string.profile_photo_format))
-        }
-        TextButton(onClick = onRemovePhoto, modifier = Modifier.align(Alignment.CenterHorizontally), enabled = enabled) {
-            Text(stringResource(Res.string.profile_photo_skip), color = primary)
         }
     }
 }

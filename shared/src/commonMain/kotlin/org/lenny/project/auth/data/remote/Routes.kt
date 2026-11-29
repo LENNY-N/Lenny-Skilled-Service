@@ -7,6 +7,7 @@ object Routes {
     const val PROVIDER_VERIFICATION = "api/v1/providers/me/verification"
     const val GOOGLE_AUTH = "api/v1/auth/google"
     const val PROVIDER_PROFILE = "api/v1/providers/me/profile"
+    const val PROVIDER_PREVIOUS_WORK = "api/v1/providers/me/previous-work"
     const val PROVIDER_CATEGORIES = "api/v1/providers/me/categories"
     const val PROVIDER_AVAILABILITY = "api/v1/providers/me/availability"
     const val PROVIDER_VERIFICATION_SUBMISSIONS = "api/v1/providers/me/verification/submissions"

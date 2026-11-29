@@ -60,7 +60,8 @@ data class CustomerProfileUpdate(
 data class OnboardingStatus(
     val setupComplete: Boolean,
     val marketplaceEligible: Boolean,
-    val requiredContactVerified: Boolean
+    val requiredContactVerified: Boolean,
+    val verificationStatus: String? = null
 )
 data class CustomerProfileCreate(
     val fullName: String,

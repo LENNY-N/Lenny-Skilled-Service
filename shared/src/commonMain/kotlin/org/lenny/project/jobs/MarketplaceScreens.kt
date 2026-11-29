@@ -1,14 +1,18 @@
 package org.lenny.project.jobs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,7 +27,9 @@ import org.lenny.project.providers.components.ProviderProfileSkeleton
 import org.lenny.project.providers.presentation.ProviderDetailsUiState
 import org.lenny.project.providers.presentation.ProviderDetailsUiEvent
 import org.lenny.project.providers.presentation.ProviderDetailsViewModel
+import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 import kotlin.math.roundToLong
 
 @Composable
@@ -59,6 +65,7 @@ internal fun LoadProvider(
 internal fun PostingFeeScreen(
     requestId: String,
     onBack: () -> Unit,
+    onPayClick: (amount: Double, currency: String) -> Unit,
     onPublished: (String) -> Unit,
     viewModel: PostingViewModel = koinViewModel()
 ) {
@@ -79,33 +86,192 @@ internal fun PostingFeeScreen(
                 is PostingEffect.OpenCheckout -> {
                     checkoutFailed = runCatching { uriHandler.openUri(effect.url) }.isFailure
                 }
-                is PostingEffect.DraftCreated -> Unit
+                is PostingEffect.DraftCreated, PostingEffect.TransferCompleted -> Unit
             }
         }
     }
-    MarketplacePage(stringResource(Res.string.home_job_posting_fee), onBack) {
-        state.fee?.let { fee ->
-            JobPostingFeeCard(currency = fee.currency, displayAmount = fee.amount.roundToLong().toString())
-            val feeStatus = when (fee.status) {
-                "PAID", "VERIFIED" -> Res.string.marketplace_payment_paid
-                "PROCESSING" -> Res.string.marketplace_payment_pending
-                "FAILED" -> Res.string.marketplace_payment_failed
-                else -> if (state.paymentStarted) Res.string.marketplace_payment_pending else Res.string.marketplace_payment_due
-            }
-            Text(stringResource(feeStatus))
-            if (state.request?.status == "AWAITING_POSTING_FEE" &&
-                fee.status !in setOf("PAID", "VERIFIED") &&
-                (state.checkoutUrl != null || !state.paymentStarted && fee.status != "PROCESSING")
+    Scaffold(
+        modifier = Modifier.statusBarsPadding(),
+        containerColor = background,
+        topBar = { TopBar(title = stringResource(Res.string.home_job_posting_fee), onBack = onBack) }
+    ) { padding ->
+        LennyPullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.onEvent(PostingUiEvent.PullRefresh) },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.Start
             ) {
-                Button(onClick = { viewModel.onEvent(PostingUiEvent.Pay) }, enabled = !state.isWorking) {
-                    Text(stringResource(if (state.checkoutUrl == null) Res.string.marketplace_pay_fee else Res.string.marketplace_open_checkout))
+                state.fee?.let { fee ->
+                    JobPostingFeeCard(currency = fee.currency, displayAmount = fee.amount.roundToLong().toString())
+                    val feeStatus = when (fee.status) {
+                        "PAID", "VERIFIED", "SUCCESSFUL" -> Res.string.marketplace_payment_paid
+                        "PROCESSING", "PENDING" -> Res.string.marketplace_payment_pending
+                        "FAILED" -> Res.string.marketplace_payment_failed
+                        else -> if (state.paymentStarted) Res.string.marketplace_payment_pending else Res.string.marketplace_payment_due
+                    }
+                    Text(stringResource(feeStatus), color = secondaryText)
+                    if (state.request?.status == "AWAITING_POSTING_FEE" &&
+                        fee.status !in setOf("PAID", "VERIFIED", "SUCCESSFUL") &&
+                        (state.checkoutUrl != null || !state.paymentStarted && fee.status !in setOf("PROCESSING", "PENDING"))
+                    ) {
+                        Button(
+                            onClick = { onPayClick(fee.amount, fee.currency) },
+                            enabled = !state.isWorking,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Text(stringResource(Res.string.marketplace_pay_fee), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
+                if (checkoutFailed) Text(stringResource(Res.string.marketplace_action_failed), color = MaterialTheme.colorScheme.error)
+                PostingFeedback(state)
             }
         }
-        if (checkoutFailed) Text(stringResource(Res.string.marketplace_action_failed), color = MaterialTheme.colorScheme.error)
-        PostingFeedback(state)
-        OutlinedButton(onClick = { viewModel.onEvent(PostingUiEvent.Refresh) }, enabled = !state.isWorking) {
-            Text(stringResource(Res.string.marketplace_refresh_status))
+    }
+}
+
+@Composable
+internal fun PostingFeeTransferScreen(
+    requestId: String,
+    amount: Double,
+    currency: String,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    viewModel: PostingViewModel = koinViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val handleDone by rememberUpdatedState(onDone)
+    val displayAmount = (amount.roundToLong().takeIf { it > 0 } ?: 200L).toString()
+    val displayCurrency = currency.ifBlank { stringResource(Res.string.home_etb) }
+
+    LaunchedEffect(requestId, viewModel) {
+        viewModel.onEvent(PostingUiEvent.Open(requestId))
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                PostingEffect.TransferCompleted, is PostingEffect.Published -> handleDone()
+                is PostingEffect.DraftCreated, is PostingEffect.OpenCheckout -> Unit
+            }
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.statusBarsPadding(),
+        containerColor = background,
+        topBar = { TopBar(title = stringResource(Res.string.marketplace_transfer_title), onBack = onBack) }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(Res.string.marketplace_transfer_instruction, displayAmount, displayCurrency),
+                color = text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = surface,
+                border = BorderStroke(1.dp, border)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.marketplace_cbe_account_label),
+                        color = primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(Res.string.marketplace_cbe_account_name),
+                        color = text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(Res.string.marketplace_cbe_account_number),
+                        color = secondaryText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(Res.string.marketplace_ft_instruction),
+                    color = text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                OutlinedTextField(
+                    value = state.ftNumber,
+                    onValueChange = { viewModel.onEvent(PostingUiEvent.FtNumberChanged(it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    isError = state.ftError,
+                    placeholder = {
+                        Text(
+                            text = stringResource(Res.string.marketplace_ft_placeholder),
+                            color = secondaryText
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = primary,
+                        unfocusedBorderColor = border,
+                        errorBorderColor = errorRed,
+                        focusedTextColor = text,
+                        unfocusedTextColor = text,
+                        focusedContainerColor = surface,
+                        unfocusedContainerColor = surface
+                    )
+                )
+                if (state.ftError) {
+                    Text(
+                        text = stringResource(Res.string.marketplace_ft_required),
+                        color = errorRed,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            PostingFeedback(state)
+
+            Button(
+                onClick = { viewModel.onEvent(PostingUiEvent.SubmitFtNumber(requestId)) },
+                enabled = !state.isWorking,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text(
+                    text = stringResource(Res.string.marketplace_done),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }

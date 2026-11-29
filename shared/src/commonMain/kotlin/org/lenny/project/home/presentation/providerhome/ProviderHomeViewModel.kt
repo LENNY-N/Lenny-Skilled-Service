@@ -72,7 +72,8 @@ class ProviderHomeViewModel(
     fun onEvent(event: ProviderHomeUiEvent) {
         if (_state.value.navigation == ProviderHomeNavigation.Logout) return
         when (event) {
-            ProviderHomeUiEvent.Refresh, ProviderHomeUiEvent.RetryProfile -> loadProfile()
+            ProviderHomeUiEvent.Refresh -> loadProfile(isPullRefresh = true)
+            ProviderHomeUiEvent.RetryProfile -> loadProfile()
             is ProviderHomeUiEvent.TabSelected -> if (event.index in 0..1) {
                 _state.update { it.copy(selectedTab = event.index) }
             }
@@ -95,13 +96,19 @@ class ProviderHomeViewModel(
         serviceCategoryNames = profileHeader.serviceCategoryNames.ifEmpty { savedHeader.serviceCategoryNames }
     )
 
-    private fun loadProfile() {
+    private fun loadProfile(isPullRefresh: Boolean = false) {
         val repository = repository ?: return
         val accountId = savedHeader.accountId ?: return
         val nameAtRequest = savedHeader.fullName
         if (profileJob?.isActive == true) return
         profileJob = viewModelScope.launch {
-            _state.update { it.copy(isLoadingProfile = true, profileLoadFailed = false) }
+            _state.update {
+                it.copy(
+                    isLoadingProfile = true,
+                    isRefreshing = isPullRefresh,
+                    profileLoadFailed = false
+                )
+            }
             try {
                 val profile = repository.getProfileHeader(accountId)
                 currentCoroutineContext().ensureActive()
@@ -119,7 +126,9 @@ class ProviderHomeViewModel(
                 _state.update { it.copy(profileLoadFailed = true) }
             } finally {
                 if (currentCoroutineContext().isActive && savedHeader.accountId == accountId) {
-                    _state.update { it.copy(isLoadingProfile = false) }
+                    _state.update { it.copy(isLoadingProfile = false, isRefreshing = false) }
+                } else if (isPullRefresh) {
+                    _state.update { it.copy(isRefreshing = false) }
                 }
             }
         }

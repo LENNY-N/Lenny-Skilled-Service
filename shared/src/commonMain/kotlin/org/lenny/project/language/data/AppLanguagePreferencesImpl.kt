@@ -18,8 +18,18 @@ import org.lenny.project.profile.domain.ProfilePreferences
 class AppLanguagePreferencesImpl(private val dataStore: DataStore<Preferences>) : AppLanguagePreferences {
     private val json = Json { ignoreUnknownKeys = true }
 
+    private val guestLanguageKey = stringPreferencesKey("guest_app_language")
     private fun key(accountId: String) = stringPreferencesKey("account_${accountId}_app_language")
     private fun profilePreferencesKey(accountId: String) = stringPreferencesKey("account_${accountId}_profile_preferences")
+
+    override suspend fun readGuestLanguage(): AppLanguage? =
+        AppLanguage.fromCode(dataStore.data.first()[guestLanguageKey])
+
+    override suspend fun writeGuestLanguage(language: AppLanguage) {
+        dataStore.edit { prefs ->
+            prefs[guestLanguageKey] = language.code
+        }
+    }
 
     override suspend fun read(accountId: String): AppLanguage? {
         val prefs = dataStore.data.first()

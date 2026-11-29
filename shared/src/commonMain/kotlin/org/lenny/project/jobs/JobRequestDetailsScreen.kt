@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,8 +33,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import org.lenny.project.jobs.presentation.JobsUiEvent
 import org.lenny.project.jobs.presentation.JobsUiState
 import org.lenny.project.jobs.presentation.JobsViewModel
+import org.lenny.project.jobs.presentation.RequestImageState
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 import org.lenny.project.utils.localizedOptionLabel
 
 @Composable
@@ -47,7 +51,8 @@ fun JobRequestDetailsScreen(
     onReviewProposal: (JobRequest) -> Unit = {},
     onPostingFee: (String) -> Unit = {},
     onProviderProfile: (String) -> Unit = {},
-    onCustomerProfile: (String, String?) -> Unit = { _, _ -> }
+    onCustomerProfile: (String, String?) -> Unit = { _, _ -> },
+    onInviteMore: (JobRequest, Map<String, RequestImageState>) -> Unit = { _, _ -> }
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmCancel by remember(jobId) { mutableStateOf(false) }
@@ -71,6 +76,7 @@ fun JobRequestDetailsScreen(
         role = role,
         state = state,
         onRetry = { viewModel.onEvent(JobsUiEvent.Retry) },
+        onRefresh = { viewModel.onEvent(JobsUiEvent.Refresh) },
         onBack = onBack,
         modifier = modifier,
         onProviderProfile = onProviderProfile,
@@ -137,6 +143,19 @@ fun JobRequestDetailsScreen(
                         Text(stringResource(Res.string.marketplace_continue_publication))
                     }
                 }
+                if (role == JobsRole.CUSTOMER && job.kind == JobsTab.INVITED &&
+                    job.status !in setOf("BOOKED", "CANCELLED", "CANCELED", "COMPLETED", "CLOSED")
+                ) {
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        onClick = { onInviteMore(job, state.images) }
+                    ) {
+                        Icon(org.jetbrains.compose.resources.painterResource(Res.drawable.invite_icon), null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(Res.string.jobs_invite_more_providers))
+                    }
+                }
             }
         }
     )
@@ -150,13 +169,14 @@ fun JobRequestDetailsContent(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = onRetry,
     actions: @Composable (JobRequest) -> Unit = {},
     onProviderProfile: (String) -> Unit = {},
     onLoadImage: (String) -> Unit = {},
     customerContent: (@Composable (JobRequest) -> Unit)? = null
 ) {
     if (role == JobsRole.PROVIDER) {
-        org.lenny.project.jobs.components.ProviderJobDetailsContent(jobId, state, onRetry, onBack, onLoadImage, modifier, actions, customerContent)
+        org.lenny.project.jobs.components.ProviderJobDetailsContent(jobId, state, onRetry, onBack, onLoadImage, modifier, onRefresh, actions, customerContent)
         return
     }
     val job = state.jobs.firstOrNull { it.id == jobId }
@@ -165,24 +185,34 @@ fun JobRequestDetailsContent(
         containerColor = background,
         topBar = { TopBar(title = stringResource(Res.string.jobs_list_details), onBack = onBack) }
     ) { padding ->
-        when {
-            state.isLoading -> JobRequestDetailsSkeleton(Modifier.fillMaxSize().padding(padding))
+        LennyPullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
+            when {
+                state.isLoading -> JobRequestDetailsSkeleton(Modifier.fillMaxSize())
 
-            state.loadFailed -> JobsLoadError(onRetry, Modifier.fillMaxSize().padding(padding))
-            job == null -> Column(
-                Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(stringResource(Res.string.jobs_list_missing), color = secondaryText)
-                TextButton(onClick = onBack) { Text(stringResource(Res.string.jobs_list_back)) }
-            }
+                state.loadFailed -> Box(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    JobsLoadError(onRetry, Modifier.fillMaxWidth())
+                }
+                job == null -> Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(stringResource(Res.string.jobs_list_missing), color = secondaryText)
+                    TextButton(onClick = onBack) { Text(stringResource(Res.string.jobs_list_back)) }
+                }
 
-            else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+                else -> LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         RequestCategoryHeader(job, role)
@@ -264,6 +294,7 @@ fun JobRequestDetailsContent(
                 }
             }
         }
+    }
     }
 }
 

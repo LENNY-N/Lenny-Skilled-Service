@@ -19,6 +19,13 @@ interface ProviderSetupRepository {
     suspend fun getProfile(): ProviderProfessionalProfile?
     suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile
     suspend fun uploadProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String)
+    suspend fun uploadPreviousWork(
+        title: String,
+        description: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): ProviderPreviousWork
     suspend fun getAvailability(): ProviderWeeklyAvailability
     suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability
     suspend fun submitVerification(evidence: List<ProviderEvidence>)

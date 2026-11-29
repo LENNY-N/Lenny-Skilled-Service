@@ -44,4 +44,8 @@
     <string name="options_lideta">Lideta</string>
     <string name="options_kolfe_keranio">Kolfe Keranio</string>
     <string name="options_akaki_kality">Akaki Kality</string>
+    <string name="options_gullele">Gullele</string>
+    <string name="options_addis_ketema">Addis Ketema</string>
+    <string name="options_lemi_kura">Lemi Kura</string>
+    <string name="options_addis_ababa">Addis Ababa</string>
 </resources>

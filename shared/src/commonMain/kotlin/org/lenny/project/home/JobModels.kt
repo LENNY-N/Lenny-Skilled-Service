@@ -174,7 +174,8 @@ data class Proposal(
     val isOpenForProposals: Boolean = true,
     val isExpanded: Boolean = false,
     val priceText: String = proposedPrice.toString(),
-    val canAccept: Boolean = true
+    val canAccept: Boolean = true,
+    val requestId: String = ""
 )
 
 // ─── Active Job / Status Models ───────────────────────────────────────────────

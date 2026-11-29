@@ -48,6 +48,16 @@ internal fun ProviderSetupStatus(
     if (state.isInitializing) {
         ProviderSetupShimmerBlock()
     }
+    if (state.verification.isStaging) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
+    org.lenny.project.setup.presentation.SetupIssues(when (state.currentStep) {
+        org.lenny.project.auth.core.preferences.ProviderSetupStep.PROFILE -> state.profile.issues
+        org.lenny.project.auth.core.preferences.ProviderSetupStep.AVAILABILITY -> state.availability.issues
+        org.lenny.project.auth.core.preferences.ProviderSetupStep.EXPERIENCE -> state.experience.issues
+        else -> state.verification.issues
+    }, autoScroll = state.currentStep != org.lenny.project.auth.core.preferences.ProviderSetupStep.PROFILE ||
+        state.profile.issues.firstOrNull()?.field !in setOf("fullName", "email", "phone", "serviceArea", "photo", "categories", "experienceYears", "pricingSummary", "professionalDescription"))
     ProviderErrorText(if (state.initializationFailed) ProviderSetupError.LOAD_FAILED else error)
     if (state.initializationFailed || error == ProviderSetupError.LOAD_FAILED) {
         TextButton(onClick = { onEvent(ProviderSetupUiEvent.RetryLoad) }, enabled = !state.isBusy) {
@@ -69,9 +79,11 @@ internal fun ProviderSetupShimmerBlock(modifier: Modifier = Modifier) {
 internal fun ProviderErrorText(error: ProviderSetupError?) {
     if (error == null) return
     val resource = when (error) {
+        ProviderSetupError.UNSAVED_ATTACHMENT -> Res.string.provider_setup_unsaved_attachment
         ProviderSetupError.INVALID_PORTFOLIO_ENTRY -> Res.string.provider_setup_error_portfolio_entry
         ProviderSetupError.PORTFOLIO_LIMIT -> Res.string.provider_setup_error_portfolio_limit
         ProviderSetupError.PORTFOLIO_SAVE_UNCONFIRMED -> Res.string.provider_setup_error_portfolio_confirmation
+        ProviderSetupError.PHOTO_REQUIRED -> Res.string.setup_photo_required
         ProviderSetupError.INVALID_PHOTO -> Res.string.provider_setup_error_photo
         ProviderSetupError.PHOTO_READ_FAILED -> Res.string.provider_setup_error_photo_read
         ProviderSetupError.INVALID_COVERAGE -> Res.string.provider_setup_error_coverage

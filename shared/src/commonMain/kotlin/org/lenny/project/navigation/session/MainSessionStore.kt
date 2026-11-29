@@ -189,7 +189,7 @@ class MainSessionStore(
         return combine(accountFlow, roleDefaultsFlow) { (account, language, profilePrefs), (customerDefaults, idUploadPending, providerDefaults) ->
             val resolvedRole = user.resolveActiveRole(account.selectedRole)
             val onboardingPassed = when (resolvedRole) {
-                AccountRole.CUSTOMER -> account.customerSetupComplete
+                AccountRole.CUSTOMER -> account.customerSetupComplete && !idUploadPending
                 AccountRole.SERVICE_PROVIDER -> account.providerSetupComplete && account.providerSetupStep == null
                 else -> false
             }

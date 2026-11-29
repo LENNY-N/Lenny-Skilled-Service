@@ -110,7 +110,7 @@ fun PreviousWorkGalleryCard(
 internal fun ProviderWorkImage(item: ProviderWorkItem, modifier: Modifier = Modifier) {
     when {
         item.imageUrl != null -> SubcomposeAsyncImage(
-            model = item.imageUrl,
+            model = providerPhotoModel(item.imageUrl, item.protectedPhotoPath),
             contentDescription = item.title,
             modifier = modifier,
             contentScale = ContentScale.Crop,

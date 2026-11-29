@@ -1,6 +1,8 @@
 package org.lenny.project.jobs.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.lenny.project.jobs.domain.model.JobsFeed
 import org.lenny.project.jobs.domain.model.BookingActionResult
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.JobRequest
@@ -46,11 +48,15 @@ interface JobsRepository {
         comment: String? = null
     ): Result<Unit> = Result.failure(NotImplementedError())
 
+    suspend fun hasSubmittedProviderFeedback(bookingId: String): Boolean = false
+
     suspend fun submitCustomerFeedback(
         bookingId: String,
         rating: Int,
         comment: String? = null
     ): Result<Unit> = Result.failure(NotImplementedError())
+
+    suspend fun hasSubmittedCustomerFeedback(bookingId: String): Boolean = false
 
     suspend fun uploadImage(requestId: String, photoId: Int, bytes: ByteArray): Unit = throw NotImplementedError()
     suspend fun loadImage(attachmentId: String): ByteArray = throw NotImplementedError()
@@ -74,6 +80,9 @@ interface JobsRepository {
     suspend fun acceptProposal(proposalId: String, window: BookingWindow): BookingWindow = throw NotImplementedError()
     fun add(request: JobRequest): String = throw UnsupportedOperationException()
     fun observeJobs(role: JobsRole, accountId: String): Flow<List<JobRequest>>
+    suspend fun getCustomerRequests(): List<JobRequest> = emptyList()
+    fun observeJobsFeed(role: JobsRole, accountId: String): Flow<JobsFeed> =
+        observeJobs(role, accountId).map { JobsFeed(it) }
 
     suspend fun createDirectInvitation(
         providerId: String,

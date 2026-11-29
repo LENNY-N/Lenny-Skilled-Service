@@ -22,11 +22,14 @@ import org.lenny.project.profile.presentation.ProfileAccountUiEvent
 import org.lenny.project.profile.presentation.ProfileAccountUiState
 import org.lenny.project.profile.presentation.ProfileSectionStatus
 import org.lenny.project.profile.presentation.resource
+import org.lenny.project.setup.components.TimePicker
 import org.lenny.project.setup.domain.model.ProviderTimeRange
 
 // Your domain models
 import org.lenny.project.setup.domain.model.ProviderWeekday
 import org.lenny.project.setup.domain.model.ProviderWeeklyAvailability
+import org.lenny.project.theme.primary
+import org.lenny.project.theme.secondaryText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -161,84 +164,63 @@ internal fun ProfileAvailabilityBottomSheet(
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-
-                                    OutlinedTextField(
+                                    TimePicker(
                                         value = range.startTime,
-                                        onValueChange = { time ->
+                                        label = stringResource(Res.string.provider_setup_start),
+                                        onChange = { time ->
                                             change(
                                                 value.copy(
-                                                    ranges = value.ranges
-                                                        .mapIndexed { i, r ->
-                                                            if (i == index) {
-                                                                r.copy(
-                                                                    startTime = time
-                                                                )
-                                                            } else r
-                                                        }
+                                                    ranges = value.ranges.mapIndexed { i, r ->
+                                                        if (i == index) r.copy(startTime = time) else r
+                                                    }
                                                 )
                                             )
                                         },
                                         modifier = Modifier.weight(1f),
-                                        label = {
-                                            Text(
-                                                stringResource(
-                                                    Res.string.profile_start_time
-                                                )
-                                            )
-                                        },
-                                        singleLine = true,
                                         enabled = editable
                                     )
-
-                                    OutlinedTextField(
+                                    Text(
+                                        text = stringResource(Res.string.provider_setup_time_separator),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = secondaryText
+                                    )
+                                    TimePicker(
                                         value = range.endTime,
-                                        onValueChange = { time ->
+                                        label = stringResource(Res.string.provider_setup_end),
+                                        onChange = { time ->
                                             change(
                                                 value.copy(
-                                                    ranges = value.ranges
-                                                        .mapIndexed { i, r ->
-                                                            if (i == index) {
-                                                                r.copy(
-                                                                    endTime = time
-                                                                )
-                                                            } else r
-                                                        }
+                                                    ranges = value.ranges.mapIndexed { i, r ->
+                                                        if (i == index) r.copy(endTime = time) else r
+                                                    }
                                                 )
                                             )
                                         },
                                         modifier = Modifier.weight(1f),
-                                        label = {
-                                            Text(
-                                                stringResource(
-                                                    Res.string.profile_end_time
-                                                )
-                                            )
-                                        },
-                                        singleLine = true,
                                         enabled = editable
                                     )
-                                }
-
-                                TextButton(
-                                    onClick = {
-                                        change(
-                                            value.copy(
-                                                ranges = value.ranges
-                                                    .filterIndexed { i, _ ->
+                                    IconButton(
+                                        onClick = {
+                                            change(
+                                                value.copy(
+                                                    ranges = value.ranges.filterIndexed { i, _ ->
                                                         i != index
                                                     }
+                                                )
                                             )
+                                        },
+                                        enabled = editable
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.delete_icon),
+                                            contentDescription = stringResource(Res.string.provider_setup_remove),
+                                            tint = if (editable) secondaryText else secondaryText.copy(alpha = 0.38f),
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                    },
-                                    enabled = editable
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            Res.string.profile_remove_range
-                                        )
-                                    )
+                                    }
                                 }
                             }
 
@@ -255,23 +237,17 @@ internal fun ProfileAvailabilityBottomSheet(
                                         )
                                     )
                                 },
-                                enabled = editable &&
-                                        value.ranges.size < 100
+                                enabled = editable && value.ranges.size < 100,
+                                contentPadding = PaddingValues(horizontal = 2.dp),
+                                colors = ButtonDefaults.textButtonColors(contentColor = primary)
                             ) {
                                 Icon(
-                                    painterResource(
-                                        Res.drawable.add_icon
-                                    ),
-                                    contentDescription = null
+                                    painter = painterResource(Res.drawable.add_icon),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
                                 )
-
-                                Spacer(Modifier.width(6.dp))
-
-                                Text(
-                                    stringResource(
-                                        Res.string.profile_add_range
-                                    )
-                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(Res.string.provider_setup_add_range))
                             }
                         }
 

@@ -11,6 +11,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
+import lenny.shared.generated.resources.setup_photo_required
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,7 +84,7 @@ class CustomerSetupApiTest {
     }
 
     @Test
-    fun districtFailureCanRetryAndSkipNeverSubmitsDocument() = runTest {
+    fun districtFailureCanRetryButMissingPhotoBlocksContinue() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         var requests = 0
         val client = client(StandardTestDispatcher(testScheduler)) {
@@ -114,13 +117,11 @@ class CustomerSetupApiTest {
             model.onEvent(CustomerProfileSetupUiEvent.DistrictChanged(ServiceArea("bole", "Bole")))
             model.onEvent(CustomerProfileSetupUiEvent.NameChanged("Sara Tadesse"))
             model.onEvent(CustomerProfileSetupUiEvent.LanguageChanged("en"))
-            assertTrue(model.uiState.value.canContinue)
-            var finished = false
-            model.skipIdUpload { finished = true }
+            assertFalse(model.uiState.value.canContinue)
+            model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
             advanceUntilIdle()
-            assertTrue(finished)
-            assertEquals(false, preferences.pending)
-            assertEquals(2, requests)
+            assertEquals(lenny.shared.generated.resources.Res.string.setup_photo_required, model.uiState.value.issues.first { it.field == "photo" }.resource)
+            assertEquals(true, preferences.pending)
             assertFalse(model.uiState.value.verificationSubmitted)
         } finally {
             client.close()
@@ -129,62 +130,21 @@ class CustomerSetupApiTest {
     }
 
     @Test
-    fun savedProfileCannotFinishUntilBackendConfirmsCompletion() = runTest {
+    fun verificationCannotFinishWithoutPhotoOrId() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val paths = mutableListOf<String>()
-        var onboardingChecks = 0
-        var complete = false
-        val client = client(StandardTestDispatcher(testScheduler)) { request ->
-            if (request.method == HttpMethod.Get && request.url.encodedPath == "/api/v1/customers/me/profile") {
-                respond("", HttpStatusCode.NotFound, headers = jsonHeaders)
-            } else {
-                paths += request.url.encodedPath
-                if (request.method == HttpMethod.Put) {
-                    respond("""{"accountId":"customer","fullName":"Sara Tadesse","email":"sara@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"en","setupComplete":false,"createdAt":"now","updatedAt":"now"}""", headers = jsonHeaders)
-                } else {
-                    respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
-                }
-            }
+        val client = client(StandardTestDispatcher(testScheduler)) {
+            respond("", HttpStatusCode.NotFound)
         }
+        val prefs = TestPreferences()
+        val model = CustomerProfileSetupViewModel(CustomerSetupRepositoryImpl(Service(client, TestSession())), TestSession(), prefs)
         try {
-            val preferences = TestPreferences()
-            val repository = object : org.lenny.project.setup.data.repository.CustomerSetupRepository by
-                CustomerSetupRepositoryImpl(Service(client, TestSession())) {
-                override suspend fun getOnboarding(): org.lenny.project.setup.domain.model.OnboardingStatus {
-                    onboardingChecks++
-                    return org.lenny.project.setup.domain.model.OnboardingStatus(complete, false, complete)
-                }
-            }
-            val model = CustomerProfileSetupViewModel(repository, TestSession(), preferences)
             advanceUntilIdle()
-            model.onEvent(CustomerProfileSetupUiEvent.NameChanged("Sara Tadesse"))
-            model.onEvent(CustomerProfileSetupUiEvent.DistrictChanged(ServiceArea("bole", "Bole")))
-            model.onEvent(CustomerProfileSetupUiEvent.LanguageChanged("en"))
-            model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
+            model.submitVerification()
             advanceUntilIdle()
-            assertTrue(model.uiState.value.isProfileSaved)
-            assertNull(model.uiState.value.errorMessage)
-            assertEquals(0, onboardingChecks)
-            assertEquals(true, preferences.pending)
-            var finished = false
-            model.skipIdUpload { finished = true }
-            advanceUntilIdle()
-            assertFalse(finished)
-            assertEquals(true, preferences.pending)
-            assertEquals(1, onboardingChecks)
-            assertFalse(model.uiState.value.requiredContactVerified)
-            complete = true
-            model.skipIdUpload { finished = true }
-            advanceUntilIdle()
-            assertTrue(finished)
-            assertEquals(false, preferences.pending)
-            assertEquals(2, onboardingChecks)
-            assertTrue(model.uiState.value.requiredContactVerified)
-            assertEquals(2, paths.size)
-        } finally {
-            client.close()
-            Dispatchers.resetMain()
-        }
+            assertEquals(lenny.shared.generated.resources.Res.string.setup_photo_required, model.uiState.value.verificationError)
+            assertFalse(model.uiState.value.verificationSubmitted)
+            assertEquals(true, prefs.pending)
+        } finally { model.viewModelScope.cancel(); client.close(); Dispatchers.resetMain() }
     }
 
     @Test
@@ -224,7 +184,7 @@ class CustomerSetupApiTest {
                 val client = client(StandardTestDispatcher(testScheduler)) { request ->
                     if (request.url.encodedPath == "/api/v1/customers/me/profile") {
                         respond(
-                            """{"accountId":"customer","fullName":"Mekonnen Natanim","email":"mekonnen@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"AM","setupComplete":false,"createdAt":"now","updatedAt":"now"}""",
+                            """{"accountId":"customer","fullName":"Mekonnen Natanim","email":"mekonnen@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"AM","profilePhotoUrl":"/api/v1/me/profile-photo","setupComplete":false,"createdAt":"now","updatedAt":"now"}""",
                             headers = jsonHeaders
                         )
                     } else {

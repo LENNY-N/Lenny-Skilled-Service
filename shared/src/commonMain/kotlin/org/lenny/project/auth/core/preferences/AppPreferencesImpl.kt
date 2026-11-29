@@ -39,6 +39,14 @@ class AppPreferencesImpl(
             preferences[ONBOARDING_SEEN] = seen
         }
     }
+    override suspend fun completeProviderSetup(accountId: String) {
+        dataStore.edit { preferences ->
+            preferences.remove(providerSetupStepKey(accountId))
+            preferences[
+                setupCompleteKey(accountId, AccountRole.SERVICE_PROVIDER)
+            ] = true
+        }
+    }
 
     override suspend fun getSelectedRole(
         accountId: String

@@ -11,6 +11,7 @@
     <string name="providers_starting_rate">STARTING RATE</string>
     <string name="providers_base_diagnostic_labor_rate">Base diagnostic &amp; labor rate</string>
     <string name="providers_invite">Invite</string>
+    <string name="providers_already_invited">Already Invited</string>
     <string name="providers_no_photo">No photo</string>
     <string name="providers_verified_work">Verified Work</string>
     <string name="providers_view_full_details">View Full Details ›</string>

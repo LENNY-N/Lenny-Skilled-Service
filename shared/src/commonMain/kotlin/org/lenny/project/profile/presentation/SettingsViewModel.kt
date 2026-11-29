@@ -1,0 +1,181 @@
+package org.lenny.project.profile.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.language.domain.AppLanguageRepository
+import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.profile.domain.ProfileAccountRepository
+import org.lenny.project.profile.domain.ProfilePreferences
+import org.lenny.project.profile.domain.ProfileRequestException
+
+data class SettingsUiState(
+    val preferences: ProfileSection<ProfilePreferences> = ProfileSection(),
+    val isDeletingAccount: Boolean = false,
+    val deleteAccountError: ProfileError? = null
+) {
+    val isBusy: Boolean get() = preferences.isSaving || isDeletingAccount
+}
+
+sealed interface SettingsUiEvent {
+    data object RetryPreferences : SettingsUiEvent
+    data class PreferencesChanged(val value: ProfilePreferences) : SettingsUiEvent
+    data object SavePreferences : SettingsUiEvent
+    data object DiscardPreferences : SettingsUiEvent
+    data object DeleteAccount : SettingsUiEvent
+    data object ClearDeleteAccountError : SettingsUiEvent
+}
+
+sealed interface SettingsEffect {
+    data object PreferencesSaved : SettingsEffect
+    data object AccountDeleted : SettingsEffect
+}
+
+/** Manages account settings, preferences, and account deletion independently from profile edits. */
+class SettingsViewModel(
+    private val repository: ProfileAccountRepository,
+    session: SessionManager,
+    private val languages: AppLanguageRepository? = null,
+    store: MainSessionStore? = null
+) : ViewModel() {
+    private val accountId = session.currentUser.value?.id
+    private val cachedAppPreferences = store?.appPreferencesFlow
+    private val state = MutableStateFlow(SettingsUiState())
+    val uiState = state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), state.value)
+    private val effectChannel = Channel<SettingsEffect>(Channel.BUFFERED)
+    val effects = effectChannel.receiveAsFlow()
+
+    init {
+        val initialCached = cachedAppPreferences?.value?.takeIf { it.accountId == accountId }?.profilePreferences
+        if (initialCached != null) {
+            state.update {
+                it.copy(preferences = ProfileSection(original = initialCached, draft = initialCached, isLoading = false))
+            }
+        }
+        loadPreferences()
+        if (cachedAppPreferences != null) {
+            viewModelScope.launch {
+                cachedAppPreferences.collect { prefs ->
+                    if (prefs.accountId != accountId) return@collect
+                    val cached = prefs.profilePreferences ?: return@collect
+                    state.update { current ->
+                        val section = current.preferences
+                        if (section.isDirty || section.isSaving) current
+                        else current.copy(preferences = ProfileSection(original = cached, draft = cached, isLoading = false))
+                    }
+                }
+            }
+        }
+        if (languages != null) {
+            viewModelScope.launch {
+                languages.state.collect { language ->
+                    if (language.accountId != accountId || language.isLoading || language.isSaving) return@collect
+                    state.update { current ->
+                        val section = current.preferences
+                        if (section.isDirty || section.isLoading || section.isSaving || section.original == null) current
+                        else {
+                            val updated = section.original.copy(preferredLanguage = language.language.accountCode)
+                            current.copy(preferences = section.copy(original = updated, draft = updated))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun onEvent(event: SettingsUiEvent) {
+        when (event) {
+            SettingsUiEvent.RetryPreferences -> loadPreferences()
+            is SettingsUiEvent.PreferencesChanged -> {
+                val current = state.value.preferences
+                if (current.original == null || current.isLoading || current.isSaving) return
+                state.update { it.copy(preferences = current.copy(draft = event.value, error = null)) }
+            }
+            SettingsUiEvent.SavePreferences -> savePreferences()
+            SettingsUiEvent.DiscardPreferences -> state.update {
+                it.copy(preferences = it.preferences.copy(draft = it.preferences.original, error = null))
+            }
+            SettingsUiEvent.DeleteAccount -> deleteAccount()
+            SettingsUiEvent.ClearDeleteAccountError -> state.update { it.copy(deleteAccountError = null) }
+        }
+    }
+
+    private fun loadPreferences() {
+        val current = state.value.preferences
+        if (current.original != null || current.isSaving || current.isLoading) return
+        state.update { it.copy(preferences = it.preferences.copy(isLoading = true, error = null)) }
+        viewModelScope.launch {
+            try {
+                val before = languages?.state?.value
+                val saved = repository.getPreferences().also { loaded ->
+                    if (before != null) {
+                        accountId?.let { id -> languages.acceptConfirmedPreference(id, loaded.preferredLanguage, before) }
+                    }
+                }
+                state.update { it.copy(preferences = ProfileSection(original = saved, draft = saved, isLoading = false)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.update {
+                    it.copy(preferences = it.preferences.copy(isLoading = false, error = e.profileError(missingProfile = false)))
+                }
+            }
+        }
+    }
+
+    private fun savePreferences() {
+        val current = state.value.preferences
+        val draft = current.draft ?: return
+        if (!current.isDirty || current.isSaving || current.isLoading) return
+        state.update { it.copy(preferences = current.copy(isSaving = true, error = null)) }
+        viewModelScope.launch {
+            try {
+                val saved = repository.savePreferences(draft).also { result ->
+                    accountId?.let { id -> languages?.acceptConfirmedPreference(id, result.preferredLanguage) }
+                }
+                state.update { it.copy(preferences = ProfileSection(original = saved, draft = saved, isLoading = false)) }
+                effectChannel.send(SettingsEffect.PreferencesSaved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.update {
+                    it.copy(
+                        preferences = it.preferences.copy(
+                            isSaving = false,
+                            error = e.profileError(saving = true, missingProfile = false)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun deleteAccount() {
+        if (state.value.isDeletingAccount) return
+        state.update { it.copy(isDeletingAccount = true, deleteAccountError = null) }
+        viewModelScope.launch {
+            try {
+                repository.deleteAccount()
+                state.update { it.copy(isDeletingAccount = false) }
+                effectChannel.send(SettingsEffect.AccountDeleted)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val error = if (e is ProfileRequestException && e.status in setOf(404, 405, 501, 503)) {
+                    ProfileError.UNAVAILABLE
+                } else {
+                    ProfileError.DELETE_FAILED
+                }
+                state.update { it.copy(isDeletingAccount = false, deleteAccountError = error) }
+            }
+        }
+    }
+}

@@ -161,7 +161,8 @@ fun MatchingProvidersScreen(
     onProviderClick: (Provider) -> Unit,
     onInviteClick: (Provider) -> Unit,
     onBack: () -> Unit,
-    onEditRequest: () -> Unit = {}
+    onEditRequest: () -> Unit = {},
+    invitedProviderIds: Set<String> = emptySet()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -352,6 +353,7 @@ fun MatchingProvidersScreen(
                     MatchingProviderCard(
                         provider = provider,
                         categoryId = jobDraft?.categoryId,
+                        isInvited = provider.id in invitedProviderIds,
                         onInvite = {
                             onInviteClick(provider)
                         },

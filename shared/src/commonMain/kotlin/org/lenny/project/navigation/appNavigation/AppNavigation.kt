@@ -82,7 +82,12 @@ fun AppNavigation(
                         Text(stringResource(Res.string.session_setup_retry))
                     }
                 }
-                key(state.accountId, state.role, state.startDestination) {
+                val isHome = state.startDestination in setOf(
+                    HomeStartDestination.CUSTOMER_HOME,
+                    HomeStartDestination.PROVIDER_HOME
+                )
+
+                key(state.accountId, state.role, isHome)   {
                     print("Start Destination ${state.startDestination}")
                     HomeNavigation(
                         startDestination = state.startDestination,

@@ -3,6 +3,8 @@ package org.lenny.project.navigation.appNavigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.ktor.client.call.body
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.lenny.project.auth.core.preferences.AppPreferences
 import org.lenny.project.auth.core.preferences.AppPreferencesSnapshot
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
@@ -28,10 +31,9 @@ import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.User
 import org.lenny.project.auth.domain.repository.AuthRepository
 import org.lenny.project.navigation.session.resolveActiveRole
-import io.ktor.client.call.body
-import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 import org.lenny.project.setup.domain.repository.ProviderSetupRepository
+import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppNavigationViewModel(
@@ -98,6 +100,7 @@ class AppNavigationViewModel(
                                     )
                                 }
                             } else {
+                                refreshSetupStatus(restored)
                                 combine(
                                     appPreferences.observeAccount(restored.id),
                                     customerSetupPreferences.observeIdUploadPending(restored.id)
@@ -122,44 +125,68 @@ class AppNavigationViewModel(
         }
     }
 
-    private var syncJob: Job? = null
+    private suspend fun resolveCustomerDestination(
+        user: User,
+        setupComplete: Boolean,
+        idUploadPending: Boolean
+    ): HomeStartDestination {
+        // Combined preference flows may briefly deliver the old flag after it was
+        // cleared. Re-read persistence before reconciling that stale emission again.
+        if (idUploadPending && !customerSetupPreferences.isCustomerIdUploadPending(user.id)) {
+            return if (appPreferences.isSetupComplete(user.id, AccountRole.CUSTOMER)) HomeStartDestination.CUSTOMER_HOME
+            else HomeStartDestination.CUSTOMER_PROFILE_SETUP
+        }
+        if (!idUploadPending) {
+            return if (setupComplete) HomeStartDestination.CUSTOMER_HOME
+            else HomeStartDestination.CUSTOMER_PROFILE_SETUP
+        }
 
-    private fun syncSetupStatusWithBackend(user: User, role: AccountRole) {
-        if (syncJob?.isActive == true) return
-        syncJob = viewModelScope.launch {
-            try {
+        // Profile readiness alone cannot finish onboarding. Only an already verified,
+        // completed account can prove that this device's upload flag is stale.
+        val status = try {
+            withTimeoutOrNull(10_000L) { customerSetupRepository.getOnboarding() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (status?.setupComplete == true &&
+            status.verificationStatus?.uppercase() in setOf("APPROVED", "VERIFIED") &&
+            sessionManager.currentUser.value?.id == user.id
+        ) {
+            appPreferences.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
+            customerSetupPreferences.setCustomerIdUploadPending(user.id, false)
+            return HomeStartDestination.CUSTOMER_HOME
+        }
+        return HomeStartDestination.CUSTOMER_ID_UPLOAD
+    }
+
+    private suspend fun refreshSetupStatus(user: User) {
+        val role = user.resolveActiveRole(appPreferences.getSelectedRole(user.id)) ?: return
+        val complete = try {
+            withTimeoutOrNull(10_000L) {
                 when (role) {
-                    AccountRole.CUSTOMER -> {
-                        val status = customerSetupRepository.getOnboarding()
-                        if (status.setupComplete) {
-                            println(">>> [AppNavigation] Background sync: Customer setup is complete on server. Updating local cache.")
-                            appPreferences.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
-                            customerSetupPreferences.setCustomerIdUploadPending(user.id, false)
-                        }
-                    }
+                    AccountRole.CUSTOMER -> customerSetupRepository.getOnboarding().setupComplete
                     AccountRole.SERVICE_PROVIDER -> {
-                        val activeStep = appPreferences.getProviderSetupStep(user.id)
                         val response = service.getProviderOnboarding()
-                        if (response.status.value in 200..299) {
-                            val status = response.body<ProviderOnboardingStatusResponse>()
-                            if (status.setupComplete) {
-                                if (activeStep == null) {
-                                    println(">>> [AppNavigation] Background sync: Provider setup is complete on server and no local step in progress. Updating local cache.")
-                                    appPreferences.setSetupComplete(user.id, AccountRole.SERVICE_PROVIDER, true)
-                                    appPreferences.clearProviderSetupStep(user.id)
-                                } else {
-                                    println(">>> [AppNavigation] Background sync: Provider setup complete on server, but local step $activeStep is still in progress. Keeping active setup flow.")
-                                }
-                            }
-                        }
+                        check(response.status.isSuccess())
+                        response.body<ProviderOnboardingStatusResponse>().setupComplete
                     }
-                    else -> Unit
+                    else -> null
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // If offline or network fails, the local cache remains untouched and active.
-                println(">>> [AppNavigation] Background sync skipped (offline or server error): ${e.message}")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return
+        if (sessionManager.currentUser.value?.id != user.id) return
+        appPreferences.setSetupComplete(user.id, role, complete)
+        if (complete) {
+            when (role) {
+                AccountRole.CUSTOMER -> customerSetupPreferences.setCustomerIdUploadPending(user.id, false)
+                AccountRole.SERVICE_PROVIDER -> appPreferences.clearProviderSetupStep(user.id)
+                else -> Unit
             }
         }
     }
@@ -175,11 +202,7 @@ class AppNavigationViewModel(
             appPreferences.saveSelectedRole(user.id, role)
         }
         val destination = when (role) {
-            AccountRole.CUSTOMER -> when {
-                snapshot.customerSetupComplete -> HomeStartDestination.CUSTOMER_HOME
-                idUploadPending -> HomeStartDestination.CUSTOMER_ID_UPLOAD
-                else -> HomeStartDestination.CUSTOMER_PROFILE_SETUP
-            }
+            AccountRole.CUSTOMER -> resolveCustomerDestination(user, snapshot.customerSetupComplete, idUploadPending)
             AccountRole.SERVICE_PROVIDER -> {
                 val step = snapshot.providerSetupStep ?: providerSetupRepository.getProgress().step
                 when {
@@ -194,13 +217,6 @@ class AppNavigationViewModel(
                 }
             }
             else -> error("Unsupported account role")
-        }
-
-        // Cache-First check: If local cache says setup is not complete, reconcile with backend in the background
-        if ((role == AccountRole.CUSTOMER && !snapshot.customerSetupComplete) ||
-            (role == AccountRole.SERVICE_PROVIDER && !snapshot.providerSetupComplete)
-        ) {
-            syncSetupStatusWithBackend(user, role)
         }
 
         return AppNavigationUiState.Authenticated(
@@ -226,17 +242,15 @@ class AppNavigationViewModel(
                     return@launch
                 }
 
+                refreshSetupStatus(user)
                 val role = resolveRole(user)
                 val isCustomerComplete = appPreferences.isSetupComplete(user.id, AccountRole.CUSTOMER)
                 val isProviderComplete = appPreferences.isSetupComplete(user.id, AccountRole.SERVICE_PROVIDER)
 
                 val destination = when (role) {
-                    AccountRole.CUSTOMER -> when {
-                        isCustomerComplete -> HomeStartDestination.CUSTOMER_HOME
-                        customerSetupPreferences.isCustomerIdUploadPending(user.id) ->
-                            HomeStartDestination.CUSTOMER_ID_UPLOAD
-                        else -> HomeStartDestination.CUSTOMER_PROFILE_SETUP
-                    }
+                    AccountRole.CUSTOMER -> resolveCustomerDestination(
+                        user, isCustomerComplete, customerSetupPreferences.isCustomerIdUploadPending(user.id)
+                    )
                     AccountRole.SERVICE_PROVIDER -> {
                         val step = providerSetupRepository.getProgress().step
                             ?: appPreferences.getProviderSetupStep(user.id)
@@ -252,12 +266,6 @@ class AppNavigationViewModel(
                         }
                     }
                     else -> error("Unsupported account role")
-                }
-
-                if ((role == AccountRole.CUSTOMER && !isCustomerComplete) ||
-                    (role == AccountRole.SERVICE_PROVIDER && !isProviderComplete)
-                ) {
-                    syncSetupStatusWithBackend(user, role)
                 }
 
                 _uiState.value = AppNavigationUiState.Authenticated(

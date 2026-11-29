@@ -115,8 +115,7 @@
     <string name="provider_setup_coverage">Districts You Can Travel To</string>
     <string name="provider_setup_all_areas">All Addis Ababa</string>
     <string name="provider_setup_professional_language">Professional Profile</string>
-    <string name="provider_setup_photo_hint">Help customers recognize you.</string>
-    <string name="provider_setup_photo_local">Profile photos are optional. Your selection is kept for this setup session; uploading will be available when the backend endpoint is ready.</string>
+    <string name="provider_setup_photo_hint">Add a clear photo of your face.</string>
     <string name="provider_setup_error_photo">Select a JPG or PNG image up to 5 MB.</string>
     <string name="provider_setup_error_photo_read">Unable to open the photo. Please choose another image.</string>
     <string name="provider_setup_error_coverage">Select your service coverage. Use All Addis Ababa or choose fewer districts if the coverage text is too long.</string>
@@ -126,4 +125,5 @@
     <string name="provider_setup_error_portfolio_entry">Check the text length, awarded year, or HTTPS photo URL.</string>
     <string name="provider_setup_error_portfolio_limit">You can add up to 20 qualifications and 20 work samples.</string>
     <string name="provider_setup_error_portfolio_confirmation">Couldn’t confirm that your portfolio was saved. Your entries are ready to retry.</string>
+    <string name="provider_setup_unsaved_attachment">Save or cancel the open qualification or work entry before continuing.</string>
 </resources>

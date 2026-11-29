@@ -18,6 +18,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonColors
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,9 +53,13 @@ import lenny.shared.generated.resources.theme_system_desc
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.theme.LennyTheme
+import org.lenny.project.theme.border
 import org.lenny.project.theme.domain.AppTheme
 import org.lenny.project.theme.domain.ThemeError
 import org.lenny.project.theme.paletteFor
+import org.lenny.project.theme.primary
+import org.lenny.project.theme.surface
+import org.lenny.project.theme.text
 
 fun AppTheme.labelResource(): StringResource = when (this) {
     AppTheme.SYSTEM -> Res.string.theme_system
@@ -98,8 +106,20 @@ fun ThemeSelectorDialog(
                         RadioButton(
                             selected = state.themeState.theme == option,
                             onClick = null,
-                            enabled = !busy
+                            enabled = !busy,
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = primary,
+                                unselectedColor = text,
+                                disabledSelectedColor = primary,
+                                disabledUnselectedColor = surface
+                            )
+                            ,
+                            modifier = Modifier.size(40.dp)
+
+
+
                         )
+
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -180,4 +200,6 @@ private fun ThemeSwatchPreview(
                 .border(1.dp, borderColor, CircleShape)
         )
     }
+
+
 }

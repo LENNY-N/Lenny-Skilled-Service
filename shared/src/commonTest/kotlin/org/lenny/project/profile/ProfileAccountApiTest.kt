@@ -158,5 +158,24 @@ class ProfileAccountApiTest {
         } finally { client.close() }
     }
 
+    @Test fun customerPhotoLoadsFromAuthenticatedEndpointWithoutPhotoUrl() = runTest {
+        val bytes = byteArrayOf(1, 2, 3)
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+            when (request.url.encodedPath) {
+                "/api/v1/customers/me/profile" -> respond(
+                    """{"accountId":"account","fullName":"Customer"}""", headers = jsonHeaders)
+                "/api/v1/me/profile-photo" -> respond(bytes,
+                    headers = headersOf(HttpHeaders.ContentType, "image/jpeg"))
+                else -> error("Unexpected request")
+            }
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val session = ProfileSession()
+            val repository = org.lenny.project.profile.data.CustomerProfileRepositoryImpl(Service(client, session), session)
+            assertContentEquals(bytes, repository.getProfile().profilePhotoBytes)
+        } finally { client.close() }
+    }
+
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 }

@@ -117,7 +117,8 @@ fun ProviderInvitationCard(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.width(70.dp)
                     ) {
                         Icon(
                             painter = painterResource(Res.drawable.star_icon),
@@ -129,13 +130,17 @@ fun ProviderInvitationCard(
                         Text(
                             text = pluralStringResource(Res.plurals.ui_rating_with_reviews, provider.reviewCount, provider.rating, provider.reviewCount),
                             fontSize = 10.sp,
-                            color = secondaryText
+                            color = secondaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Text(
                             text = pluralStringResource(Res.plurals.ui_invitation_experience, provider.experienceYears, provider.experienceYears),
                             fontSize = 10.sp,
-                            color = secondaryText
+                            color = secondaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

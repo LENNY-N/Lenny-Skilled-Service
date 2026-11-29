@@ -11,6 +11,7 @@ data class CustomerHomeUiState(
     val isLoadingProfile: Boolean = true,
     val isLoadingCategories: Boolean = true,
     val isLoadingBookedJobs: Boolean = false,
+    val isRefreshing: Boolean = false,
     val profileLoadFailed: Boolean = false,
     val categoriesLoadFailed: Boolean = false,
     val bookedJobsLoadFailed: Boolean = false,

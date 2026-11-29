@@ -42,6 +42,7 @@ import lenny.shared.generated.resources.dropdown_icon
 import lenny.shared.generated.resources.location_icon
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.auth.core.preferences.ServiceArea
+import org.lenny.project.theme.surface
 import org.lenny.project.theme.text
 import org.lenny.project.theme.text_gray
 
@@ -194,7 +195,7 @@ private fun <T> DistrictPickerContent(
                 },
                 modifier = Modifier
                     .heightIn(max = 240.dp)
-                    .background(Color.White),
+                    .background(surface),
                 scrollState = rememberScrollState()
             ) {
                 options.forEach { option ->

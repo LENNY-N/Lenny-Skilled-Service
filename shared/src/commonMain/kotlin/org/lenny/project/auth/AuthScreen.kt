@@ -148,10 +148,10 @@ fun AuthTextField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(52.dp)
             .clip(FieldShape)
             .background(
-                if (isError) Color(0xFFFFF7F6)
+                if (isError) lightRed
                 else softSurface
             )
             .padding(horizontal = 12.dp),
@@ -187,7 +187,7 @@ fun AuthTextField(
                     keyboardType
                 }
             ),
-            modifier = Modifier.weight(1f).height(52.dp),
+            modifier = Modifier.weight(1f),
             decorationBox = { innerTextField ->
                 Box {
                     if (value.isEmpty()) {

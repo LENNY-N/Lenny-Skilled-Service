@@ -23,6 +23,35 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProviderSetupFileAndPreferencesTest {
+    @Test fun requiredPhotoMustUploadBeforeContinuingAndCanRetry() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val file = File.createTempFile("provider-profile-", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val repo = ProviderSetupFakeRepository().apply { storedPhoto = null; failPhotoUpload = true }
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+        try {
+            advanceUntilIdle()
+            model.onEvent(ProviderSetupUiEvent.NameChanged("Sara Tadesse"))
+            model.onEvent(ProviderSetupUiEvent.PhoneChanged("0911234567"))
+            model.onEvent(ProviderSetupUiEvent.DistrictChanged(ServiceArea("bole", "Bole")))
+            model.onEvent(ProviderSetupUiEvent.CategoryChanged("plumbing"))
+            model.onEvent(ProviderSetupUiEvent.ExperienceYearsChanged("4"))
+            model.onEvent(ProviderSetupUiEvent.PricingChanged("Starting at ETB 450"))
+            model.onEvent(ProviderSetupUiEvent.BioChanged("Experienced professional providing plumbing repairs."))
+            model.onEvent(ProviderSetupUiEvent.PhotoChanged(PlatformFile(file)))
+            model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
+            model.uiState.first { !it.profile.isSaving }
+            assertFalse(model.uiState.value.profile.hasUploadedPhoto)
+            assertNull(model.takeNavigation())
+            assertEquals(ProviderSetupStep.PROFILE, repo.progress.step)
+            repo.failPhotoUpload = false
+            model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
+            model.uiState.first { !it.profile.isSaving }
+            assertTrue(model.uiState.value.profile.hasUploadedPhoto)
+            assertEquals(ProviderSetupNavigation.Step(ProviderSetupStep.AVAILABILITY), model.takeNavigation())
+            assertEquals(2, repo.photoUploads)
+        } finally { model.viewModelScope.cancel(); file.delete(); Dispatchers.resetMain() }
+    }
+
     @Test
     fun experienceAttachmentsFollowTheirEntryAndOnlyConfirmedFilesAreSubmitted() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -65,6 +94,7 @@ class ProviderSetupFileAndPreferencesTest {
 
             model.onEvent(ProviderSetupUiEvent.ShowWorkForm(true))
             model.onEvent(ProviderSetupUiEvent.WorkTitleChanged("Pipe repair"))
+            model.onEvent(ProviderSetupUiEvent.WorkDescriptionChanged("Repaired the damaged pipe."))
             pick(photo)
             pick(photo)
             model.onEvent(ProviderSetupUiEvent.AddWork)
@@ -74,8 +104,18 @@ class ProviderSetupFileAndPreferencesTest {
             model.onEvent(ProviderSetupUiEvent.RemoveWork(0))
             assertEquals(ProviderDocumentKind.QUALIFICATION, model.uiState.value.verification.supportingDocuments.single().kind)
 
+            model.onEvent(ProviderSetupUiEvent.ShowWorkForm(true))
+            model.onEvent(ProviderSetupUiEvent.WorkTitleChanged("Sink install"))
+            model.onEvent(ProviderSetupUiEvent.WorkDescriptionChanged("Installed new sink."))
+            pick(photo)
+            model.onEvent(ProviderSetupUiEvent.AddWork)
             model.onEvent(ProviderSetupUiEvent.ExperienceContinueClicked)
             advanceUntilIdle()
+            assertEquals(1, repo.previousWorkUploads)
+            assertEquals(
+                listOf(ProviderPreviousWork("Sink install", "Installed new sink.", "https://example.test/previous-work/1.jpg")),
+                repo.profile?.previousWork
+            )
             model.onEvent(ProviderSetupUiEvent.DocumentSelected(ProviderDocumentKind.IDENTITY, PlatformFile(certificate)))
             model.onEvent(ProviderSetupUiEvent.VerificationSubmitClicked)
             model.uiState.first { !it.verification.isSubmitting }
@@ -174,7 +214,7 @@ class ProviderSetupFileAndPreferencesTest {
     }
 
     @Test
-    fun optionalProfilePhotoIsValidatedRetainedAcrossStepsAndNeverUploaded() = runTest {
+    fun profilePhotoIsValidatedAndUploadedBeforeContinuing() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val photo = File.createTempFile("provider-photo-", ".png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val invalid = File.createTempFile("provider-not-photo-", ".pdf").apply { writeText("%PDF") }
@@ -192,10 +232,12 @@ class ProviderSetupFileAndPreferencesTest {
             model.onEvent(ProviderSetupUiEvent.PhotoChanged(PlatformFile(invalid)))
             assertEquals(ProviderSetupError.INVALID_PHOTO, model.uiState.value.profile.photoError)
             assertEquals(photo.name, model.uiState.value.profile.photo?.name)
+            model.onEvent(ProviderSetupUiEvent.PhotoChanged(PlatformFile(photo)))
             model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
-            advanceUntilIdle()
+            model.uiState.first { !it.profile.isSaving }
             assertEquals(ProviderSetupNavigation.Step(ProviderSetupStep.AVAILABILITY), model.takeNavigation())
             assertEquals(photo.name, model.uiState.value.profile.photo?.name)
+            assertEquals(1, repo.photoUploads)
             assertEquals(0, repo.uploads)
             model.onEvent(ProviderSetupUiEvent.PhotoChanged(null))
             assertNull(model.uiState.value.profile.photo)

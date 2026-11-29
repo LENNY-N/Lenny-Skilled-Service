@@ -15,6 +15,10 @@ import lenny.shared.generated.resources.options_bole_megenagna
 import lenny.shared.generated.resources.options_bole
 import lenny.shared.generated.resources.options_arada
 import lenny.shared.generated.resources.options_akaki_kality
+import lenny.shared.generated.resources.options_addis_ababa
+import lenny.shared.generated.resources.options_addis_ketema
+import lenny.shared.generated.resources.options_gullele
+import lenny.shared.generated.resources.options_lemi_kura
 import androidx.compose.runtime.Composable
 import lenny.shared.generated.resources.Res
 import org.jetbrains.compose.resources.stringResource
@@ -75,7 +79,7 @@ import lenny.shared.generated.resources.provider_setup_wednesday
  */
 @Composable
 fun localizedOptionLabel(value: String): String {
-    val label = when (value) {
+    val label = when (value.trim()) {
         "Today" -> Res.string.options_today
         "Tomorrow" -> Res.string.options_tomorrow
         "This Weekend" -> Res.string.options_this_weekend
@@ -134,14 +138,29 @@ fun localizedOptionLabel(value: String): String {
         "Painting" -> Res.string.options_painting
         "Bole / Megenagna" -> Res.string.options_bole_megenagna
         "Bole" -> Res.string.options_bole
-        "Kirkos" -> Res.string.options_kirkos
+        "Kirkos", "Chirkos" -> Res.string.options_kirkos
         "Yeka" -> Res.string.options_yeka
-        "Nifas Silk" -> Res.string.options_nifas_silk
+        "Nifas Silk", "Nifas Silk-Lafto", "Nifas Silk Lafto" -> Res.string.options_nifas_silk
         "Arada" -> Res.string.options_arada
         "Lideta" -> Res.string.options_lideta
-        "Kolfe Keranio" -> Res.string.options_kolfe_keranio
-        "Akaki Kality" -> Res.string.options_akaki_kality
+        "Kolfe Keranio", "Kolfe-Keranio", "Kolfe Keranyo", "Kolfe-Keranyo" -> Res.string.options_kolfe_keranio
+        "Akaki Kality", "Akaki Kaliti", "Akaki-Kality", "Akaki-Kaliti" -> Res.string.options_akaki_kality
+        "Gullele", "Gulele" -> Res.string.options_gullele
+        "Addis Ketema", "Addis-Ketema" -> Res.string.options_addis_ketema
+        "Lemi Kura", "Lemi-Kura" -> Res.string.options_lemi_kura
+        "Addis Ababa" -> Res.string.options_addis_ababa
         else -> null
     }
     return label?.let { stringResource(it) } ?: value
+}
+
+@Composable
+fun localizedServiceArea(area: String): String {
+    if (area.isBlank()) return area
+    val parts = area.split(",")
+    val localized = ArrayList<String>(parts.size)
+    for (part in parts) {
+        localized.add(localizedOptionLabel(part.trim()))
+    }
+    return localized.joinToString(", ")
 }

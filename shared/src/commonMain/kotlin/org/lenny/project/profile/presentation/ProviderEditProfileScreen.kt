@@ -121,12 +121,14 @@ fun ProviderEditProfileContent(
     isDetailsLoading: Boolean = false,
     isAvailabilityLoading: Boolean = false,
     isVerificationLoading: Boolean = false,
+    verificationError: String? = null,
+    onSettingsClick: (() -> Unit)? = null,
     categoryContent: @Composable () -> Unit,
     accountContent: @Composable () -> Unit
 ) {
     val draft = profile
 
-    ProfilePage(modifier) {
+    ProfilePage(modifier, onSettingsClick = onSettingsClick) {
         ProfileHero(
             name = draft.fullName,
             avatar = avatar,
@@ -287,13 +289,15 @@ fun ProviderEditProfileContent(
         accountContent()
         Section(stringResource(Res.string.edit_profile_documents_portfolio)) {
             if (isVerificationLoading) {
-                repeat(2) {
+                repeat(3) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ShimmerLine(0.42f, 12.dp)
                         ShimmerLine(0.65f, 11.dp)
                     }
                     HorizontalDivider(color = profileBorder)
                 }
+            } else if (verificationError != null) {
+                ErrorText(verificationError)
             } else {
                 DocumentDetailRow(
                     stringResource(Res.string.edit_profile_cv_resume),
@@ -314,7 +318,7 @@ fun ProviderEditProfileContent(
                 )
                 HorizontalDivider(color = profileBorder)
             }
-            DocumentDetailRow(
+            if (!isVerificationLoading && verificationError == null) DocumentDetailRow(
                 stringResource(Res.string.edit_profile_portfolio_projects),
                 portfolioCount?.let { stringResource(Res.string.edit_profile_portfolio_count, it) }
                     ?: stringResource(Res.string.edit_profile_not_provided),

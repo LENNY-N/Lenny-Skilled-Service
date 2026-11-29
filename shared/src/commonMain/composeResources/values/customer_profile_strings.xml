@@ -9,4 +9,6 @@
     <string name="customer_rating_unavailable">Rating unavailable</string>
     <string name="customer_profile_area">General location</string>
     <string name="customer_profile_reviews">Reviews: %1$d</string>
+    <string name="customer_profile_location_stat">Location</string>
+    <string name="customer_reviews_note">Reviews can only be submitted by verified providers who completed an agreement.</string>
 </resources>

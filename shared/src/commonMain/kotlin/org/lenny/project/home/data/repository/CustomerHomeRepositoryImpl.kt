@@ -4,6 +4,7 @@ import io.ktor.client.call.body
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,8 @@ import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.home.domain.model.CustomerHomeHeader
 import org.lenny.project.home.domain.model.HomeCategory
 import org.lenny.project.home.domain.repository.CustomerHomeRepository
+import org.lenny.project.language.domain.AppLanguage
+import org.lenny.project.language.domain.AppLanguageRepository
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
 
 internal class CustomerHomeRepositoryImpl(
@@ -25,7 +28,8 @@ internal class CustomerHomeRepositoryImpl(
     private val setupRepository: CustomerSetupRepository,
     private val preferences: CustomerSetupPreferences,
     private val sessionManager: SessionManager,
-    private val categoryDao: CategoryDao? = null
+    private val categoryDao: CategoryDao? = null,
+    private val appLanguageRepository: AppLanguageRepository? = null
 ) : CustomerHomeRepository {
     override suspend fun getSavedHeader(): CustomerHomeHeader {
         val user = requireNotNull(sessionManager.currentUser.value)
@@ -46,6 +50,22 @@ internal class CustomerHomeRepositoryImpl(
 
     override fun observeCategories(): Flow<List<HomeCategory>> {
         val dao = categoryDao ?: return flow { emit(getCategories()) }
+        val langRepo = appLanguageRepository
+        if (langRepo != null) {
+            return combine(dao.observeAll(), langRepo.state) { entities, langState ->
+                val isAmharic = langState.language == AppLanguage.AMHARIC
+                entities.map { category ->
+                    val englishName = category.nameEn.trim()
+                    val translatedName = if (isAmharic) category.nameAm.trim() else englishName
+                    HomeCategory(
+                        id = category.id,
+                        name = translatedName.ifBlank { englishName },
+                        englishName = englishName,
+                        amharicName = category.nameAm.trim()
+                    )
+                }
+            }
+        }
         return dao.observeAll().map { entities ->
             val user = sessionManager.currentUser.value
             val language = user?.id?.let {
@@ -70,7 +90,7 @@ internal class CustomerHomeRepositoryImpl(
 
     override suspend fun getCategories(): List<HomeCategory> {
         val user = sessionManager.currentUser.value
-        val language = user?.id?.let {
+        val language = appLanguageRepository?.state?.value?.language?.code ?: user?.id?.let {
             try {
                 preferences.getDefaults(it).preferredLanguage?.trim()?.lowercase()
             } catch (e: CancellationException) {

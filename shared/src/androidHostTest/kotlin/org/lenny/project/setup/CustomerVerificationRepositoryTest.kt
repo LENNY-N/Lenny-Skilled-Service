@@ -55,7 +55,7 @@ class CustomerVerificationRepositoryTest {
                     val repository = object : org.lenny.project.setup.data.repository.CustomerSetupRepository by
                         CustomerSetupRepositoryImpl(Service(client, TestSession())) {
                         override suspend fun getDistricts() = emptyList<org.lenny.project.auth.core.preferences.ServiceArea>()
-                        override suspend fun getProfile(): org.lenny.project.setup.domain.model.CustomerProfile = error("No saved profile")
+                        override suspend fun getProfile() = storedCustomerProfile()
                         override suspend fun submitVerification(submission: CustomerVerificationSubmission) {
                             uploads++
                             if (!uploadConfirmed) awaitCancellation()
@@ -124,6 +124,7 @@ class CustomerVerificationRepositoryTest {
                 model = CustomerProfileSetupViewModel(
                     object : org.lenny.project.setup.data.repository.CustomerSetupRepository by
                         CustomerSetupRepositoryImpl(Service(client, TestSession())) {
+                        override suspend fun getProfile() = storedCustomerProfile()
                         // The retry test uses virtual time; real file/network IO is covered below.
                         override suspend fun submitVerification(submission: CustomerVerificationSubmission) {
                             uploads++
@@ -204,6 +205,91 @@ class CustomerVerificationRepositoryTest {
             } finally { client.close() }
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun failedSignupPhotoUploadKeepsSetupOpenAndRetriesWithoutRecreatingProfile() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val file = File.createTempFile("lenny-photo-", ".jpg")
+        val client = HttpClient(MockEngine { error("Unexpected network request") })
+        val area = org.lenny.project.auth.core.preferences.ServiceArea("bole", "Bole")
+        val profile = org.lenny.project.setup.domain.model.CustomerProfile(
+            "customer", "Customer", "sara@example.com", null, true, false, area, "en")
+        var creates = 0
+        var uploads = 0
+        val repository = object : org.lenny.project.setup.data.repository.CustomerSetupRepository by
+            CustomerSetupRepositoryImpl(Service(client, TestSession())) {
+            override suspend fun getProfile() = profile
+            override suspend fun getDistricts() = listOf(area)
+            override suspend fun createProfile(profile: org.lenny.project.setup.domain.model.CustomerProfileCreate): org.lenny.project.setup.domain.model.CustomerProfile {
+                creates++
+                return org.lenny.project.setup.domain.model.CustomerProfile(
+                    "customer", "Customer", "sara@example.com", null, true, false, area, "en")
+            }
+            override suspend fun uploadProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String) {
+                uploads++
+                check(uploads > 1) { "Upload unavailable" }
+            }
+        }
+        val model = CustomerProfileSetupViewModel(repository, TestSession(), TestPreferences())
+        try {
+            file.writeBytes(byteArrayOf(1, 2, 3))
+            advanceUntilIdle()
+            model.onEvent(CustomerProfileSetupUiEvent.PhotoChanged(PlatformFile(file)))
+            model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
+            model.uiState.first { !it.isSubmitting }
+            assertFalse(model.uiState.value.isProfileSaved)
+            assertTrue(model.uiState.value.errorResource != null)
+            model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
+            model.uiState.first { !it.isSubmitting }
+            assertTrue(model.uiState.value.isProfileSaved)
+            assertEquals(1, creates)
+            assertEquals(2, uploads)
+        } finally {
+            model.viewModelScope.cancel(); client.close(); file.delete(); Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun pendingIdCannotBeResubmittedBeforeAdminRejection() = runTest {
+        val client = HttpClient(MockEngine { error("Pending evidence must not be uploaded") })
+        val session = TestSession()
+        var status = "PENDING"
+        var uploads = 0
+        val submitted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repository = object : org.lenny.project.profile.domain.ProfileAccountRepository by
+            org.lenny.project.profile.data.ProfileAccountRepositoryImpl(Service(client, session), session) {
+            override suspend fun getVerification(role: org.lenny.project.profile.domain.ProfileRole) =
+                org.lenny.project.profile.domain.ProfileVerification(status, emptyList())
+            override suspend fun submitEvidence(role: org.lenny.project.profile.domain.ProfileRole, type: String,
+                fileName: String, mimeType: String, bytes: ByteArray): org.lenny.project.profile.domain.ProfileVerification {
+                uploads++
+                submitted.complete(Unit)
+                return org.lenny.project.profile.domain.ProfileVerification("PENDING", emptyList())
+            }
+        }
+        val file = File.createTempFile("lenny-id-", ".jpg")
+        val controller = org.lenny.project.profile.presentation.ProfileAccountController(
+            repository, org.lenny.project.profile.domain.ProfileRole.CUSTOMER, backgroundScope)
+        try {
+            file.writeBytes(byteArrayOf(1, 2, 3))
+            runCurrent()
+            val event = org.lenny.project.profile.presentation.ProfileAccountUiEvent.SubmitDocument("National ID", PlatformFile(file))
+            controller.onEvent(event)
+            runCurrent()
+            assertEquals(0, uploads)
+            status = "REJECTED"
+            val reopened = org.lenny.project.profile.presentation.ProfileAccountController(
+                repository, org.lenny.project.profile.domain.ProfileRole.CUSTOMER, backgroundScope)
+            runCurrent()
+            reopened.onEvent(event)
+            submitted.await()
+            assertEquals(1, uploads)
+        } finally { client.close(); file.delete() }
+    }
+
+    private fun storedCustomerProfile() = org.lenny.project.setup.domain.model.CustomerProfile(
+        "customer", "Customer", "sara@example.com", null, true, false, null, "en",
+        profilePhotoBytes = byteArrayOf(1, 2, 3))
 
     private suspend fun withDocument(block: suspend (CustomerVerificationSubmission) -> Unit) {
         val file = File.createTempFile("lenny-verification-", ".pdf")

@@ -2,11 +2,19 @@ package org.lenny.project.setup.presentation.providerprofile
 
 import org.lenny.project.setup.presentation.providerprofile.components.*
 
+import org.lenny.project.setup.presentation.*
+import org.jetbrains.compose.resources.StringResource
+import lenny.shared.generated.resources.*
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.exists
+import io.github.vinceglb.filekit.startAccessingSecurityScopedResource
+import io.github.vinceglb.filekit.stopAccessingSecurityScopedResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,19 +22,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.domain.validation.isValidEmail
 import org.lenny.project.setup.domain.model.*
 import org.lenny.project.setup.domain.repository.ProviderSetupRepository
+import org.lenny.project.setup.domain.repository.ProviderAttachmentRepository
+import org.lenny.project.setup.domain.repository.ProviderAttachmentDraft
+import org.lenny.project.setup.domain.repository.SavedProviderAttachment
 
 private val hostedWorkPhoto = Regex("""https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?#][^\s]*)?""", RegexOption.IGNORE_CASE)
 
 class ProviderSetupViewModel(
     private val repository: ProviderSetupRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val attachments: ProviderAttachmentRepository? = null
 ) : ViewModel() {
+    private val accountId = sessionManager.currentUser.value?.id.orEmpty()
+    private val attachmentMutex = Mutex()
+    private var attachmentSaveJob: Job? = null
     private val _uiState = MutableStateFlow(ProviderSetupUiState())
     val uiState = _uiState.asStateFlow()
     private var initializationJob: Job? = null
@@ -55,8 +75,12 @@ class ProviderSetupViewModel(
             return
         }
         if (_uiState.value.isBusy && event !is ProviderSetupUiEvent.ProfileContinueClicked) return
+        val before = attachmentDraft()
         when (event) {
-            is ProviderSetupUiEvent.PhotoChanged -> selectProfilePhoto(event.file)
+            is ProviderSetupUiEvent.PhotoChanged -> {
+                updateProfile("photo") { it }
+                selectProfilePhoto(event.file)
+            }
             ProviderSetupUiEvent.PhotoSelectionFailed -> _uiState.update {
                 it.copy(profile = it.profile.copy(photoError = ProviderSetupError.PHOTO_READ_FAILED))
             }
@@ -65,8 +89,7 @@ class ProviderSetupViewModel(
             ProviderSetupUiEvent.ProfileContinueClicked -> saveProfile()
             ProviderSetupUiEvent.AvailabilityContinueClicked -> saveAvailability()
             ProviderSetupUiEvent.ExperienceContinueClicked -> saveExperience()
-            ProviderSetupUiEvent.VerificationSubmitClicked -> finish(skip = false)
-            ProviderSetupUiEvent.VerificationSkipClicked -> finish(skip = true)
+            ProviderSetupUiEvent.VerificationSubmitClicked -> finish()
             is ProviderSetupUiEvent.BackClicked -> {
                 val previous = when (event.from) {
                     ProviderSetupStep.PROFILE -> null
@@ -96,13 +119,90 @@ class ProviderSetupViewModel(
                 documentError(ProviderSetupError.DOCUMENT_READ_FAILED, event.editorId)
             is ProviderSetupUiEvent.LanguageChanged -> {
                 if (event.value in setOf("en", "am")) {
-                    updateProfile { it.copy(language = event.value) }
+                    updateProfile("preferredLanguage") { it.copy(language = event.value) }
                     loadOptions()
                 }
             }
 
             else -> updateForm(event)
         }
+        if (before != attachmentDraft()) persistAttachments()
+    }
+
+    private fun ProviderSelectedDocument.saved() = localFileId?.let {
+        SavedProviderAttachment(it, kind.name, name, sizeBytes, entryIndex)
+    }
+
+    private fun attachmentDraft(): ProviderAttachmentDraft {
+        val state = _uiState.value
+        val experience = state.experience
+        val editor = experience.attachmentEditor
+        return ProviderAttachmentDraft(
+            step = state.currentStep.name,
+            experience = experience.draft,
+            documents = (listOfNotNull(state.verification.identity) + state.verification.supportingDocuments).mapNotNull { it.saved() },
+            documentType = state.verification.documentType,
+            editorKind = editor?.kind?.name,
+            editorIndex = editor?.entryIndex,
+            editorFiles = editor?.files.orEmpty().mapNotNull { it.saved() },
+            qualificationTitle = experience.qualificationTitle,
+            qualificationIssuer = experience.qualificationIssuer,
+            qualificationYear = experience.qualificationYear,
+            workTitle = experience.workTitle,
+            workDescription = experience.workDescription,
+            workImageUrl = experience.workImageUrl
+        )
+    }
+
+    private fun persistAttachments() {
+        val store = attachments ?: return
+        val draft = attachmentDraft()
+        val previous = attachmentSaveJob
+        attachmentSaveJob = viewModelScope.launch {
+            previous?.join()
+            try {
+                attachmentMutex.withLock { store.save(accountId, draft) }
+            } catch (e: CancellationException) { throw e
+            } catch (_: Exception) { documentError(ProviderSetupError.SAVE_FAILED) }
+        }
+    }
+
+    private suspend fun confirmAttachmentDraft() {
+        attachmentSaveJob?.join()
+        attachments?.let { store -> attachmentMutex.withLock { store.save(accountId, attachmentDraft()) } }
+    }
+
+    private fun SavedProviderAttachment.selected(): ProviderSelectedDocument = ProviderSelectedDocument(
+        ProviderDocumentKind.valueOf(kind), PlatformFile(requireNotNull(attachments).filePath(accountId, fileId)),
+        name, sizeBytes, entryIndex, fileId
+    )
+
+    private suspend fun restoreAttachments(saved: ProviderAttachmentDraft) {
+        val documents = saved.documents.map { it.selected() }
+        val editorFiles = saved.editorFiles.map { it.selected() }
+        val unreadable = withContext(Dispatchers.IO) {
+            (documents + editorFiles).any { !it.file.exists() || it.file.size() != it.sizeBytes }
+        }
+        val editorKind = saved.editorKind?.let { ProviderDocumentKind.valueOf(it) }
+        _uiState.update { state -> state.copy(
+            experience = state.experience.copy(
+                draft = saved.experience,
+                qualificationTitle = saved.qualificationTitle, qualificationIssuer = saved.qualificationIssuer,
+                qualificationYear = saved.qualificationYear, workTitle = saved.workTitle,
+                workDescription = saved.workDescription, workImageUrl = saved.workImageUrl,
+                showQualificationForm = editorKind == ProviderDocumentKind.QUALIFICATION,
+                editingQualificationIndex = saved.editorIndex.takeIf { editorKind == ProviderDocumentKind.QUALIFICATION },
+                showWorkForm = editorKind == ProviderDocumentKind.WORK_PHOTO,
+                editingWorkIndex = saved.editorIndex.takeIf { editorKind == ProviderDocumentKind.WORK_PHOTO },
+                attachmentEditor = editorKind?.let { ProviderAttachmentEditor(++attachmentEditorId, it, saved.editorIndex, editorFiles) }
+            ),
+            verification = state.verification.copy(
+                documentType = saved.documentType,
+                identity = documents.firstOrNull { it.kind == ProviderDocumentKind.IDENTITY },
+                supportingDocuments = documents.filter { it.kind != ProviderDocumentKind.IDENTITY },
+                error = if (unreadable) ProviderSetupError.DOCUMENT_READ_FAILED else null
+            )
+        ) }
     }
 
     private fun load() {
@@ -111,8 +211,10 @@ class ProviderSetupViewModel(
         initializationJob = viewModelScope.launch {
             try {
                 val user = requireNotNull(sessionManager.currentUser.value)
+                check(user.id == accountId)
+                val savedAttachments = attachments?.load(accountId)
                 val defaults = repository.getDefaults()
-                val draft = repository.getExperienceDraft()
+                val draft = savedAttachments?.experience ?: repository.getExperienceDraft()
                 val progress = repository.getProgress()
                 _uiState.update {
                     it.copy(
@@ -141,7 +243,8 @@ class ProviderSetupViewModel(
                         verification = if (it.experience.draft == draft) it.verification else it.verification.copy(
                             supportingDocuments = it.verification.supportingDocuments.filter { file -> file.entryIndex == null }
                         ),
-                        currentStep = progress.step ?: ProviderSetupStep.PROFILE
+                        currentStep = savedAttachments?.step?.let { ProviderSetupStep.valueOf(it) }
+                            ?: progress.step ?: ProviderSetupStep.PROFILE
                     )
                 }
                 try {
@@ -163,6 +266,9 @@ class ProviderSetupViewModel(
                                 ),
                                 primaryCategoryId = defaults.primaryCategoryId?.takeIf { it in categories }
                                     ?: categories.sorted().firstOrNull(),
+                                hasUploadedPhoto = !profile?.profilePhotoUrl.isNullOrBlank() ||
+                                    profile?.profilePhotoBytes?.isNotEmpty() == true,
+                                savedPhoto = profile?.profilePhotoBytes ?: profile?.profilePhotoUrl,
                                 skills = profile?.skills.orEmpty(),
                                 coversAllAreas = defaults.coversAllAreas || profile?.serviceArea == "All Addis Ababa",
                                 pricingSummary = profile?.pricingSummary.orEmpty(),
@@ -173,7 +279,7 @@ class ProviderSetupViewModel(
                                 error = null
                             ),
                             experience = state.experience.copy(
-                                draft = profile?.restoreExperience(draft) ?: draft
+                                draft = if (savedAttachments != null) draft else profile?.restoreExperience(draft) ?: draft
                             )
                         )
                     }
@@ -189,6 +295,15 @@ class ProviderSetupViewModel(
                             )
                         )
                     }
+                }
+                if (savedAttachments != null) restoreAttachments(savedAttachments)
+                if (savedAttachments != null && _uiState.value.currentStep != progress.step) {
+                    navigate(_uiState.value.currentStep)
+                }
+                if (!_uiState.value.profile.hasUploadedPhoto && _uiState.value.currentStep != ProviderSetupStep.PROFILE &&
+                    !_uiState.value.profile.loadFailed) {
+                    repository.saveProgress(ProviderSetupStep.PROFILE)
+                    navigate(ProviderSetupStep.PROFILE)
                 }
                 try {
                     val availability = repository.getAvailability()
@@ -272,35 +387,35 @@ class ProviderSetupViewModel(
         }
     }
 
-    private fun updateProfile(edit: (ProviderProfileState) -> ProviderProfileState) {
-        _uiState.update { it.copy(profile = edit(it.profile).copy(error = null)) }
+    private fun updateProfile(field: String = "", edit: (ProviderProfileState) -> ProviderProfileState) {
+        _uiState.update { it.copy(profile = edit(it.profile).copy(error = null, issues = it.profile.issues.filterNot { issue -> issue.field == field || issue.field.isBlank() })) }
     }
 
     private fun updateForm(event: ProviderSetupUiEvent) {
         when (event) {
-            is ProviderSetupUiEvent.NameChanged -> updateProfile { it.copy(fullName = event.value) }
-            is ProviderSetupUiEvent.EmailChanged -> updateProfile {
+            is ProviderSetupUiEvent.NameChanged -> updateProfile("fullName") { it.copy(fullName = event.value) }
+            is ProviderSetupUiEvent.EmailChanged -> updateProfile("email") {
                 if (it.emailProvidedByAuth) it else it.copy(
                     email = event.value,
                     emailError = null
                 )
             }
 
-            is ProviderSetupUiEvent.PhoneChanged -> updateProfile {
+            is ProviderSetupUiEvent.PhoneChanged -> updateProfile("phone") {
                 if (it.phoneProvidedByAuth) it else it.copy(
                     phone = event.value,
                     phoneError = null
                 )
             }
 
-            is ProviderSetupUiEvent.DistrictChanged -> updateProfile {
+            is ProviderSetupUiEvent.DistrictChanged -> updateProfile("serviceArea") {
                 if (event.value in it.districtOptions) it.copy(
                     serviceArea = event.value,
                     coverageAreaIds = it.coverageAreaIds.ifEmpty { setOf(event.value.id) }
                 ) else it
             }
 
-            is ProviderSetupUiEvent.CategoryChanged -> updateProfile {
+            is ProviderSetupUiEvent.CategoryChanged -> updateProfile("categories") {
                 val allValidCategoryIds = it.categoryOptions.flatMap { cat -> listOf(cat.id) + cat.subcategories.map { sub -> sub.id } }.toSet()
                 if (event.id !in allValidCategoryIds) it else {
                     val ids =
@@ -317,19 +432,19 @@ class ProviderSetupViewModel(
                 }
             }
 
-            is ProviderSetupUiEvent.PrimaryCategoryChanged -> updateProfile {
+            is ProviderSetupUiEvent.PrimaryCategoryChanged -> updateProfile("categories") {
                 if (it.categoryOptions.any { category -> category.id == event.id }) {
                     it.copy(primaryCategoryId = event.id, selectedCategoryIds = setOf(event.id))
                 } else it
             }
 
-            is ProviderSetupUiEvent.CoverageChanged -> updateProfile {
+            is ProviderSetupUiEvent.CoverageChanged -> updateProfile("coverage") {
                 if (event.ids.all { id -> it.districtOptions.any { area -> area.id == id } }) {
                     it.copy(coverageAreaIds = event.ids.toSet(), coversAllAreas = false)
                 } else it
             }
 
-            is ProviderSetupUiEvent.AllCoverageChanged -> updateProfile {
+            is ProviderSetupUiEvent.AllCoverageChanged -> updateProfile("coverage") {
                 it.copy(
                     coversAllAreas = event.selected,
                     coverageAreaIds = if (event.selected) it.districtOptions.map { area -> area.id }
@@ -337,7 +452,7 @@ class ProviderSetupViewModel(
                 )
             }
 
-            is ProviderSetupUiEvent.ExperienceRangeChanged -> updateProfile {
+            is ProviderSetupUiEvent.ExperienceRangeChanged -> updateProfile("experienceYears") {
                 val existing = it.experienceYears.toIntOrNull()
                 it.copy(
                     experienceRange = event.range,
@@ -346,7 +461,7 @@ class ProviderSetupViewModel(
                 )
             }
 
-            is ProviderSetupUiEvent.SkillsChanged -> updateProfile {
+            is ProviderSetupUiEvent.SkillsChanged -> updateProfile("skills") {
                 it.copy(
                     skills = event.value.map(
                         String::trim
@@ -354,7 +469,7 @@ class ProviderSetupViewModel(
                 )
             }
 
-            is ProviderSetupUiEvent.ExperienceYearsChanged -> updateProfile {
+            is ProviderSetupUiEvent.ExperienceYearsChanged -> updateProfile("experienceYears") {
                 it.copy(
                     experienceYears = event.value,
                     experienceRange = ProviderExperienceRange.forYears(
@@ -364,8 +479,8 @@ class ProviderSetupViewModel(
                 )
             }
 
-            is ProviderSetupUiEvent.PricingChanged -> updateProfile { it.copy(pricingSummary = event.value) }
-            is ProviderSetupUiEvent.BioChanged -> updateProfile { it.copy(bio = event.value) }
+            is ProviderSetupUiEvent.PricingChanged -> updateProfile("pricingSummary") { it.copy(pricingSummary = event.value) }
+            is ProviderSetupUiEvent.BioChanged -> updateProfile("professionalDescription") { it.copy(bio = event.value) }
             is ProviderSetupUiEvent.AvailableChanged -> editAvailability { it.copy(available = event.value) }
             is ProviderSetupUiEvent.DayChanged -> editAvailability { state ->
                 state.copy(days = state.days.map {
@@ -404,6 +519,7 @@ class ProviderSetupViewModel(
                 it.copy(
                     verification = it.verification.copy(
                         documentType = event.value,
+                        issues = emptyList(),
                         error = null
                     )
                 )
@@ -415,6 +531,7 @@ class ProviderSetupViewModel(
                         identity = if (event.index == null) null else it.verification.identity,
                         supportingDocuments = if (event.index == null) it.verification.supportingDocuments else
                             it.verification.supportingDocuments.filterIndexed { index, _ -> index != event.index },
+                        issues = emptyList(),
                         error = null
                     )
                 )
@@ -425,7 +542,7 @@ class ProviderSetupViewModel(
     }
 
     private fun editAvailability(edit: (ProviderAvailabilityState) -> ProviderAvailabilityState) {
-        _uiState.update { it.copy(availability = edit(it.availability).copy(error = null)) }
+        _uiState.update { it.copy(availability = edit(it.availability).copy(error = null, issues = emptyList())) }
     }
 
     private fun editExperience(event: ProviderSetupUiEvent) {
@@ -435,7 +552,25 @@ class ProviderSetupViewModel(
             else -> attachmentEditorId
         }
         _uiState.update { state ->
-            val old = state.experience
+            val changedField = when (event) {
+                is ProviderSetupUiEvent.WorkTitleChanged -> "title"
+                is ProviderSetupUiEvent.WorkDescriptionChanged -> "description"
+                is ProviderSetupUiEvent.WorkImageUrlChanged -> "imageUrl"
+                is ProviderSetupUiEvent.QualificationTitleChanged -> "title"
+                is ProviderSetupUiEvent.QualificationIssuerChanged -> "issuer"
+                is ProviderSetupUiEvent.QualificationYearChanged -> "awardedYear"
+                is ProviderSetupUiEvent.SummaryChanged -> "portfolioSummary"
+                else -> null
+            }
+            val old = state.experience.let { experience ->
+                if (changedField == null) experience else experience.copy(issues = experience.issues.filterNot { issue ->
+                    val work = event is ProviderSetupUiEvent.WorkTitleChanged || event is ProviderSetupUiEvent.WorkDescriptionChanged || event is ProviderSetupUiEvent.WorkImageUrlChanged
+                    val path = if (work) "previousWork[${experience.editingWorkIndex}].$changedField"
+                        else "qualifications[${experience.editingQualificationIndex}].$changedField"
+                    issue.field.isBlank() || issue.field == path || issue.field == "portfolioSummary" && changedField == "portfolioSummary" ||
+                        issue.field == "previousWork" && work || issue.field == "qualifications" && !work
+                })
+            }
             val files = state.verification.supportingDocuments
             fun attachmentEditor(kind: ProviderDocumentKind, index: Int? = null) = ProviderAttachmentEditor(
                 id = newEditorId,
@@ -511,10 +646,10 @@ class ProviderSetupViewModel(
                 else -> old
             }
             val updatedFiles = when (event) {
-                ProviderSetupUiEvent.AddQualification -> if (updated.error == null) {
+                ProviderSetupUiEvent.AddQualification -> if (updated.error == null && updated.issues.isEmpty()) {
                     commitAttachments(files, old.attachmentEditor, ProviderDocumentKind.QUALIFICATION, old.draft.qualifications.size)
                 } else files
-                ProviderSetupUiEvent.AddWork -> if (updated.error == null) {
+                ProviderSetupUiEvent.AddWork -> if (updated.error == null && updated.issues.isEmpty()) {
                     commitAttachments(files, old.attachmentEditor, ProviderDocumentKind.WORK_PHOTO, old.draft.work.size)
                 } else files
                 is ProviderSetupUiEvent.RemoveQualification -> if (event.index in old.draft.qualifications.indices) {
@@ -534,7 +669,7 @@ class ProviderSetupViewModel(
         val issuer = qualificationIssuer.trim()
         val yearText = qualificationYear.trim()
         val year = yearText.toIntOrNull()
-        if (title.isEmpty()) return copy(error = ProviderSetupError.REQUIRED_FIELDS)
+        if (title.isEmpty()) return copy(issues = listOf(SetupIssue("qualifications", Res.string.setup_error_qualification_title)), error = null)
         if (title.length > 160 || issuer.length > 160 || yearText.isNotEmpty() && (year == null || year !in 1900..9999)) {
             return copy(error = ProviderSetupError.INVALID_PORTFOLIO_ENTRY)
         }
@@ -546,6 +681,7 @@ class ProviderSetupViewModel(
         val index = editingQualificationIndex
         if (index == null) qualifications.add(item) else qualifications[index] = item
         return copy(
+            issues = emptyList(),
             draft = draft.copy(qualifications = qualifications.toList()),
             qualificationTitle = "",
             qualificationIssuer = "",
@@ -561,7 +697,8 @@ class ProviderSetupViewModel(
         val title = workTitle.trim()
         val description = workDescription.trim()
         val imageUrl = workImageUrl.trim().ifBlank { null }
-        if (title.isEmpty()) return copy(error = ProviderSetupError.REQUIRED_FIELDS)
+        if (title.isEmpty()) return copy(issues = listOf(SetupIssue("previousWork", Res.string.setup_error_work_title)), error = null)
+        if (description.isBlank()) return copy(issues = listOf(SetupIssue("previousWork", Res.string.setup_error_work_description)), error = null)
         if (title.length > 160 || description.length > 2000 ||
             imageUrl != null && (imageUrl.length > 2048 || !hostedWorkPhoto.matches(imageUrl))
         ) {
@@ -575,6 +712,7 @@ class ProviderSetupViewModel(
         val index = editingWorkIndex
         if (index == null) work.add(item) else work[index] = item
         return copy(
+            issues = emptyList(),
             draft = draft.copy(work = work.toList()),
             workTitle = "",
             workDescription = "",
@@ -619,6 +757,7 @@ class ProviderSetupViewModel(
 
     private fun saveProfile() {
         val state = _uiState.value
+        if (state.profile.isSaving || state.isInitializing) return
         val form = state.profile
         if (state.initializationFailed || form.isLoading || form.loadFailed) {
             profileError(ProviderSetupError.LOAD_FAILED); return
@@ -627,25 +766,34 @@ class ProviderSetupViewModel(
             profileError(ProviderSetupError.OPTIONS_FAILED); return
         }
         val years = form.experienceYears.toIntOrNull()
-        if (years == null || years !in 0..80) {
-            profileError(ProviderSetupError.INVALID_EXPERIENCE); return
-        }
         val phone = normalizePhone(form.phone, form.phoneProvidedByAuth)
-        if (!isValidEmail(form.email.trim()) || phone == null) {
-            profileError(ProviderSetupError.INVALID_CONTACT); return
-        }
         val allValidCategoryIds = form.categoryOptions.flatMap { listOf(it.id) + it.subcategories.map { sub -> sub.id } }.toSet()
-        if (form.fullName.isBlank() || form.bio.trim().length !in 20..4000 || form.pricingSummary.trim().length !in 2..1000 ||
-            form.serviceArea !in form.districtOptions || form.selectedCategoryIds.isEmpty() ||
-            form.selectedCategoryIds.any { id -> id !in allValidCategoryIds }
-        ) {
-            profileError(ProviderSetupError.REQUIRED_FIELDS);
-            println("Validation failed -> isBlank: ${form.fullName.isBlank()}, bioLen: ${form.bio.trim().length}, pricingLen: ${form.pricingSummary.trim().length}, validDistrict: ${form.serviceArea in form.districtOptions}, selectedCategories: ${form.selectedCategoryIds}, validCategories: ${form.selectedCategoryIds.all { id -> id in allValidCategoryIds }}")
-
-            return
-
+        val issues = buildList {
+            fun invalid(field: String, resource: StringResource) { add(SetupIssue(field, resource)) }
+            if (form.photo == null && !form.hasUploadedPhoto) invalid("photo", Res.string.setup_photo_required)
+            if (form.fullName.isBlank()) invalid("fullName", Res.string.setup_error_name_required)
+            if (years == null || years !in 0..80) invalid("experienceYears", Res.string.setup_error_years_invalid)
+            if (!isValidEmail(form.email.trim())) invalid("email", Res.string.setup_error_email_invalid)
+            if (phone == null) invalid("phone", Res.string.setup_error_phone_invalid)
+            when {
+                form.bio.trim().length < 20 -> invalid("professionalDescription", Res.string.setup_error_bio_short)
+                form.bio.trim().length > 4000 -> invalid("professionalDescription", Res.string.setup_error_bio_long)
+            }
+            when {
+                form.pricingSummary.trim().length < 2 -> invalid("pricingSummary", Res.string.setup_error_pricing_short)
+                form.pricingSummary.trim().length > 1000 -> invalid("pricingSummary", Res.string.setup_error_pricing_long)
+            }
+            when {
+                form.serviceArea == null -> invalid("serviceArea", Res.string.setup_error_district_required)
+                form.districtOptions.none { it.id == form.serviceArea.id } -> invalid("serviceArea", Res.string.setup_error_district_invalid)
+            }
+            when {
+                form.selectedCategoryIds.isEmpty() -> invalid("categories", Res.string.setup_error_categories_required)
+                form.selectedCategoryIds.any { it !in allValidCategoryIds } -> invalid("categories", Res.string.setup_error_categories_invalid)
+            }
         }
-        println("Validation failed -> isBlank: ${form.fullName.isBlank()}, bioLen: ${form.bio.trim().length}, pricingLen: ${form.pricingSummary.trim().length}, validDistrict: ${form.serviceArea in form.districtOptions}, selectedCategories: ${form.selectedCategoryIds}, validCategories: ${form.selectedCategoryIds.all { id -> id in allValidCategoryIds }}")
+        _uiState.update { it.copy(profile = it.profile.copy(issues = issues, error = null)) }
+        if (issues.isNotEmpty()) return
         val area = requireNotNull(form.serviceArea)
         val coverage = form.districtOptions.filter { it.id in form.coverageAreaIds }
         val coverageText = if (form.coversAllAreas) "All Addis Ababa"
@@ -661,7 +809,7 @@ class ProviderSetupViewModel(
             listOf(form.categoryOptions.firstOrNull { it.id == form.primaryCategoryId }?.name ?: "General")
         }
         val request = ProviderProfessionalProfile(
-            form.fullName.trim(), form.email.trim(), phone, years, effectiveSkills,
+            form.fullName.trim(), form.email.trim(), phone, requireNotNull(years), effectiveSkills,
             coverageText, form.pricingSummary.trim(), form.bio.trim(),
             portfolioSummary = confirmedProfile?.portfolioSummary,
             qualifications = confirmedProfile?.qualifications,
@@ -670,7 +818,7 @@ class ProviderSetupViewModel(
         if ((request.portfolioSummary?.length ?: 0) > 4000) {
             profileError(ProviderSetupError.SUMMARY_TOO_LONG); return
         }
-        _uiState.update { it.copy(profile = it.profile.copy(isSaving = true, error = null)) }
+        _uiState.update { it.copy(profile = it.profile.copy(isSaving = true, issues = emptyList(), error = null)) }
         viewModelScope.launch {
             try {
                 repository.saveProgress(ProviderSetupStep.PROFILE)
@@ -680,23 +828,13 @@ class ProviderSetupViewModel(
                 }
                 val photo = form.photo
                 if (photo != null) {
-                    try {
-                        val photoBytes = photo.readBytes()
-                        val photoExt =
-                            photo.name.substringAfterLast('.', "").lowercase().ifBlank { "jpg" }
-                        val photoMime = when (photoExt) {
-                            "png" -> "image/png"
-                            else -> "image/jpeg"
-                        }
-                        repository.uploadProfilePhoto(
-                            bytes = photoBytes,
-                            fileName = "profile-photo.$photoExt",
-                            mimeType = photoMime
-                        )
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        println(">>> [Provider Profile Photo Upload Error]: ${e::class.simpleName} - ${e.message}")
+                    val photoBytes = photo.readBytes()
+                    val photoExt = photo.name.substringAfterLast('.', "").lowercase().ifBlank { "jpg" }
+                    repository.uploadProfilePhoto(photoBytes, "profile-photo.$photoExt",
+                        if (photoExt == "png") "image/png" else "image/jpeg")
+                    _uiState.update { it.copy(profile = it.profile.copy(hasUploadedPhoto = true, savedPhoto = photoBytes)) }
+                    sessionManager.currentUser.value?.let { user ->
+                        sessionManager.updateUser(user.copy(profilePhotoBytes = photoBytes))
                     }
                 }
                 if (confirmedCategoryIds != form.selectedCategoryIds) {
@@ -715,7 +853,7 @@ class ProviderSetupViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (e is ProviderSetupException && (e.statusCode == 409 || e.reason == ProviderSetupException.Reason.CONFLICT)) {
+                if (e is ProviderSetupException && e.problem == null && (e.statusCode == 409 || e.reason == ProviderSetupException.Reason.CONFLICT)) {
                     val detail = e.detail ?: "An account already uses this phone number"
                     val isEmailConflict = detail.contains("email", ignoreCase = true)
                     _uiState.update {
@@ -728,7 +866,7 @@ class ProviderSetupViewModel(
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(profile = it.profile.copy(error = errorFor(e))) }
+                    _uiState.update { it.copy(profile = it.profile.copy(issues = backendIssues(e), error = if (backendIssues(e).isEmpty()) errorFor(e) else null)) }
                 }
             } finally {
                 _uiState.update { it.copy(profile = it.profile.copy(isSaving = false)) }
@@ -770,6 +908,7 @@ class ProviderSetupViewModel(
             it.copy(
                 availability = it.availability.copy(
                     isSaving = true,
+                    issues = emptyList(),
                     error = null
                 )
             )
@@ -783,7 +922,7 @@ class ProviderSetupViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(availability = it.availability.copy(error = errorFor(e))) }
+                _uiState.update { it.copy(availability = it.availability.copy(issues = backendIssues(e), error = if (backendIssues(e).isEmpty()) errorFor(e) else null)) }
             } finally {
                 _uiState.update { it.copy(availability = it.availability.copy(isSaving = false)) }
             }
@@ -792,11 +931,22 @@ class ProviderSetupViewModel(
 
     private fun saveExperience() {
         val state = _uiState.value
+        if (state.experience.attachmentEditor != null) {
+            _uiState.update { it.copy(experience = it.experience.copy(error = ProviderSetupError.UNSAVED_ATTACHMENT)) }
+            return
+        }
         val profile = confirmedProfile
         if (profile == null) {
             _uiState.update { it.copy(experience = it.experience.copy(error = ProviderSetupError.PROFILE_REQUIRED)) }; return
         }
         val draft = state.experience.draft
+        val workIssues = draft.work.mapIndexedNotNull { index, work ->
+            if (work.description.isBlank()) SetupIssue("previousWork[$index].description", Res.string.setup_error_work_description) else null
+        }
+        if (workIssues.isNotEmpty()) {
+            _uiState.update { it.copy(experience = it.experience.copy(issues = workIssues, error = null)) }
+            return
+        }
         val summary = draft.summary.trim()
         if (draft.qualifications.size > 20 || draft.work.size > 20) {
             _uiState.update { it.copy(experience = it.experience.copy(error = ProviderSetupError.PORTFOLIO_LIMIT)) }
@@ -805,19 +955,20 @@ class ProviderSetupViewModel(
         if (summary.length > 4000) {
             _uiState.update { it.copy(experience = it.experience.copy(error = ProviderSetupError.SUMMARY_TOO_LONG)) }; return
         }
-        _uiState.update { it.copy(experience = it.experience.copy(isSaving = true, error = null)) }
+        _uiState.update { it.copy(experience = it.experience.copy(isSaving = true, issues = emptyList(), error = null)) }
         viewModelScope.launch {
             try {
+                val uploadedDraft = uploadWorkPhotos(draft).copy(summary = summary)
                 val request = profile.copy(
                     portfolioSummary = summary,
-                    qualifications = draft.qualifications,
-                    previousWork = draft.work
+                    qualifications = uploadedDraft.qualifications,
+                    previousWork = uploadedDraft.work
                 )
                 if (request != confirmedProfile) {
                     val saved = repository.saveProfile(request)
                     if (saved.portfolioSummary.orEmpty() != summary ||
-                        saved.qualifications.orEmpty() != draft.qualifications ||
-                        saved.previousWork.orEmpty() != draft.work
+                        saved.qualifications.orEmpty() != uploadedDraft.qualifications ||
+                        saved.previousWork.orEmpty() != uploadedDraft.work
                     ) {
                         _uiState.update {
                             it.copy(experience = it.experience.copy(error = ProviderSetupError.PORTFOLIO_SAVE_UNCONFIRMED))
@@ -826,17 +977,53 @@ class ProviderSetupViewModel(
                     }
                     confirmedProfile = saved
                 }
-                repository.saveExperienceDraft(draft.copy(summary = summary))
+                confirmAttachmentDraft()
+                repository.saveExperienceDraft(uploadedDraft)
                 repository.saveProgress(ProviderSetupStep.VERIFICATION)
                 navigate(ProviderSetupStep.VERIFICATION)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(experience = it.experience.copy(error = errorFor(e))) }
+                _uiState.update { it.copy(experience = it.experience.copy(issues = backendIssues(e), error = if (backendIssues(e).isEmpty()) errorFor(e) else null)) }
             } finally {
                 _uiState.update { it.copy(experience = it.experience.copy(isSaving = false)) }
             }
         }
+    }
+
+    private suspend fun uploadWorkPhotos(draft: ProviderExperienceDraft): ProviderExperienceDraft {
+        var currentWork = draft.work
+        for (index in currentWork.indices) {
+            val photo = _uiState.value.verification.supportingDocuments.firstOrNull {
+                it.kind == ProviderDocumentKind.WORK_PHOTO && it.entryIndex == index
+            } ?: continue
+            val extension = photo.name.substringAfterLast('.', "").lowercase()
+            val size = photo.file.size()
+            if (extension !in setOf("jpg", "jpeg", "png") || size !in 1..5L * 1024 * 1024) {
+                throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+            }
+            val bytes = photo.file.readBytes()
+            if (bytes.size !in 1..5 * 1024 * 1024) {
+                throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+            }
+            val mimeType = if (extension == "png") "image/png" else "image/jpeg"
+            val item = currentWork[index]
+            val uploaded = repository.uploadPreviousWork(item.title, item.description, bytes, photo.name, mimeType)
+            currentWork = currentWork.toMutableList().apply {
+                this[index] = item.copy(imageUrl = uploaded.imageUrl)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    experience = state.experience.copy(draft = state.experience.draft.copy(work = currentWork)),
+                    verification = state.verification.copy(
+                        supportingDocuments = state.verification.supportingDocuments.filterNot {
+                            it.kind == ProviderDocumentKind.WORK_PHOTO && it.entryIndex == index
+                        }
+                    )
+                )
+            }
+        }
+        return draft.copy(work = currentWork)
     }
 
     private fun selectDocument(event: ProviderSetupUiEvent.DocumentSelected) {
@@ -850,34 +1037,62 @@ class ProviderSetupViewModel(
                 documentError(ProviderSetupError.INVALID_DOCUMENT, event.editorId); return
             }
             val document = ProviderSelectedDocument(event.kind, event.file, name, size)
-            _uiState.update { state ->
-                if (event.editorId != null) return@update addEditorAttachment(state, event.editorId, document)
-                if (event.kind == ProviderDocumentKind.IDENTITY) state.copy(
-                    verification = state.verification.copy(
-                        identity = document,
-                        error = null
-                    )
-                )
-                else if (event.replaceIndex != null && event.replaceIndex in state.verification.supportingDocuments.indices) {
-                    state.copy(verification = state.verification.copy(supportingDocuments = state.verification.supportingDocuments.mapIndexed { index, old ->
-                        if (index == event.replaceIndex) document.copy(entryIndex = old.entryIndex) else old
-                    }, error = null))
-                } else if (state.verification.supportingDocuments.size >= 9) state.copy(
-                    verification = state.verification.copy(
-                        error = ProviderSetupError.TOO_MANY_DOCUMENTS
-                    )
-                )
-                else state.copy(
-                    verification = state.verification.copy(
-                        supportingDocuments = state.verification.supportingDocuments + document,
-                        error = null
-                    )
-                )
+            if (attachments == null) {
+                acceptDocument(event, document)
+            } else {
+                _uiState.update { it.copy(verification = it.verification.copy(isStaging = true)) }
+                viewModelScope.launch {
+                    try {
+                        attachmentSaveJob?.join()
+                        val scopedAccess = event.file.startAccessingSecurityScopedResource()
+                        val bytes = try { event.file.readBytes() } finally {
+                            if (scopedAccess) event.file.stopAccessingSecurityScopedResource()
+                        }
+                        val id = attachmentMutex.withLock { attachments.stage(accountId, name, bytes) }
+                        acceptDocument(event, document.copy(
+                            file = PlatformFile(attachments.filePath(accountId, id)), localFileId = id,
+                            sizeBytes = bytes.size.toLong()
+                        ))
+                        // Do not enable Continue until the new file is durably referenced.
+                        confirmAttachmentDraft()
+                    } catch (e: CancellationException) { throw e
+                    } catch (_: Exception) { documentError(ProviderSetupError.DOCUMENT_READ_FAILED, event.editorId)
+                    } finally {
+                        _uiState.update { it.copy(verification = it.verification.copy(isStaging = false)) }
+                    }
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             documentError(ProviderSetupError.DOCUMENT_READ_FAILED, event.editorId)
+        }
+    }
+
+    private fun acceptDocument(event: ProviderSetupUiEvent.DocumentSelected, document: ProviderSelectedDocument) {
+        _uiState.update { state ->
+            if (event.editorId != null) return@update addEditorAttachment(state, event.editorId, document)
+            if (event.kind == ProviderDocumentKind.IDENTITY) state.copy(
+                verification = state.verification.copy(
+                    identity = document,
+                    issues = emptyList(), error = null
+                )
+            )
+            else if (event.replaceIndex != null && event.replaceIndex in state.verification.supportingDocuments.indices) {
+                state.copy(verification = state.verification.copy(supportingDocuments = state.verification.supportingDocuments.mapIndexed { index, old ->
+                    if (index == event.replaceIndex) document.copy(entryIndex = old.entryIndex) else old
+                }, issues = emptyList(), error = null))
+            } else if (state.verification.supportingDocuments.size >= 9) state.copy(
+                verification = state.verification.copy(
+                    error = ProviderSetupError.TOO_MANY_DOCUMENTS
+                )
+            )
+            else state.copy(
+                verification = state.verification.copy(
+                    supportingDocuments = state.verification.supportingDocuments + document,
+                    issues = emptyList(), error = null
+                )
+            )
         }
     }
 
@@ -904,7 +1119,7 @@ class ProviderSetupViewModel(
     private fun documentError(error: ProviderSetupError, editorId: Int? = null) {
         _uiState.update { state ->
             if (editorId == null) {
-                state.copy(verification = state.verification.copy(error = error))
+                state.copy(verification = state.verification.copy(issues = emptyList(), error = error))
             } else {
                 val editor = state.experience.attachmentEditor
                 if (editor?.id != editorId) state else {
@@ -914,18 +1129,21 @@ class ProviderSetupViewModel(
         }
     }
 
-    private fun finish(skip: Boolean) {
+    private fun finish() {
         val state = _uiState.value
-        println(">>> [finish] Called with skip=$skip, currentStep=${state.currentStep}, confirmedProfile=${confirmedProfile?.fullName}")
+        println(">>> [finish] Called with currentStep=${state.currentStep}, confirmedProfile=${confirmedProfile?.fullName}")
         if (confirmedProfile == null || state.currentStep != ProviderSetupStep.VERIFICATION) {
             println(">>> [finish] Early return: confirmedProfile is null (${confirmedProfile == null}) or currentStep is not VERIFICATION (${state.currentStep})")
             documentError(ProviderSetupError.PROFILE_REQUIRED); return
+        }
+        if (!state.profile.hasUploadedPhoto) {
+            documentError(ProviderSetupError.PHOTO_REQUIRED); return
         }
         if (state.initializationFailed || state.profile.loadFailed || state.availability.loadFailed) {
             println(">>> [finish] Early return: load failed (initFailed=${state.initializationFailed}, profileLoadFailed=${state.profile.loadFailed}, availLoadFailed=${state.availability.loadFailed})")
             documentError(ProviderSetupError.LOAD_FAILED); return
         }
-        if (!skip && (state.verification.identity == null || state.verification.documentType.isBlank())) {
+        if (state.verification.identity == null || state.verification.documentType.isBlank()) {
             println(">>> [finish] Early return: identity is null (${state.verification.identity == null}) or documentType is blank ('${state.verification.documentType}')")
             documentError(ProviderSetupError.ID_REQUIRED); return
         }
@@ -933,16 +1151,18 @@ class ProviderSetupViewModel(
             it.copy(
                 verification = it.verification.copy(
                     isSubmitting = true,
+                    issues = emptyList(),
                     error = null
                 )
             )
         }
         viewModelScope.launch {
             try {
+                confirmAttachmentDraft()
                 val documents =
                     listOfNotNull(state.verification.identity) + state.verification.supportingDocuments
-                println(">>> [finish] Submitting documents: count=${documents.size}, skip=$skip")
-                if (!skip && (submittedDocuments != documents || submittedDocumentType != state.verification.documentType)) {
+                println(">>> [finish] Submitting documents: count=${documents.size}")
+                if (submittedDocuments != documents || submittedDocumentType != state.verification.documentType) {
                     val evidence = buildEvidence()
                     println(">>> [finish] Built evidence count=${evidence.size}. Sending submitVerification...")
                     repository.submitVerification(evidence)
@@ -952,6 +1172,7 @@ class ProviderSetupViewModel(
                 }
                 println(">>> [finish] Sending finishSetup...")
                 repository.finishSetup()
+                attachmentMutex.withLock { attachments?.clear(accountId) }
                 println(">>> [finish] Successfully finished setup!")
                 _uiState.update { it.copy(navigation = ProviderSetupNavigation.Finished) }
             } catch (e: CancellationException) {
@@ -961,7 +1182,9 @@ class ProviderSetupViewModel(
                 if (e is ProviderSetupException) {
                     println(">>> [finish] ProviderSetupException reason: ${e.reason}")
                 }
-                documentError(errorFor(e))
+                val issues = backendIssues(e)
+                if (issues.isEmpty()) documentError(errorFor(e))
+                else _uiState.update { it.copy(verification = it.verification.copy(issues = issues, error = null)) }
             } finally {
                 _uiState.update { it.copy(verification = it.verification.copy(isSubmitting = false)) }
             }
@@ -1001,7 +1224,7 @@ class ProviderSetupViewModel(
             ProviderEvidence(
                 type = if (document.kind == ProviderDocumentKind.IDENTITY) state.documentType else document.kind.name,
                 identifier = "provider-evidence-$index",
-                fileName = "provider-evidence-$index.$extension",
+                fileName = document.name,
                 mimeType = when (extension) {
                     "pdf" -> "application/pdf"; "png" -> "image/png"; else -> "image/jpeg"
                 },
@@ -1017,6 +1240,7 @@ class ProviderSetupViewModel(
                 navigation = ProviderSetupNavigation.Step(step)
             )
         }
+        if (!_uiState.value.isInitializing) persistAttachments()
     }
 
     private fun ProviderWeeklyAvailability.toState() = ProviderAvailabilityState(
@@ -1057,10 +1281,13 @@ class ProviderSetupViewModel(
         return if (Regex("[1-9][0-9]{8}").matches(digits)) "+251$digits" else null
     }
 
+    private fun backendIssues(exception: Exception): List<SetupIssue> =
+        (exception as? ProviderSetupException)?.problem?.issues().orEmpty()
+
     private fun errorFor(exception: Exception): ProviderSetupError =
         when ((exception as? ProviderSetupException)?.reason) {
             ProviderSetupException.Reason.UNAUTHENTICATED -> ProviderSetupError.SESSION_EXPIRED
-            ProviderSetupException.Reason.INVALID_INPUT -> ProviderSetupError.REQUIRED_FIELDS
+            ProviderSetupException.Reason.INVALID_INPUT -> ProviderSetupError.SAVE_FAILED
             ProviderSetupException.Reason.INVALID_RESPONSE -> ProviderSetupError.INVALID_RESPONSE
             else -> ProviderSetupError.SAVE_FAILED
         }

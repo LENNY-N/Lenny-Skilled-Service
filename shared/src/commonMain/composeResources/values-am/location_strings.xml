@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_manual_address">አድራሻ ወይም መለያ ምልክት</string>
+    <string name="location_address_hint">መንገድ፣ ሕንፃ፣ የቤት ቁጥር ወይም በአቅራቢያ ያለ መለያ ምልክት</string>
+    <string name="location_pin_selected">የተመረጠው ቦታ፦ %1$s</string>
+    <string name="location_privacy">የግል አድራሻዎ የሚታየው ለተያዘው አገልግሎት ሰጪ ብቻ ነው። አድራሻ ያስገቡ፣ የGoogle Maps አድራሻ አገናኝ ይለጥፉ ወይም ሁለቱንም ያክሉ።</string>
+    <string name="location_booking_contact">የደንበኛ አድራሻና መገኛ</string>
+    <string name="location_address_unavailable">የግል አድራሻ አልተገኘም</string>
+    <string name="location_open_maps"> ጎግልማፕ ክፈት</string>
+    <string name="location_directions">አቅጣጫ</string>
+    <string name="location_manual_directions_hint">ይህ አድራሻ በእጅ የገባ ነው። ከመጓዝዎ በፊት መድረሻውን በGoogle Maps ውስጥ ያረጋግጡ።</string>
+    <string name="location_call_customer">ለደንበኛው ይደውሉ</string>
+    <string name="location_phone_unavailable">የደንበኛው ስልክ ቁጥር አልተገኘም</string>
+    <string name="location_open_failed">ይህን ተግባር መክፈት አልተቻለም። የካርታ መተግበሪያ፣ አሳሽ ወይም የስልክ መተግበሪያ መኖሩን ያረጋግጡ።</string>
+    <string name="location_copy_link_hint">በ  ጎግልማፕ ውስጥ ቦታዎን ይምረጡና Share፣ ከዚያ Copy link ይጫኑ። ወደዚህ ተመልሰው አገናኙን ከታች ይለጥፉ።</string>
+    <string name="location_maps_link">የ ጎግልማፕ አድራሻ አገናኝ</string>
+    <string name="location_maps_link_hint">የቀዱትን የ ጎግልማፕ አገናኝ ያስቀምጡ</string>
+    <string name="location_invalid_link">እስከ 2048 ቁምፊዎች ያለው ትክክለኛ የHTTPS Google Maps አገናኝ ይለጥፉ፣ ወይም አድራሻዎን ብቻ ለመጠቀም ይህን ሳጥን ያጽዱ።</string>
+    <string name="location_address_too_long">እስከ 1000 ቁምፊዎች ያለው አድራሻ ይጠቀሙ።</string>
+    <string name="location_remove_link">የአድራሻ አገናኙን አስወግድ</string>
+    <string name="location_link_saved">ደንበኛው የ ጎግልማፕ አድራሻ አጋርቷል</string>
+    <string name="location_shared_directions_hint">የተጋራውን ቦታ ይክፈቱ፣ ከዚያ በGoogle Maps ውስጥ Directions ይምረጡ።</string>
+</resources>

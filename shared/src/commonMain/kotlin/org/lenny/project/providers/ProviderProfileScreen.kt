@@ -1,6 +1,7 @@
 package org.lenny.project.providers
 
 import org.jetbrains.compose.resources.stringResource
+import lenny.shared.generated.resources.providers_already_invited
 import lenny.shared.generated.resources.providers_general_service_area_coverage_in_addis_ababa
 import lenny.shared.generated.resources.providers_invite_to_job
 import androidx.compose.foundation.background
@@ -49,6 +50,7 @@ import org.lenny.project.home.Provider
 import org.lenny.project.home.components.JobHeader
 import org.lenny.project.home.components.JobPrimaryButton
 import org.lenny.project.home.components.JobSection
+import org.lenny.project.providers.components.AllReviewsSheet
 import org.lenny.project.providers.components.ProviderAboutCard
 import org.lenny.project.providers.components.ProviderAvailabilityCard
 import org.lenny.project.providers.components.ProviderAvailabilitySlot
@@ -73,9 +75,10 @@ fun ProviderProfileScreen(
     onBack: () -> Unit,
     onInvite: (Provider) -> Unit,
     showInvite: Boolean = true,
-    showSampleContent: Boolean = true
+    showSampleContent: Boolean = true,
+    isInvited: Boolean = false
 ) {
-    ProviderProfileContent(provider, onBack, onInvite, showInvite, showSampleContent)
+    ProviderProfileContent(provider, onBack, onInvite, showInvite, showSampleContent, isInvited = isInvited)
 }
 
 @Composable
@@ -98,19 +101,21 @@ internal fun ProviderProfileContent(
     ratingCounts: Map<Int, Int> = emptyMap(),
     showAllReviews: Boolean = false,
     onOpenAllReviews: (() -> Unit)? = null,
-    onDismissAllReviews: () -> Unit = {}
+    onDismissAllReviews: () -> Unit = {},
+    isInvited: Boolean = false
 ) {
     val work = provider.previousWork.mapIndexed { index, sample ->
         ProviderWorkItem(
             id = index.toString(),
             title = sample.title,
             description = sample.description,
-            imageUrl = sample.imageUrl
+            imageUrl = sample.imageUrl,
+            protectedPhotoPath = sample.protectedPhotoPath
         )
     }
     selectedWorkIndex?.let(work::getOrNull)?.let { WorkSampleDialog(it, onDismissWork) }
     if (showAllReviews) {
-        AllProviderReviewsSheet(
+        AllReviewsSheet(
             reviews = provider.reviews,
             onDismiss = onDismissAllReviews
         )
@@ -130,7 +135,10 @@ internal fun ProviderProfileContent(
             ) {
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     JobPrimaryButton(
-                        title = stringResource(Res.string.providers_invite_to_job),
+                        title = stringResource(
+                            if (isInvited) Res.string.providers_already_invited else Res.string.providers_invite_to_job
+                        ),
+                        enabled = !isInvited,
                         onClick = { onInvite(provider) }
                     )
                 }
@@ -328,44 +336,6 @@ internal fun ProviderProfileContent(
             }
 
             item { Spacer(Modifier.height(80.dp)) }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AllProviderReviewsSheet(
-    reviews: List<org.lenny.project.home.ProviderReview>,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = stringResource(Res.string.public_provider_all_reviews_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = text
-            )
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(reviews, key = { it.id }) { review ->
-                    ReviewCard(review = review)
-                }
-            }
         }
     }
 }

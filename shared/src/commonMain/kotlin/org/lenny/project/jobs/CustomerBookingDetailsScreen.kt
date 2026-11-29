@@ -2,6 +2,7 @@ package org.lenny.project.jobs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,6 +79,7 @@ import org.lenny.project.theme.errorRed
 import org.lenny.project.theme.primary
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 import org.lenny.project.utils.components.LoadingOverlay
 import org.lenny.project.utils.localizedOptionLabel
 
@@ -199,6 +203,8 @@ fun CustomerBookingDetailsContent(
                     isCustomer = true,
                     onBack = onBack,
                     onPrimaryAction = {},
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = { onEvent(CustomerBookingDetailsUiEvent.Refresh) },
                     jobTitle = displayJob.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
                     category = data.category,
                     specialization = "",
@@ -314,16 +320,27 @@ fun CustomerBookingDetailsContent(
                 )
             }
         ) { padding ->
-            when {
-                state.isLoading -> JobRequestDetailsSkeleton(Modifier.fillMaxSize().padding(padding))
-                state.loadFailed -> JobsLoadError(onRetry, Modifier.fillMaxSize().padding(padding))
-                else -> Column(
-                    Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(stringResource(Res.string.jobs_list_missing), color = secondaryText)
-                    TextButton(onClick = onBack) { Text(stringResource(Res.string.jobs_list_back)) }
+            LennyPullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { onEvent(CustomerBookingDetailsUiEvent.Refresh) },
+                modifier = Modifier.fillMaxSize().padding(padding)
+            ) {
+                when {
+                    state.isLoading -> JobRequestDetailsSkeleton(Modifier.fillMaxSize())
+                    state.loadFailed -> Box(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        JobsLoadError(onRetry, Modifier.fillMaxWidth())
+                    }
+                    else -> Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(stringResource(Res.string.jobs_list_missing), color = secondaryText)
+                        TextButton(onClick = onBack) { Text(stringResource(Res.string.jobs_list_back)) }
+                    }
                 }
             }
         }

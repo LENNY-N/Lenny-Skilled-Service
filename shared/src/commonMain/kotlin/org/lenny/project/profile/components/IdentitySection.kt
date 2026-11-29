@@ -25,7 +25,6 @@ import lenny.shared.generated.resources.edit_profile_identity_title
 import lenny.shared.generated.resources.edit_profile_identity_verification
 import lenny.shared.generated.resources.edit_profile_no_identity_document_submitted
 import lenny.shared.generated.resources.edit_profile_not_submitted
-import lenny.shared.generated.resources.edit_profile_replace_document
 import lenny.shared.generated.resources.edit_profile_upload_document
 import lenny.shared.generated.resources.edit_profile_verified_badge
 import lenny.shared.generated.resources.edit_profile_view_document
@@ -50,7 +49,9 @@ internal fun IdentitySection(
     document: ProfileDocumentUi?,
     onViewDocument: () -> Unit,
     onReplaceDocument: () -> Unit,
-    replaceLabel: String
+    replaceLabel: String,
+    canReplaceDocument: Boolean = true,
+    showUploadAgain: Boolean = false
 ) {
     Section(stringResource(Res.string.edit_profile_identity_verification)) {
         if (document == null) {
@@ -61,7 +62,10 @@ internal fun IdentitySection(
             )
             Text(
                 stringResource(Res.string.edit_profile_upload_document),
-                modifier = Modifier.clickable(onClick = onReplaceDocument),
+                modifier = Modifier.clickable(
+                    enabled = canReplaceDocument,
+                    onClick = onReplaceDocument
+                ),
                 color = profilePrimary,
                 fontWeight = FontWeight.Medium,
                 fontSize = 10.sp
@@ -70,7 +74,8 @@ internal fun IdentitySection(
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .background(profileTealTint, RoundedCornerShape(7.dp))
-                    .padding(8.dp), verticalAlignment = Alignment.CenterVertically,
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
 
                 Icon(
@@ -100,19 +105,20 @@ internal fun IdentitySection(
                     modifier = Modifier.weight(0.35f)
                 )
             }
-            Row(
+            if (showUploadAgain) Row(
                 Modifier.fillMaxWidth().padding(horizontal = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconText(
-                    icon=Res.drawable.visible_icon,
-                    tint = primary,
-                    textColor = primary,
-                    text =   stringResource(Res.string.edit_profile_view_document),
-                    modifier = Modifier.clickable(onClick = onViewDocument)
+//                IconText(
+//                    icon=Res.drawable.visible_icon,
+//                    tint = primary,
+//                    textColor = primary,
+//                    text =   stringResource(Res.string.edit_profile_view_document),
+//                    modifier = Modifier.clickable(onClick = onViewDocument)
+//
+//                )
 
-                )
 //                Text(
 //                    stringResource(Res.string.edit_profile_view_document),
 //                    color = profilePrimary,
@@ -121,9 +127,10 @@ internal fun IdentitySection(
 //                )
                 IconText(
                     icon = Res.drawable.replace_icon,
-                    stringResource(Res.string.edit_profile_replace_document, replaceLabel),
+                    replaceLabel,
                     tint = secondaryText,
-                    modifier = Modifier.clickable(onClick = onReplaceDocument),
+                    modifier = Modifier
+                        .clickable(enabled = canReplaceDocument, onClick = onReplaceDocument),
                     textColor = secondaryText
                 )
 

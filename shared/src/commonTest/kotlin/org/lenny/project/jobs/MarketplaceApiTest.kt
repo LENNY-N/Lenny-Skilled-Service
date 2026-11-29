@@ -42,6 +42,47 @@ import org.lenny.project.setup.TestSession
 import kotlin.test.*
 
 class MarketplaceApiTest {
+    @Test fun eligibilityRestrictionPreservesInvitationsAndUsesVerificationStatus() = runTest {
+        for ((status, expected) in listOf(
+            "PENDING" to org.lenny.project.jobs.domain.model.JobsVerificationRequirement.UNDER_REVIEW,
+            "NOT_SUBMITTED" to org.lenny.project.jobs.domain.model.JobsVerificationRequirement.REQUIRED,
+            "REJECTED" to org.lenny.project.jobs.domain.model.JobsVerificationRequirement.REQUIRED,
+            "VERIFIED" to org.lenny.project.jobs.domain.model.JobsVerificationRequirement.CHECK_STATUS
+        )) {
+            withMarketClient(MockEngine { request ->
+                when (request.url.encodedPath) {
+                    "/api/v1/providers/me/jobs" -> respond(
+                        """{"code":"PROVIDER_NOT_MARKETPLACE_ELIGIBLE"}""", HttpStatusCode.Conflict, jsonHeaders)
+                    "/api/v1/providers/me/invitations" -> respond(
+                        """[{"invitationId":"invite-1","requestId":"request-1","categoryId":"cat-1",
+                            "generalArea":"Bole","preferredDate":"2026-12-05","invitationStatus":"PENDING",
+                            "createdAt":"2026-11-29T09:00:00Z"}]""", headers = jsonHeaders)
+                    "/api/v1/providers/me/onboarding" -> respond(
+                        """{"accountStatus":"ACTIVE","role":"SERVICE_PROVIDER","setupComplete":true,
+                            "verificationStatus":"$status","marketplaceEligible":false}""", headers = jsonHeaders)
+                    else -> error("Unexpected endpoint: ${request.url.encodedPath}")
+                }
+            }) { _, repository ->
+                val feed = repository.observeJobsFeed(JobsRole.PROVIDER, "provider").first()
+                assertEquals(expected, feed.verificationRequirement)
+                assertEquals("invite-1", feed.jobs.single().invitationId)
+            }
+        }
+    }
+
+    @Test fun unrelatedJobsFailureStillFailsInsteadOfClaimingVerificationIsRequired() = runTest {
+        withMarketClient(MockEngine { request ->
+            if (request.url.encodedPath == "/api/v1/providers/me/invitations") {
+                respond("[]", headers = jsonHeaders)
+            } else respond("""{"code":"OTHER_CONFLICT"}""", HttpStatusCode.Conflict, jsonHeaders)
+        }) { _, repository ->
+            val error = assertFailsWith<MarketplaceApiException> {
+                repository.observeJobsFeed(JobsRole.PROVIDER, "provider").first()
+            }
+            assertEquals("OTHER_CONFLICT", error.code)
+        }
+    }
+
     @Test fun customerBookingReadsDedicatedLinkWhenAddressIsNull() = runTest {
         withMarketClient(MockEngine { request ->
             if (request.url.encodedPath == "/api/v1/customers/me/bookings/booking-1") {
@@ -592,6 +633,32 @@ class MarketplaceApiTest {
             assertEquals("Call upon arrival", detail.specialInstructions)
             assertEquals(2, detail.estimatedHours)
             assertNull(repository.getCustomerBooking("missing"))
+        }
+    }
+
+    @Test fun parsesPostingFeeStatusAndNextActionCheckoutUrl() = runTest {
+        var feeBody = """{"requestId":"request-1","amount":50.0,"currency":"ETB","paymentRequired":true,"published":false,"paymentId":null,"transactionStatus":null}"""
+        withMarketClient(MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/customers/me/requests/request-1/posting-fee" -> respond(feeBody, headers = jsonHeaders)
+                "/api/v1/customers/me/requests/request-1/posting-fee/payments" -> respond(
+                    """{"paymentId":"pay-1","requestId":"request-1","provider":"CHAPA","amount":50.0,"currency":"ETB","status":"PENDING","published":false,"createdAt":"2026-11-29T03:00:00Z","nextAction":{"type":"REDIRECT","url":"https://checkout.example.com/pay-1","instructions":null}}""",
+                    headers = jsonHeaders
+                )
+                else -> error("Unexpected endpoint: ${request.url.encodedPath}")
+            }
+        }) { _, repository ->
+            val initialFee = repository.getPostingFee("request-1")
+            assertEquals(50.0, initialFee.amount)
+            assertEquals("ETB", initialFee.currency)
+            assertEquals("", initialFee.status)
+
+            feeBody = """{"requestId":"request-1","amount":50.0,"currency":"ETB","paymentRequired":true,"published":true,"paymentId":"pay-1","transactionStatus":"SUCCESSFUL"}"""
+            val paidFee = repository.getPostingFee("request-1")
+            assertEquals("SUCCESSFUL", paidFee.status)
+
+            val payment = repository.startPostingPayment("request-1")
+            assertEquals("https://checkout.example.com/pay-1", payment.checkoutUrl)
         }
     }
 

@@ -87,4 +87,13 @@
     <string name="marketplace_confirm_booking_subtitle">Review the agreed proposal details below and confirm your booking.</string>
     <string name="marketplace_requested_schedule_label">Requested schedule</string>
     <string name="marketplace_booking_terms_notice">Confirming accepts this proposal and closes other proposals for this job.</string>
+    <string name="marketplace_transfer_title">Bank Transfer</string>
+    <string name="marketplace_transfer_instruction">Transfer %1$s %2$s to the CBE account below</string>
+    <string name="marketplace_cbe_account_label">CBE Account</string>
+    <string name="marketplace_cbe_account_name">Lenny Marketplace</string>
+    <string name="marketplace_cbe_account_number">1000 0000 0000 0</string>
+    <string name="marketplace_ft_instruction">Insert the transaction FT number below</string>
+    <string name="marketplace_ft_placeholder">e.g. FT24123ABC45</string>
+    <string name="marketplace_ft_required">Please enter the transaction FT number.</string>
+    <string name="marketplace_done">Done</string>
 </resources>

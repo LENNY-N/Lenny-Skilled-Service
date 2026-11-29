@@ -39,7 +39,7 @@ internal fun JobDraft.toServiceRequestInput(onInvalid: (String) -> Unit = {}): S
     if (address.isBlank() && link == null) return invalid("a service address or locationUrl is required")
     if (date < addisDate()) return invalid("preferredDate is in the past")
 
-    val times = timeWindow.split('\u2013').map { preferredTime(it.trim()) }
+    val times = timeWindow.split('\u2013', '-').map { preferredTime(it.trim()) }
     val start = times.getOrNull(0)
     val end = times.getOrNull(1)
     val min = budgetMin.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
@@ -71,8 +71,15 @@ internal fun validServiceDate(date: String): Boolean =
     runCatching { Instant.parse("${date}T00:00:00Z").toString().startsWith("${date}T") }.getOrDefault(false)
 
 private val preferredTimePattern = Regex("""(\d{1,2}):(\d{2}) ([AP]M)""")
+private val preferred24TimePattern = Regex("""(\d{2}):(\d{2})(?::(\d{2}))?""")
 
 private fun preferredTime(value: String): String? {
+    preferred24TimePattern.matchEntire(value)?.groupValues?.let { parts ->
+        val hour = parts[1].toInt().takeIf { it in 0..23 } ?: return null
+        val minutes = parts[2].toInt().takeIf { it in 0..59 } ?: return null
+        val seconds = parts[3].takeIf { it.isNotEmpty() }?.toInt()?.takeIf { it in 0..59 } ?: 0
+        return "${hour.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+    }
     val parts = preferredTimePattern.matchEntire(value)?.groupValues ?: return null
     val hour = parts[1].toInt().takeIf { it in 1..12 } ?: return null
     val minutes = parts[2].toInt().takeIf { it in 0..59 } ?: return null

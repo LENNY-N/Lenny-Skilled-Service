@@ -26,7 +26,7 @@ interface AppPreferences {
     suspend fun getSelectedRole(
         accountId: String
     ): AccountRole?
-
+    suspend fun completeProviderSetup(accountId: String)
     suspend fun saveSelectedRole(
         accountId: String,
         role: AccountRole

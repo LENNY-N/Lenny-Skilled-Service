@@ -75,12 +75,7 @@ internal class ProvidersRepositoryImpl(
             throw IllegalStateException("Failed to get provider reviews: ${response.status}")
         }
         val element = response.body<JsonElement>()
-        val items = if (element is JsonArray) {
-            reviewJson.decodeFromJsonElement<List<ProviderReviewResponse>>(element)
-        } else {
-            reviewJson.decodeFromJsonElement<PageResponseProviderReviewResponse>(element).items
-        }
-        Result.success(items.mapIndexed { index, dto -> dto.toDomain(index, response.call.request.url) })
+        Result.success(decodeReviewsPage(element, response.call.request.url))
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
@@ -109,10 +104,7 @@ internal class ProvidersRepositoryImpl(
         val mainCategory = mainCategories.firstOrNull { it.id == categoryId } ?: mainCategories.firstOrNull()
 
         val photoUrl = publicPhotoUrl(base, profilePhotoUrl)
-        val photo = photoUrl?.let(::Url)
-        val protectedPhotoPath = photo?.takeIf {
-            it.host.equals(base.host, ignoreCase = true) && it.protocol == base.protocol && it.port == base.port
-        }?.fullPath
+        val protectedPhotoPath = protectedPhotoPath(base, photoUrl)
 
         return Provider(
             id = providerId,
@@ -145,7 +137,11 @@ internal class ProvidersRepositoryImpl(
             portfolioSummary = portfolioSummary?.trim()?.ifBlank { null },
             qualifications = qualifications.orEmpty().map { it.toDomain() },
             previousWork = previousWork.orEmpty().map { sample ->
-                sample.toDomain().copy(imageUrl = publicPhotoUrl(base, sample.imageUrl))
+                val resolvedUrl = publicPhotoUrl(base, sample.imageUrl)
+                sample.toDomain().copy(
+                    imageUrl = resolvedUrl,
+                    protectedPhotoPath = protectedPhotoPath(base, resolvedUrl)
+                )
             },
             mainCategories = mainCategories
         )
@@ -168,11 +164,30 @@ internal fun publicPhotoUrl(base: Url, path: String?): String? {
     }.getOrNull()
 }
 
+internal fun protectedPhotoPath(base: Url, urlString: String?): String? =
+    urlString?.let(::Url)?.takeIf {
+        it.host.equals(base.host, ignoreCase = true) && it.protocol == base.protocol && it.port == base.port
+    }?.fullPath
+
 private val reviewJson = Json { ignoreUnknownKeys = true }
 
-private fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderReview {
+internal fun decodeReviewsPage(element: JsonElement, base: Url): List<ProviderReview> {
+    val items = if (element is JsonArray) {
+        reviewJson.decodeFromJsonElement<List<ProviderReviewResponse>>(element)
+    } else {
+        reviewJson.decodeFromJsonElement<PageResponseProviderReviewResponse>(element).items
+    }
+    return items.mapIndexed { index, dto -> dto.toDomain(index, base) }
+}
+
+internal fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderReview {
     val authorInfo = reviewer ?: customer ?: author
     val resolvedName = listOf(
+        authorInfo?.fullName,
+        authorInfo?.fullNameSnake,
+        authorInfo?.displayName,
+        authorInfo?.displayNameSnake,
+        authorInfo?.name,
         reviewerName,
         reviewerNameSnake,
         reviewerFullName,
@@ -188,11 +203,8 @@ private fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderRevi
         displayName,
         displayNameSnake,
         name,
-        authorInfo?.fullName,
-        authorInfo?.fullNameSnake,
-        authorInfo?.displayName,
-        authorInfo?.displayNameSnake,
-        authorInfo?.name
+        reviewerLabel,
+        reviewerLabelSnake
     ).firstNotNullOfOrNull { it?.trim()?.takeIf { value -> value.isNotEmpty() } }.orEmpty()
 
     val rawPhotoUrl = listOf(

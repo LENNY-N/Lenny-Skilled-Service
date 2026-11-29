@@ -18,6 +18,40 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JobsViewModelTest {
+    @Test fun eligibilityNoticeKeepsInvitationsAndBookingsAndClearsAfterApproval() = runTest {
+        val invitation = request(JobsTab.INVITED, provider = "provider").copy(id = "invite-request")
+        val booking = request(JobsTab.POSTED, provider = "provider")
+            .copy(id = "booked-request", bookingId = "booking-1", status = "CONFIRMED")
+        var approved = false
+        val repository = object : JobsRepository {
+            override fun observeJobs(role: JobsRole, accountId: String) = flow { emit(listOf(invitation)) }
+            override fun observeJobsFeed(role: JobsRole, accountId: String) = flow {
+                emit(org.lenny.project.jobs.domain.model.JobsFeed(listOf(invitation),
+                    if (approved) null else org.lenny.project.jobs.domain.model.JobsVerificationRequirement.UNDER_REVIEW))
+            }
+            override suspend fun getProviderBookings() = listOf(booking)
+        }
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val model = JobsViewModel(repository, JobsRole.PROVIDER, "provider")
+        val collection = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        try {
+            advanceUntilIdle()
+            assertFalse(model.uiState.value.loadFailed)
+            assertEquals(listOf(invitation), model.uiState.value.jobs)
+            assertEquals(listOf(booking), model.uiState.value.bookings)
+            assertEquals(org.lenny.project.jobs.domain.model.JobsVerificationRequirement.UNDER_REVIEW,
+                model.uiState.value.verificationRequirement)
+            approved = true
+            model.onEvent(JobsUiEvent.Retry)
+            advanceUntilIdle()
+            assertNull(model.uiState.value.verificationRequirement)
+        } finally {
+            collection.cancel()
+            model.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun tabSelectionFiltersRequestsAndSurvivesLiveUpdates() = runTest {
         val repository = SessionJobsRepository()
         val invitation = repository.add(request(JobsTab.INVITED, provider = "provider"))
@@ -66,6 +100,65 @@ class JobsViewModelTest {
             model.onEvent(JobsUiEvent.TabSelected(JobsTab.POSTED))
             runCurrent()
             assertEquals(1, effects.size)
+        }
+    }
+
+    @Test fun providerCannotReReviewCustomerAfterFeedbackIsSubmittedAcrossReloads() = runTest {
+        val reviewedBookings = mutableSetOf<String>()
+        var submitCalls = 0
+        val bookingJob = request(JobsTab.POSTED, customer = "cust-1", provider = "prov-1")
+            .copy(id = "req-1", bookingId = "booking-1", status = "COMPLETED")
+        val repository = object : JobsRepository {
+            override fun observeJobs(role: JobsRole, accountId: String) = flow { emit(listOf(bookingJob)) }
+            override suspend fun getProviderBooking(bookingId: String): JobRequest? =
+                bookingJob.takeIf { bookingId == "booking-1" }
+            override suspend fun hasSubmittedCustomerFeedback(bookingId: String): Boolean =
+                bookingId in reviewedBookings
+            override suspend fun submitCustomerFeedback(bookingId: String, rating: Int, comment: String?): Result<Unit> {
+                submitCalls++
+                reviewedBookings += bookingId
+                return Result.success(Unit)
+            }
+        }
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val firstModel = JobsViewModel(repository, JobsRole.PROVIDER, "prov-1", JobsDetailTarget("req-1", null, "booking-1"))
+        val firstCollection = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { firstModel.uiState.collect {} }
+        var reloadedModel: JobsViewModel? = null
+        var reloadedCollection: kotlinx.coroutines.Job? = null
+        try {
+            advanceUntilIdle()
+            assertFalse(firstModel.uiState.value.customerFeedback.isSubmitted)
+
+            firstModel.onEvent(JobsUiEvent.OpenCustomerFeedback)
+            assertTrue(firstModel.uiState.value.customerFeedback.isSheetOpen)
+            firstModel.onEvent(JobsUiEvent.SelectCustomerRating(4))
+            firstModel.onEvent(JobsUiEvent.SubmitCustomerFeedback("booking-1"))
+            advanceUntilIdle()
+
+            assertTrue(firstModel.uiState.value.customerFeedback.isSubmitted)
+            assertFalse(firstModel.uiState.value.customerFeedback.isSheetOpen)
+            assertEquals(1, submitCalls)
+
+            firstModel.onEvent(JobsUiEvent.OpenCustomerFeedback)
+            firstModel.onEvent(JobsUiEvent.SubmitCustomerFeedback("booking-1"))
+            advanceUntilIdle()
+            assertFalse(firstModel.uiState.value.customerFeedback.isSheetOpen)
+            assertEquals(1, submitCalls)
+
+            reloadedModel = JobsViewModel(repository, JobsRole.PROVIDER, "prov-1", JobsDetailTarget("req-1", null, "booking-1"))
+            reloadedCollection = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reloadedModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            assertTrue(reloadedModel.uiState.value.customerFeedback.isSubmitted)
+            reloadedModel.onEvent(JobsUiEvent.OpenCustomerFeedback)
+            assertFalse(reloadedModel.uiState.value.customerFeedback.isSheetOpen)
+        } finally {
+            firstCollection.cancel()
+            reloadedCollection?.cancel()
+            firstModel.viewModelScope.cancel()
+            reloadedModel?.viewModelScope?.cancel()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
         }
     }
 }

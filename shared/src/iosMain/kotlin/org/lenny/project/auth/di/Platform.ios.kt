@@ -104,7 +104,7 @@ actual fun platformModule(baseUrl: String): Module = module {
 
     viewModelOf(::SignUpViewModel)
     viewModelOf(::LoginViewModel)
-    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get(), getOrNull()) }
+    single<CustomerHomeRepository> { CustomerHomeRepositoryImpl(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { CustomerHomeViewModel(get(), get(), getOrNull(), getOrNull()) }
     viewModel { CustomerProfileSetupViewModel(get(), get(), get(), get()) }
     viewModelOf(::AppNavigationViewModel)

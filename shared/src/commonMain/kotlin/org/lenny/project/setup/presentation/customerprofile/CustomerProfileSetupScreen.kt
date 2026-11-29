@@ -5,7 +5,7 @@ import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.setup_continue
 import lenny.shared.generated.resources.setup_customer_profile_setup
 import lenny.shared.generated.resources.setup_profile_details_are_ready
-import lenny.shared.generated.resources.setup_profile_photos_are_optional_and_can_be_updated_anytime_in_account_settings
+import lenny.shared.generated.resources.setup_photo_required
 import lenny.shared.generated.resources.setup_saving_profile
 import lenny.shared.generated.resources.setup_set_up_your_profile
 import lenny.shared.generated.resources.setup_tell_us_a_little_about_yourself_to_get_started
@@ -100,7 +100,7 @@ private fun CustomerProfileSetupContent(
         } else {
             stringResource(Res.string.setup_continue)
         },
-        continueEnabled = state.canContinue,
+        continueEnabled = !state.isInteractionLocked && !state.isLoadingDistricts && !state.districtLoadFailed,
         onContinue = {
             onEvent(
                 CustomerProfileSetupUiEvent.ContinueClicked
@@ -118,6 +118,8 @@ private fun CustomerProfileSetupContent(
 
         PhotoSection(
             photo = state.photo,
+            savedPhoto = state.profilePhotoBytes ?: state.profilePhotoUrl,
+            enabled = !state.isInteractionLocked,
             onPickPhoto = onPickPhoto,
             onTakePhoto = onTakePhoto,
             onRemovePhoto = {
@@ -127,9 +129,13 @@ private fun CustomerProfileSetupContent(
             }
         )
 
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "photo" }, autoScroll = state.issues.firstOrNull()?.field == "photo")
+
         Hint(
-            stringResource(Res.string.setup_profile_photos_are_optional_and_can_be_updated_anytime_in_account_settings)
+            stringResource(Res.string.setup_photo_required)
         )
+
+        org.lenny.project.setup.presentation.SetupIssues(state.issues, autoScroll = state.issues.firstOrNull()?.field !in setOf("fullName", "email", "phone", "serviceAreaId", "preferredLanguage", "photo"))
 
         state.errorResource?.let { message ->
             Text(

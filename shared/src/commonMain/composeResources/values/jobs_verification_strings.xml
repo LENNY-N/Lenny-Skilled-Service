@@ -1,0 +1,10 @@
+<resources>
+    <string name="jobs_verification_review_title">Your verification is under review</string>
+    <string name="jobs_verification_review_message">Your setup is complete. You can browse matching jobs once your verification is approved.</string>
+    <string name="jobs_verification_required_title">Complete verification to access jobs</string>
+    <string name="jobs_verification_required_message">Submit your verification documents to become eligible for matching jobs.</string>
+    <string name="jobs_verification_status_title">Check your verification status</string>
+    <string name="jobs_verification_status_message">Matching jobs are unavailable because your account is not yet eligible. Check your verification status for the next step.</string>
+    <string name="jobs_verification_complete">Complete verification</string>
+    <string name="jobs_verification_view_status">View verification status</string>
+</resources>

@@ -75,7 +75,12 @@ data class ProviderWeeklyAvailability(
 data class ProviderQualification(val title: String, val issuer: String, val awardedYear: Int? = null)
 
 @Serializable
-data class ProviderPreviousWork(val title: String, val description: String, val imageUrl: String? = null)
+data class ProviderPreviousWork(
+    val title: String,
+    val description: String,
+    val imageUrl: String? = null,
+    val protectedPhotoPath: String? = null
+)
 
 @Serializable
 data class ProviderExperienceDraft(
@@ -134,7 +139,8 @@ class ProviderSetupException(
     val reason: Reason,
     val statusCode: Int = 0,
     val errorCode: String? = null,
-    val detail: String? = null
+    val detail: String? = null,
+    val problem: SetupRequestException? = null
 ) : Exception(detail ?: reason.name) {
     enum class Reason { INVALID_INPUT, UNAUTHENTICATED, UNAVAILABLE, SERVER_FAILURE, INVALID_RESPONSE, CONFLICT }
 }

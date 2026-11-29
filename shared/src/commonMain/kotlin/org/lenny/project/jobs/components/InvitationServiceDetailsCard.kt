@@ -3,6 +3,7 @@ package org.lenny.project.jobs.components
 import org.lenny.project.utils.formatDisplayDate
 import org.lenny.project.utils.formatPreferredTime
 import org.lenny.project.utils.localizedOptionLabel
+import org.lenny.project.utils.localizedServiceArea
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,13 +80,13 @@ fun InvitationServiceDetailsCard(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     if (draft.category.isNotBlank()) {
-                        InvitationTag(draft.category)
+                        InvitationTag(localizedOptionLabel(draft.category))
                     }
 
                     draft.tags
                         .filterNot { it.equals(draft.category, ignoreCase = true) }
                         .forEach { tag ->
-                            InvitationTag(tag)
+                            InvitationTag(localizedOptionLabel(tag))
                         }
                 }
 
@@ -154,7 +155,7 @@ fun InvitationServiceDetailsCard(
                 InvitationDetailLine(
                     icon = Res.drawable.main_location_icon,
                     label = stringResource(Res.string.home_service_area),
-                    value = draft.area
+                    value = localizedServiceArea(draft.area)
                 )
 
                 Spacer(Modifier.height(7.dp))

@@ -2,8 +2,10 @@ package org.lenny.project.jobs.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +21,7 @@ import org.lenny.project.jobs.domain.model.*
 import org.lenny.project.jobs.presentation.JobsUiState
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 import org.lenny.project.utils.formatDisplayDate
 import org.lenny.project.utils.formatPreferredTime
 import org.lenny.project.utils.localizedOptionLabel
@@ -32,6 +35,7 @@ internal fun ProviderJobDetailsContent(
     onBack: () -> Unit,
     onLoadImage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = onRetry,
     actions: @Composable (JobRequest) -> Unit = {},
     customerContent: (@Composable (JobRequest) -> Unit)? = null
 ) {
@@ -57,18 +61,32 @@ internal fun ProviderJobDetailsContent(
             }
         }
     ) { padding ->
-        when {
-            state.isLoading -> JobRequestDetailsSkeleton(Modifier.fillMaxSize().padding(padding))
-            state.loadFailed -> JobsLoadError(onRetry, Modifier.fillMaxSize().padding(padding))
-            job == null -> Column(Modifier.fillMaxSize().padding(padding).padding(24.dp)) {
-                Text(stringResource(Res.string.jobs_list_missing), color = secondaryText)
-                TextButton(onClick = onBack) { Text(stringResource(Res.string.jobs_list_back)) }
-            }
+        LennyPullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
+            when {
+                state.isLoading -> JobRequestDetailsSkeleton(Modifier.fillMaxSize())
+                state.loadFailed -> Box(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    JobsLoadError(onRetry, Modifier.fillMaxWidth())
+                }
+                job == null -> Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(stringResource(Res.string.jobs_list_missing), color = secondaryText)
+                    TextButton(onClick = onBack) { Text(stringResource(Res.string.jobs_list_back)) }
+                }
 
-            else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+                else -> LazyColumn(
+                    Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -242,6 +260,7 @@ internal fun ProviderJobDetailsContent(
                 }
             }
         }
+    }
     }
 }
 

@@ -31,10 +31,13 @@ import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiState
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
 import org.lenny.project.jobs.domain.model.MIN_SERVICE_DESCRIPTION_LENGTH
 import org.lenny.project.jobs.domain.model.serviceLocationMapsUrl
+import org.lenny.project.language.domain.AppLanguage
+import org.lenny.project.language.presentation.LocalResourceLocale
 import org.lenny.project.utils.rememberBookingLinkLauncher
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 import org.lenny.project.utils.localizedOptionLabel
+import org.lenny.project.utils.localizedServiceArea
 
 @Composable
 fun ServiceDetailsScreen(
@@ -257,12 +260,26 @@ fun ServiceDetailsContent(
                                 Text(stringResource(Res.string.customer_home_retry))
                             }
                         }
-                        else -> ServiceDropdown(
-                            value = state.category,
-                            options = state.categories.map { it.name },
-                            optionLabel = { localizedOptionLabel(it) },
-                            onChange = { onEvent(ServiceDetailsUiEvent.CategoryChanged(it)) }
-                        )
+                        else -> {
+                            val language = LocalResourceLocale.current
+                            ServiceDropdown(
+                                value = state.category,
+                                options = state.categories.map { it.name },
+                                optionLabel = { optionName ->
+                                    val matched = state.categories.firstOrNull {
+                                        it.name == optionName || it.englishName == optionName
+                                    }
+                                    if (language == AppLanguage.AMHARIC) {
+                                        matched?.amharicName?.takeIf { it.isNotBlank() }
+                                            ?: localizedOptionLabel(optionName)
+                                    } else {
+                                        matched?.englishName?.takeIf { it.isNotBlank() }
+                                            ?: optionName
+                                    }
+                                },
+                                onChange = { onEvent(ServiceDetailsUiEvent.CategoryChanged(it)) }
+                            )
+                        }
                     }
                 }
 
@@ -462,7 +479,7 @@ fun ServiceDetailsContent(
                     )
 
                     Text(
-                        text = state.area,
+                        text = localizedServiceArea(state.area),
                         modifier = Modifier.weight(1f),
                         fontSize = 12.sp,
                         color = text
@@ -635,8 +652,18 @@ internal fun AppDatePickerDialog(
     var selectedDay by remember { mutableStateOf<Int?>(initialParts[2]) }
 
     val monthNames = listOf(
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
+        stringResource(Res.string.home_month_january),
+        stringResource(Res.string.home_month_february),
+        stringResource(Res.string.home_month_march),
+        stringResource(Res.string.home_month_april),
+        stringResource(Res.string.home_month_may),
+        stringResource(Res.string.home_month_june),
+        stringResource(Res.string.home_month_july),
+        stringResource(Res.string.home_month_august),
+        stringResource(Res.string.home_month_september),
+        stringResource(Res.string.home_month_october),
+        stringResource(Res.string.home_month_november),
+        stringResource(Res.string.home_month_december)
     )
 
     val daysInMonth = remember(currentYear, currentMonth) {
@@ -650,7 +677,7 @@ internal fun AppDatePickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Select Preferred Date",
+                text = stringResource(Res.string.home_select_preferred_date),
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 color = text
@@ -697,7 +724,7 @@ internal fun AppDatePickerDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = preset,
+                                    text = localizedOptionLabel(preset),
                                     fontSize = 10.sp,
                                     color = primary,
                                     fontWeight = FontWeight.SemiBold,
@@ -757,7 +784,15 @@ internal fun AppDatePickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val weekdays = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
+                    val weekdays = listOf(
+                        stringResource(Res.string.home_weekday_sun),
+                        stringResource(Res.string.home_weekday_mon),
+                        stringResource(Res.string.home_weekday_tue),
+                        stringResource(Res.string.home_weekday_wed),
+                        stringResource(Res.string.home_weekday_thu),
+                        stringResource(Res.string.home_weekday_fri),
+                        stringResource(Res.string.home_weekday_sat)
+                    )
                     weekdays.forEach { day ->
                         Box(
                             modifier = Modifier.weight(1f),
@@ -839,12 +874,12 @@ internal fun AppDatePickerDialog(
                     onDateSelected("$currentYear-$mm-$dd")
                 }
             ) {
-                Text("Confirm", color = primary, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.home_confirm), color = primary, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = secondaryText)
+                Text(stringResource(Res.string.home_cancel), color = secondaryText)
             }
         },
         containerColor = surface,
@@ -859,12 +894,12 @@ internal fun AppTimePickerDialog(
     onDismiss: () -> Unit
 ) {
     val presetWindows = listOf(
-        "8:00 AM – 11:00 AM" to "Morning (8:00 AM – 11:00 AM)",
-        "11:00 AM – 2:00 PM" to "Midday (11:00 AM – 2:00 PM)",
-        "2:00 PM – 5:00 PM" to "Afternoon (2:00 PM – 5:00 PM)",
-        "5:00 PM – 8:00 PM" to "Evening (5:00 PM – 8:00 PM)",
-        "8:00 AM – 12:00 PM" to "Morning Extended (8:00 AM – 12:00 PM)",
-        "Flexible" to "Flexible / Any Time"
+        "8:00 AM – 11:00 AM" to stringResource(Res.string.home_time_slot_morning),
+        "11:00 AM – 2:00 PM" to stringResource(Res.string.home_time_slot_midday),
+        "2:00 PM – 5:00 PM" to stringResource(Res.string.home_time_slot_afternoon),
+        "5:00 PM – 8:00 PM" to stringResource(Res.string.home_time_slot_evening),
+        "8:00 AM – 12:00 PM" to stringResource(Res.string.home_time_slot_morning_extended),
+        "Flexible" to stringResource(Res.string.home_time_slot_flexible)
     )
 
     var selectedWindow by remember { mutableStateOf(initialTimeWindow) }
@@ -882,7 +917,7 @@ internal fun AppTimePickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Select Time Window",
+                text = stringResource(Res.string.home_select_time_window),
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 color = text
@@ -896,7 +931,7 @@ internal fun AppTimePickerDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Standard Time Slots",
+                    text = stringResource(Res.string.home_standard_time_slots),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = secondaryText
@@ -939,7 +974,7 @@ internal fun AppTimePickerDialog(
                 HorizontalDivider(color = border, modifier = Modifier.padding(vertical = 4.dp))
 
                 Text(
-                    text = "Custom Range",
+                    text = stringResource(Res.string.home_custom_range),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = secondaryText
@@ -951,7 +986,7 @@ internal fun AppTimePickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Start", fontSize = 10.sp, color = secondaryText)
+                        Text(stringResource(Res.string.home_start), fontSize = 10.sp, color = secondaryText)
                         ServiceDropdown(
                             value = startHour,
                             options = hourOptions,
@@ -966,7 +1001,7 @@ internal fun AppTimePickerDialog(
                     Text("–", color = secondaryText, modifier = Modifier.padding(top = 16.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("End", fontSize = 10.sp, color = secondaryText)
+                        Text(stringResource(Res.string.home_end), fontSize = 10.sp, color = secondaryText)
                         ServiceDropdown(
                             value = endHour,
                             options = hourOptions,
@@ -987,12 +1022,12 @@ internal fun AppTimePickerDialog(
                     onTimeWindowSelected(finalWindow)
                 }
             ) {
-                Text("Confirm", color = primary, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.home_confirm), color = primary, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = secondaryText)
+                Text(stringResource(Res.string.home_cancel), color = secondaryText)
             }
         },
         containerColor = surface,
@@ -1011,7 +1046,7 @@ private fun DistrictSelectionDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Select Service Area",
+                text = stringResource(Res.string.home_select_service_area),
                 fontWeight = FontWeight.Bold,
                 fontSize = 17.sp,
                 color = text
@@ -1045,7 +1080,7 @@ private fun DistrictSelectionDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = fullDistrictName,
+                                text = localizedServiceArea(fullDistrictName),
                                 fontSize = 13.sp,
                                 color = if (isSelected) primary else text,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
@@ -1065,7 +1100,7 @@ private fun DistrictSelectionDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = secondaryText)
+                Text(stringResource(Res.string.home_cancel), color = secondaryText)
             }
         },
         containerColor = surface

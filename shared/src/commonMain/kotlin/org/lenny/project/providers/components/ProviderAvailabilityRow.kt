@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,10 +61,11 @@ fun ProviderAvailabilityRow(
         ) {
             Text(
                 text = "${slot.date} · ${slot.time}",
-                fontSize = titleFontSize,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = text,
-                maxLines = 2
+                maxLines = 1,
+              overflow =   TextOverflow.Ellipsis
             )
 
             if (slot.description.isNotBlank()) Text(

@@ -44,9 +44,12 @@ internal class ProviderSetupRepositoryImpl(
         val status = service.getProviderOnboarding().requireSuccess().body<ProviderOnboardingStatusResponse>()
         println(">>> [finishSetup] Onboarding status received from backend: $status")
         check(status.setupComplete) { "Provider setup is incomplete" }
-        appPreferences.clearProviderSetupStep(accountId())
-        appPreferences.setSetupComplete(accountId(), AccountRole.SERVICE_PROVIDER, true)
+//        appPreferences.clearProviderSetupStep(accountId())
+//        appPreferences.setSetupComplete(accountId(), AccountRole.SERVICE_PROVIDER, true)
+
+        appPreferences.completeProviderSetup(accountId())
     }
+
 
     override suspend fun getDistricts(): List<ServiceArea> {
         val cached = districtDao?.getAll()
@@ -92,7 +95,10 @@ internal class ProviderSetupRepositoryImpl(
         if (response.status == HttpStatusCode.NotFound) return null
         val dto = response.requireSuccess().body<ProviderProfileResponse>()
         check(dto.accountId == accountId())
-        return dto.toDomain()
+        return dto.toDomain().let { profile ->
+            if (profile.profilePhotoBytes != null || !profile.profilePhotoUrl.isNullOrBlank()) profile
+            else profile.copy(profilePhotoBytes = loadStoredPhoto())
+        }
     }
 
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile {
@@ -107,6 +113,22 @@ internal class ProviderSetupRepositoryImpl(
 
     override suspend fun uploadProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String) {
         service.uploadProfilePhoto(bytes, fileName, mimeType).requireSuccess()
+    }
+
+    override suspend fun uploadPreviousWork(
+        title: String,
+        description: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): ProviderPreviousWork {
+        val dto = service.uploadPreviousWork(title, description, bytes, fileName, mimeType)
+            .requireSuccess()
+            .body<ProviderWorkSampleDto>()
+        if (dto.imageUrl.isNullOrBlank()) {
+            throw ProviderSetupException(ProviderSetupException.Reason.INVALID_RESPONSE)
+        }
+        return dto.toDomain()
     }
 
     override suspend fun getAvailability(): ProviderWeeklyAvailability {
@@ -131,9 +153,19 @@ internal class ProviderSetupRepositoryImpl(
         }) throw ProviderSetupException(ProviderSetupException.Reason.INVALID_RESPONSE)
     }
 
+    private suspend fun loadStoredPhoto(): ByteArray? {
+        val response = service.downloadProfilePhoto()
+        if (response.status.value == 404) return null
+        response.requireSuccess()
+        val type = response.headers["Content-Type"].orEmpty().substringBefore(';')
+        return if (type.startsWith("image/") || type == "application/octet-stream") {
+            response.body<ByteArray>().takeIf { it.isNotEmpty() }
+        } else null
+    }
+
     private suspend fun HttpResponse.requireSuccess(): HttpResponse {
         if (!status.isSuccess()) {
-            val errorBody = try { bodyAsText() } catch (_: Exception) { "<unable to read body>" }
+            val errorBody = try { bodyAsText() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { "<unable to read body>" }
             println(">>> [ProviderSetup HTTP Error]: status=${status.value} ${status.description}, url=${call.request.url}, body=$errorBody")
             val (errorCode, detail) = try {
                 val element = kotlinx.serialization.json.Json.parseToJsonElement(errorBody)
@@ -152,6 +184,7 @@ internal class ProviderSetupRepositoryImpl(
                     404, 405, 501, 503 -> ProviderSetupException.Reason.UNAVAILABLE
                     else -> ProviderSetupException.Reason.SERVER_FAILURE
                 },
+                problem = org.lenny.project.setup.data.dto.parseSetupApiProblem(status.value, errorBody),
                 statusCode = status.value,
                 errorCode = errorCode,
                 detail = detail

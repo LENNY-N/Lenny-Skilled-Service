@@ -41,6 +41,7 @@ data class ProfileAccountUiState(
 
 sealed interface ProfileAccountUiEvent {
     data object Retry : ProfileAccountUiEvent
+    data object RefreshVerification : ProfileAccountUiEvent
     data class PreferencesChanged(val value: ProfilePreferences) : ProfileAccountUiEvent
     data object SavePreferences : ProfileAccountUiEvent
     data class CategoriesChanged(val ids: Set<String>) : ProfileAccountUiEvent
@@ -116,6 +117,7 @@ class ProfileAccountController(
     fun onEvent(event: ProfileAccountUiEvent) {
         when (event) {
             ProfileAccountUiEvent.Retry -> load()
+            ProfileAccountUiEvent.RefreshVerification -> loadVerification(refresh = true)
             is ProfileAccountUiEvent.PreferencesChanged -> edit({ it.preferences }, { s, v -> s.copy(preferences = v) }, event.value)
             ProfileAccountUiEvent.SavePreferences -> save({ it.preferences }, { s, v -> s.copy(preferences = v) }) {
                 repository.savePreferences(it).also { saved ->
@@ -162,7 +164,7 @@ class ProfileAccountController(
                 }
             }
         }
-        loadSection({ it.verification }, { s, v -> s.copy(verification = v) }) { repository.getVerification(role) }
+        loadVerification()
         if (role == ProfileRole.PROVIDER) {
             loadSection({ it.categories }, { s, v -> s.copy(categories = v) }) {
                 val options = repository.getCategories()
@@ -170,14 +172,18 @@ class ProfileAccountController(
                 state.update { it.copy(categoryOptions = options) }
                 ids
             }
-            loadSection({ it.availability }, { s, v -> s.copy(availability = v) }, repository::getAvailability)
+            loadSection({ it.availability }, { s, v -> s.copy(availability = v) }, get = repository::getAvailability)
         }
     }
 
-    private fun <T> loadSection(select: (ProfileAccountUiState) -> ProfileSection<T>, set: (ProfileAccountUiState, ProfileSection<T>) -> ProfileAccountUiState, get: suspend () -> T) {
+    private fun loadVerification(refresh: Boolean = false) {
+        loadSection({ it.verification }, { s, v -> s.copy(verification = v) }, refresh) { repository.getVerification(role) }
+    }
+
+    private fun <T> loadSection(select: (ProfileAccountUiState) -> ProfileSection<T>, set: (ProfileAccountUiState, ProfileSection<T>) -> ProfileAccountUiState, refresh: Boolean = false, get: suspend () -> T) {
         val current = select(state.value)
         // Retry only failed sections. Never replace an unsaved draft during refresh.
-        if (current.original != null || current.isSaving || current.isLoading) return
+        if ((!refresh && current.original != null) || current.isDirty || current.isSaving || current.isLoading) return
         state.update { set(it, select(it).copy(isLoading = true, error = null)) }
         scope.launch {
             try {
@@ -212,7 +218,7 @@ class ProfileAccountController(
 
     private fun submitDocument(event: ProfileAccountUiEvent.SubmitDocument) {
         val current = state.value.verification
-        val isAllowed = current.original == null || current.original.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED", "PENDING")
+        val isAllowed = current.original == null || current.original.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")
         if (current.isLoading || current.isSaving || !isAllowed) return
         state.update { it.copy(verification = it.verification.copy(isSaving = true, error = null)) }
         scope.launch {

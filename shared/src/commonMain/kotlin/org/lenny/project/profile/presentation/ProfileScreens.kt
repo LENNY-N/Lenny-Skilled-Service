@@ -5,8 +5,10 @@ package org.lenny.project.profile.presentation
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +32,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.profile.components.ProfileAvailabilityBottomSheet
 import org.lenny.project.profile.components.ProfileScreenSkeleton
 import org.lenny.project.profile.components.SmallLabel
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 import org.lenny.project.utils.components.ShimmerBox
 import org.lenny.project.utils.components.ShimmerCircle
 
@@ -40,6 +43,7 @@ fun CustomerEditProfileScreen(
     onUnavailable: () -> Unit,
     registerLeaveGuard: (((() -> Unit) -> Unit)?) -> Unit,
     onSaved: suspend () -> Unit,
+    onOpenSettings: () -> Unit = {},
     viewModel: CustomerProfileViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,12 +95,17 @@ fun CustomerEditProfileScreen(
         }
         Box(Modifier.fillMaxSize()) {
             if (state.isLoading && state.original == null) ProfileScreenSkeleton()
-            else if (state.original == null) ProfileLoadError(state.error) {
-                viewModel.onEvent(
-                    CustomerProfileUiEvent.Retry
-                )
-            }
-            else CustomerEditProfileContent(
+            else LennyPullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { viewModel.onEvent(CustomerProfileUiEvent.Refresh) },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (state.original == null) ProfileLoadError(state.error) {
+                    viewModel.onEvent(
+                        CustomerProfileUiEvent.Retry
+                    )
+                }
+                else CustomerEditProfileContent(
                 profile = state.draft,
                 onDraftChanged = { viewModel.onEvent(CustomerProfileUiEvent.DraftChanged(it)) },
                 onSave = { viewModel.onEvent(CustomerProfileUiEvent.Save) },
@@ -107,6 +116,7 @@ fun CustomerEditProfileScreen(
                 hasUnsavedChanges = state.hasUnsavedChanges,
                 fieldErrors = state.fieldErrors,
                 isAvatarLoading = isCustomerAvatarLoading,
+                onSettingsClick = { requestLeave(onOpenSettings) },
                 locationContent = {
                     var expanded by remember { mutableStateOf(false) }
                     SmallLabel(stringResource(Res.string.edit_profile_location))
@@ -143,13 +153,11 @@ fun CustomerEditProfileScreen(
                     ProfileAccountContent(
                         accountState,
                         viewModel.account,
-                        onUnavailable,
-                        { requestLeave(onLogout) },
-                        onLogout,
                         onSaved
                     )
                 }
             )
+            }
         }
     }
     pendingPhotoFile?.let { file ->
@@ -175,6 +183,7 @@ fun ProviderEditProfileScreen(
     onUnavailable: () -> Unit,
     registerLeaveGuard: (((() -> Unit) -> Unit)?) -> Unit,
     onSaved: suspend () -> Unit,
+    onOpenSettings: () -> Unit = {},
     viewModel: ProviderProfileViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -244,12 +253,17 @@ fun ProviderEditProfileScreen(
     ) { requestLeave ->
         Box(Modifier.fillMaxSize()) {
             if (state.isLoading && state.original == null) ProfileScreenSkeleton()
-            else if (state.original == null) ProfileLoadError(state.error) {
-                viewModel.onEvent(
-                    ProviderProfileUiEvent.Retry
-                )
-            }
-            else ProviderEditProfileContent(
+            else LennyPullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { viewModel.onEvent(ProviderProfileUiEvent.Refresh) },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (state.original == null) ProfileLoadError(state.error) {
+                    viewModel.onEvent(
+                        ProviderProfileUiEvent.Retry
+                    )
+                }
+                else ProviderEditProfileContent(
                 profile = state.draft,
                 onDraftChanged = { viewModel.onEvent(ProviderProfileUiEvent.DraftChanged(it)) },
                 onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
@@ -293,20 +307,20 @@ fun ProviderEditProfileScreen(
                 isAvatarLoading = isProviderAvatarLoading,
                 isDetailsLoading = state.isLoadingDetails,
                 isAvailabilityLoading = accountState.availability.isLoading && accountState.availability.original == null,
-                isVerificationLoading = accountState.verification.isLoading && accountState.verification.original == null,
+                isVerificationLoading = accountState.verification.original == null && accountState.verification.error == null,
+                verificationError = accountState.verification.error?.let { stringResource(it.resource()) },
+                onSettingsClick = { requestLeave(onOpenSettings) },
                 categoryContent = { ProfileCategoriesContent(accountState, viewModel.account) },
                 accountContent = {
                     ProfileAccountContent(
                         accountState,
                         viewModel.account,
-                        onUnavailable,
-                        { requestLeave(onLogout) },
-                        onLogout,
                         onSaved
                     )
                 },
                 avatar = if (showProviderAvatar) avatar else null
             )
+            }
         }
     }
     if (showAvailability) {
@@ -409,7 +423,11 @@ private fun ProfilePhotoPreviewDialog(
 
 @Composable
 private fun ProfileLoadError(error: ProfileError?, onRetry: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         ProfileFieldError(error ?: ProfileError.LOAD_FAILED)
         Button(onClick = onRetry) { Text(stringResource(Res.string.profile_retry)) }
     }

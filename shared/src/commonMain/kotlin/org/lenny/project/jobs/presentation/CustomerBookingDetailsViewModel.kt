@@ -22,6 +22,7 @@ import org.lenny.project.providers.domain.repository.ProvidersRepository
 
 data class CustomerBookingDetailsUiState(
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val loadFailed: Boolean = false,
     val booking: CustomerBookingDetailsData? = null,
     val feedback: BookingFeedbackUiState = BookingFeedbackUiState(),
@@ -32,6 +33,7 @@ data class CustomerBookingDetailsUiState(
 )
 
 sealed interface CustomerBookingDetailsUiEvent {
+    data object Refresh : CustomerBookingDetailsUiEvent
     data object OpenFeedback : CustomerBookingDetailsUiEvent
     data object DismissFeedback : CustomerBookingDetailsUiEvent
     data class SelectRating(val rating: Int) : CustomerBookingDetailsUiEvent
@@ -68,6 +70,9 @@ class CustomerBookingDetailsViewModel(
 
     fun load(bookingId: String) {
         if (currentBookingId == bookingId && (_state.value.booking != null || loadJob?.isActive == true)) return
+        if (currentBookingId != bookingId) {
+            _state.update { it.copy(feedback = BookingFeedbackUiState()) }
+        }
         currentBookingId = bookingId
         fetch(bookingId)
     }
@@ -78,8 +83,16 @@ class CustomerBookingDetailsViewModel(
         fetch(id)
     }
 
+    private fun refreshFromPull() {
+        val id = currentBookingId ?: return
+        if (_state.value.isRefreshing || _state.value.isActionLoading || loadJob?.isActive == true) return
+        _state.update { it.copy(isRefreshing = true) }
+        fetch(id, isPullRefresh = true)
+    }
+
     fun onEvent(event: CustomerBookingDetailsUiEvent) {
         when (event) {
+            CustomerBookingDetailsUiEvent.Refresh -> refreshFromPull()
             CustomerBookingDetailsUiEvent.OpenFeedback -> _state.update {
                 if (it.feedback.isSubmitted) it
                 else it.copy(feedback = it.feedback.copy(isSheetOpen = true, errorReason = null))
@@ -187,7 +200,7 @@ class CustomerBookingDetailsViewModel(
         }
     }
 
-    private fun fetch(bookingId: String) {
+    private fun fetch(bookingId: String, isPullRefresh: Boolean = false) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             if (_state.value.booking == null) {
@@ -198,7 +211,17 @@ class CustomerBookingDetailsViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                _state.update { it.copy(isLoading = false, loadFailed = _state.value.booking == null) }
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        loadFailed = _state.value.booking == null
+                    )
+                }
+            } finally {
+                if (isPullRefresh) {
+                    _state.update { it.copy(isRefreshing = false) }
+                }
             }
         }
     }
@@ -206,7 +229,7 @@ class CustomerBookingDetailsViewModel(
     private suspend fun fetchSync(bookingId: String) {
         val booking = jobsRepository.getCustomerBooking(bookingId)
         if (booking == null) {
-            _state.update { it.copy(isLoading = false, loadFailed = false, booking = null) }
+            _state.update { it.copy(isLoading = false, isRefreshing = false, loadFailed = false, booking = null) }
             return
         }
         val provider = booking.providerId.takeIf(String::isNotBlank)?.let { providerId ->
@@ -218,11 +241,14 @@ class CustomerBookingDetailsViewModel(
                 null
             }
         }
+        val alreadyReviewed = jobsRepository.hasSubmittedProviderFeedback(bookingId)
         _state.update {
             it.copy(
                 isLoading = false,
+                isRefreshing = false,
                 loadFailed = false,
-                booking = booking.toDetailsData(provider)
+                booking = booking.toDetailsData(provider),
+                feedback = it.feedback.copy(isSubmitted = it.feedback.isSubmitted || alreadyReviewed)
             )
         }
     }

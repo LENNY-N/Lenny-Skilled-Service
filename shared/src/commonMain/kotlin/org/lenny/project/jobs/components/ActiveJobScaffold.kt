@@ -84,6 +84,7 @@ import org.lenny.project.home.components.ActiveJobCard
 import org.lenny.project.home.components.IconText
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 
 @Composable
 fun ActiveJobScaffold(
@@ -123,6 +124,8 @@ fun ActiveJobScaffold(
     statusLabelOverride: String? = null,
     isWaitingForConfirmation: Boolean = false,
     bottomBarContent: (@Composable () -> Unit)? = null,
+    isRefreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
 
     // Bottom navigation callback
     onBottomNavigation: (String) -> Unit = {}
@@ -202,19 +205,17 @@ fun ActiveJobScaffold(
             }
         }
     ) { padding ->
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = 10.dp,
-                bottom = 20.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        val listContent: @Composable () -> Unit = {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 10.dp,
+                    bottom = 20.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
 
             // Job title and status
             item {
@@ -337,6 +338,22 @@ fun ActiveJobScaffold(
                 }
             }
         }
+    }
+
+        if (onRefresh != null) {
+            LennyPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize().padding(padding)
+            ) {
+                listContent()
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                listContent()
+            }
+        }
+
     }
 }
 

@@ -22,7 +22,7 @@
     <string name="edit_profile_available_working_hours">የሚገኙበት የሥራ ሰዓት</string>
     <string name="edit_profile_active_service">ንቁ አገልግሎት</string>
     <string name="edit_profile_expand_symbol">⌄</string>
-    <string name="edit_profile_replace_re_upload">ይተኩ / እንደገና ይጫኑ</string>
+    <string name="edit_profile_replace_re_upload">እንደገና ያስገቡ</string>
     <string name="edit_profile_documents_portfolio">ሰነዶችና የሥራ ማሳያ</string>
     <string name="edit_profile_verification_status">የማረጋገጫ ሁኔታ</string>
     <string name="edit_profile_verified_member">የተረጋገጠ አባል</string>
@@ -65,10 +65,10 @@
     <string name="edit_profile_end_current_session">የአሁኑን ክፍለ ጊዜ ያቁሙ</string>
     <string name="edit_profile_delete_account">መለያ ሰርዝ</string>
     <string name="edit_profile_delete_account_hint">መለያዎን በቋሚነት ይሰርዙ</string>
-    <string name="profile_delete_account_title">መለያ ሰርዝ</string>
-    <string name="profile_delete_account_body">መለያዎን በቋሚነት መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት? ይህን እርምጃ መመለስ አይቻልም።</string>
-    <string name="profile_delete_account_confirm">ሰርዝ</string>
-    <string name="profile_delete_account_cancel">ተው</string>
+    <string name="profile_delete_account_title">እርግጠኛ ነዎት?</string>
+    <string name="profile_delete_account_body">አንዴ ከተሰረዘ ሁሉም ውሂብዎ በቋሚነት ይሰረዛል።</string>
+    <string name="profile_delete_account_confirm">አዎ</string>
+    <string name="profile_delete_account_cancel">አይ</string>
     <string name="profile_delete_account_deleting">መለያ በመሰረዝ ላይ…</string>
     <string name="profile_delete_account_failed">መለያዎን መሰረዝ አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
 </resources>

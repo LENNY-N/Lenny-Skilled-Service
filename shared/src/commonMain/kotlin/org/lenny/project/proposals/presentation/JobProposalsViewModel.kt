@@ -16,6 +16,7 @@ import org.lenny.project.jobs.domain.model.BookingWindow
 import org.lenny.project.jobs.domain.model.JobProposal
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.domain.model.MarketplaceApiException
 import org.lenny.project.jobs.domain.model.ProposalInput
 import org.lenny.project.jobs.domain.model.bookingWindow
@@ -114,30 +115,69 @@ internal class JobProposalsViewModel(
                     target.requestId in repository.getSubmittedConflictRequestIds()
                 val proposals = if (job != null && target.role == JobsRole.CUSTOMER) {
                     val providerDetails = mutableMapOf<String, org.lenny.project.home.Provider>()
-                    phase = "proposals"
-                    repository.getProposals(job.id).map { proposal ->
-                        phase = "provider"
-                        val provider = providerDetails[proposal.providerId] ?: providers.getProvider(proposal.providerId)
-                            .getOrThrow().also { providerDetails[proposal.providerId] = it }
-                        Proposal(
-                            id = proposal.id,
-                            provider = provider,
-                            jobTitle = job.title,
-                            expectedTimeline = proposal.expectedTimeline,
-                            providerMessage = proposal.providerMessage,
-                            additionalConditions = proposal.conditions.orEmpty(),
-                            jobLocation = job.location,
-                            jobCategory = job.category,
-                            scopeDescription = job.description,
-                            budget = listOf(job.budgetMin, job.budgetMax).filter { it.isNotBlank() }.joinToString(" - "),
-                            receivedAt = proposal.createdAt,
-                            postedTimeAgo = "",
-                            priceText = proposal.proposedPrice.roundToLong().toString(),
-                            canAccept = proposal.status in setOf("PENDING", "SUBMITTED") &&
-                                job.acceptsProposals,
-                            isOpenForProposals = job.status == "OPEN"
-                        )
+                    val targetRequests = mutableListOf(job)
+                    if (job.kind == JobsTab.INVITED) {
+                        val siblings = try {
+                            val inactiveStatuses = setOf("CANCELLED", "CANCELED", "DECLINED", "WITHDRAWN", "EXPIRED")
+                            repository.getCustomerRequests().filter {
+                                it.id != job.id &&
+                                    it.kind == JobsTab.INVITED &&
+                                    it.categoryId == job.categoryId &&
+                                    it.preferredDate == job.preferredDate &&
+                                    it.title.trim() == job.title.trim() &&
+                                    it.description.trim() == job.description.trim() &&
+                                    it.location.trim() == job.location.trim() &&
+                                    it.budgetMin == job.budgetMin &&
+                                    it.budgetMax == job.budgetMax &&
+                                    it.status.uppercase() !in inactiveStatuses &&
+                                    it.invitationStatus?.uppercase() !in inactiveStatuses
+                            }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                        targetRequests += siblings
                     }
+                    phase = "proposals"
+                    targetRequests.flatMap { req ->
+                        val reqProposals = if (req.id == job.id) {
+                            repository.getProposals(req.id)
+                        } else {
+                            try {
+                                repository.getProposals(req.id)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        }
+                        reqProposals.map { proposal ->
+                            phase = "provider"
+                            val provider = providerDetails[proposal.providerId] ?: providers.getProvider(proposal.providerId)
+                                .getOrThrow().also { providerDetails[proposal.providerId] = it }
+                            val ownerRequestId = proposal.requestId.ifBlank { req.id }
+                            Proposal(
+                                id = proposal.id,
+                                provider = provider,
+                                jobTitle = req.title,
+                                expectedTimeline = proposal.expectedTimeline,
+                                providerMessage = proposal.providerMessage,
+                                additionalConditions = proposal.conditions.orEmpty(),
+                                jobLocation = req.location,
+                                jobCategory = req.category,
+                                scopeDescription = req.description,
+                                budget = listOf(req.budgetMin, req.budgetMax).filter { it.isNotBlank() }.joinToString(" - "),
+                                receivedAt = proposal.createdAt,
+                                postedTimeAgo = "",
+                                priceText = proposal.proposedPrice.roundToLong().toString(),
+                                canAccept = proposal.status in setOf("PENDING", "SUBMITTED") &&
+                                    req.acceptsProposals,
+                                isOpenForProposals = req.status == "OPEN",
+                                requestId = ownerRequestId
+                            )
+                        }
+                    }.distinctBy { it.id }
                 } else emptyList()
                 val preferredTimes = job?.timeWindow?.let(::parsePreferredTimeWindow)
                 state.update {

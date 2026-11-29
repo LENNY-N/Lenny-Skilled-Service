@@ -17,6 +17,7 @@ import org.lenny.project.jobs.components.toFeedbackErrorReason
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobRequest
+import org.lenny.project.jobs.domain.model.JobsFeed
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.model.canCancelPosting
 import org.lenny.project.providers.domain.repository.ProvidersRepository
@@ -43,14 +44,16 @@ class JobsViewModel(
     val effects = effectChannel.receiveAsFlow()
 
     private var hasLoadedOnce = false
+    private var lastLoadedState: JobsUiState? = null
 
     private val requests = retries.flatMapLatest {
         flow {
             if (!hasLoadedOnce) emit(JobsUiState())
-            val source = if (detail == null) repository.observeJobs(role, accountId)
-            else flow { emit(listOfNotNull(if (detail.bookingId != null) repository.getProviderBooking(detail.bookingId)
-                else repository.getRequest(detail.requestId, role, detail.invitationId))) }
-            emitAll(source.map { jobs ->
+            val source = if (detail == null) repository.observeJobsFeed(role, accountId)
+            else flow { emit(JobsFeed(listOfNotNull(if (detail.bookingId != null) repository.getProviderBooking(detail.bookingId)
+                else repository.getRequest(detail.requestId, role, detail.invitationId)))) }
+            emitAll(source.map { feed ->
+                val jobs = feed.jobs
                 var bookingsFailed = false
                 val bookings = if (detail == null && accountId.isNotBlank()) try {
                     when (role) {
@@ -73,14 +76,31 @@ class JobsViewModel(
                 if (role == JobsRole.PROVIDER && customersRepository != null) {
                     loadCustomers((jobs + bookings).map { CustomerProfileTarget(it.id, it.invitationId) }.distinct())
                 }
+                val alreadyReviewed = detail?.bookingId?.let { id ->
+                    role == JobsRole.PROVIDER && repository.hasSubmittedCustomerFeedback(id)
+                } == true
                 hasLoadedOnce = true
+                updateState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        customerFeedback = if (alreadyReviewed) {
+                            it.customerFeedback.copy(isSubmitted = true, isSheetOpen = false)
+                        } else {
+                            it.customerFeedback
+                        }
+                    )
+                }
                 JobsUiState(jobs = jobs, bookings = bookings, bookingsFailed = bookingsFailed,
+                    verificationRequirement = feed.verificationRequirement,
                     isLoading = false, providers = profiles, providerFailures = failures,
-                    submittedProposals = submitted, submittedRequestIds = submittedIds)
+                    submittedProposals = submitted, submittedRequestIds = submittedIds).also {
+                    lastLoadedState = it
+                }
             })
         }.catch { error ->
             if (error is CancellationException) throw error
-            emit(JobsUiState(isLoading = false, loadFailed = true))
+            updateState.update { it.copy(isRefreshing = false) }
+            emit(lastLoadedState ?: JobsUiState(isLoading = false, loadFailed = true))
         }
     }
 
@@ -89,6 +109,7 @@ class JobsViewModel(
             selectedTab = tab,
             customerTab = custTab,
             providerTab = providerSelection,
+            isRefreshing = update.isRefreshing,
             isUpdating = update.isUpdating,
             updateFailed = update.updateFailed,
             images = update.images,
@@ -108,6 +129,11 @@ class JobsViewModel(
                 }
             is JobsUiEvent.LoadImage -> loadImage(event.attachmentId)
             JobsUiEvent.Retry -> retries.update { it + 1 }
+            JobsUiEvent.Refresh -> {
+                if (updateState.value.isRefreshing || updateState.value.isUpdating) return
+                updateState.update { it.copy(isRefreshing = true) }
+                retries.update { it + 1 }
+            }
             JobsUiEvent.CancelRequest -> {
                 val job = uiState.value.jobs.firstOrNull() ?: return
                 if (detail != null && role == JobsRole.CUSTOMER && (job.isPendingInvitation || job.canCancelPosting)) {

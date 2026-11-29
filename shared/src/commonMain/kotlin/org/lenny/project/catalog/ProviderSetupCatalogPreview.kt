@@ -71,6 +71,16 @@ internal class CatalogProviderSetupRepository(private val step: ProviderSetupSte
         this.profile = profile; return profile
     }
     override suspend fun uploadProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String) = Unit
+    override suspend fun uploadPreviousWork(
+        title: String,
+        description: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): ProviderPreviousWork {
+        TODO("Not yet implemented")
+    }
+
     override suspend fun getAvailability() = availability
     override suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability {
         this.availability = availability; return availability

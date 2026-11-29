@@ -92,6 +92,7 @@ class CustomerProfileViewModel(
             }
 
             CustomerProfileUiEvent.Retry -> if (!state.value.isSaving && !state.value.hasUnsavedChanges) load()
+            CustomerProfileUiEvent.Refresh -> refresh()
             CustomerProfileUiEvent.Discard -> state.value.original?.let { original ->
                 state.update {
                     it.copy(
@@ -105,12 +106,19 @@ class CustomerProfileViewModel(
     }
 
     private var loading = false
-    private fun load() {
+    private fun refresh() {
+        if (loading || state.value.isSaving || account.currentState.isBusy) return
+        account.onEvent(ProfileAccountUiEvent.Retry)
+        load(isPullRefresh = true)
+    }
+
+    private fun load(isPullRefresh: Boolean = false) {
         if (loading) return
         loading = true
         state.update {
             it.copy(
                 isLoading = it.original == null,
+                isRefreshing = isPullRefresh,
                 isLoadingDetails = true,
                 error = if (it.original == null) null else it.error
             )
@@ -128,6 +136,7 @@ class CustomerProfileViewModel(
                         draft = newDraft,
                         districts = districts,
                         isLoading = false,
+                        isRefreshing = false,
                         isLoadingDetails = false,
                         error = null
                     )
@@ -136,11 +145,12 @@ class CustomerProfileViewModel(
                 throw e
             } catch (e: Exception) {
                 state.update {
-                    if (it.original == null) it.copy(isLoading = false, isLoadingDetails = false, error = e.profileError())
-                    else it.copy(isLoadingDetails = false)
+                    if (it.original == null) it.copy(isLoading = false, isRefreshing = false, isLoadingDetails = false, error = e.profileError())
+                    else it.copy(isRefreshing = false, isLoadingDetails = false)
                 }
             } finally {
                 loading = false
+                if (isPullRefresh) state.update { it.copy(isRefreshing = false) }
             }
         }
     }

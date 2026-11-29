@@ -34,7 +34,7 @@
     <string name="jobs_this_location_is_only_shared_between_you_and_the_confirmed_service_provider">ይህ ቦታ የሚጋራው በእርስዎና በተረጋገጠው አገልግሎት ሰጪ መካከል ብቻ ነው።</string>
     <string name="jobs_need_to_make_changes_cancel_job">ለውጥ ይፈልጋሉ? ሥራውን ይሰርዙ</string>
     <string name="jobs_success">ተሳክቷል</string>
-    <string name="jobs_active">ንቁ</string>
+    <string name="jobs_active">በሂደት ላይ</string>
     <string name="jobs_attached_media">የተያያዙ ሚዲያዎች</string>
     <string name="jobs_tap_to_expand">ለማስፋት ይጫኑ</string>
     <string name="jobs_message_to_provider_optional">ለአገልግሎት ሰጪው መልእክት — አማራጭ</string>

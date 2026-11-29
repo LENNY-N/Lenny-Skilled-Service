@@ -30,6 +30,7 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import lenny.shared.generated.resources.Res
@@ -69,6 +70,7 @@ import org.lenny.project.jobs.LoadProvider
 import org.lenny.project.jobs.MarketplaceLoadState
 import org.lenny.project.jobs.MarketplacePage
 import org.lenny.project.jobs.PostingFeeScreen
+import org.lenny.project.jobs.PostingFeeTransferScreen
 import org.lenny.project.jobs.PostingFeedback
 import org.lenny.project.proposals.BookingScheduleScreen
 import org.lenny.project.proposals.ProposalSubmissionScreen
@@ -79,6 +81,7 @@ import lenny.shared.generated.resources.*
 import org.lenny.project.navigation.appNavigation.HomeStartDestination
 import org.lenny.project.profile.presentation.CustomerEditProfileScreen
 import org.lenny.project.profile.presentation.ProviderEditProfileScreen
+import org.lenny.project.profile.presentation.SettingsScreen
 import org.lenny.project.proposals.AcceptedProposalDetails
 import org.lenny.project.proposals.ProposalAcceptedScreen
 import org.lenny.project.proposals.ProposalDetailsScreen
@@ -221,6 +224,10 @@ fun HomeNavigation(
     var isFindProviderFlow by remember {
         mutableStateOf(false)
     }
+    var invitedProviderIds by remember {
+        mutableStateOf(emptySet<String>())
+    }
+    val jobsRepository: org.lenny.project.jobs.domain.repository.JobsRepository = koinInject()
 
     Scaffold(
         modifier = modifier,
@@ -316,6 +323,15 @@ fun HomeNavigation(
 
                 val state by setupViewModel.uiState
                     .collectAsStateWithLifecycle()
+                LaunchedEffect(state.isLoading, state.hasUploadedPhoto) {
+                    if (!state.isLoading && !state.hasUploadedPhoto) {
+                        setupViewModel.editProfile()
+                        navController.navigate(CustomerProfileSetup) {
+                            popUpTo<CustomerIdUpload> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
                 LaunchedEffect(state.verificationSubmitted) {
                     if (state.verificationSubmitted) {
                         onSetupComplete()
@@ -365,23 +381,18 @@ fun HomeNavigation(
                     },
 
                     onBack = {
-                        setupViewModel.skipIdUpload {
-                            onSetupComplete()
+                        setupViewModel.editProfile()
+                        navController.navigate(CustomerProfileSetup) {
+                            popUpTo<CustomerIdUpload> { inclusive = true }
+                            launchSingleTop = true
                         }
                     },
+                    onSubmit = { setupViewModel.submitVerification() },
 
-                    onSubmit = {
-                        setupViewModel.submitVerification()
-                    },
-
-                    onSkip = {
-                        setupViewModel.skipIdUpload {
-                            onSetupComplete()
-                        }
-                    },
-
-                    isSubmitting = state.isSubmittingVerification,
-                    errorMessage = state.verificationError?.let { stringResource(it) },
+                    isSubmitting = state.isLoading || state.isSubmittingVerification,
+                    errorMessage = state.verificationIssues.map { org.lenny.project.setup.presentation.setupIssueText(it) }
+                        .takeIf { it.isNotEmpty() }?.joinToString("\n")
+                        ?: state.verificationError?.let { stringResource(it) },
                 )
             }
 
@@ -420,11 +431,13 @@ fun HomeNavigation(
                         CustomerHomeNavigation.Logout -> onLogout()
                         CustomerHomeNavigation.PostJob -> {
                             jobDraft = JobDraft()
+                            invitedProviderIds = emptySet()
                             isFindProviderFlow = false
                             showStartJobSheet = true
                         }
                         CustomerHomeNavigation.FindProvider -> {
                             jobDraft = JobDraft()
+                            invitedProviderIds = emptySet()
                             isFindProviderFlow = true
                             showStartJobSheet = true
                         }
@@ -439,6 +452,7 @@ fun HomeNavigation(
                         }
                         is CustomerHomeNavigation.OpenCategory -> {
                             jobDraft = JobDraft(category = navigation.name, categoryId = navigation.categoryId)
+                            invitedProviderIds = emptySet()
                             isFindProviderFlow = true
                             showStartJobSheet = true
                         }
@@ -495,6 +509,7 @@ fun HomeNavigation(
                 JobsScreen(
                     JobsRole.PROVIDER,
                     model,
+                    onVerificationClick = { navController.navigate(ProviderEditProfile) { launchSingleTop = true } },
                     onBookingClick = { navController.navigate(ProviderBookingDetails(it)) },
                     onJobClick = { navController.navigate(JobRequestDetails(it, isProvider = true)) },
                     onOpenInvitation = { requestId, invitationId ->
@@ -533,7 +548,69 @@ fun HomeNavigation(
                     onReviewProposal = { navController.navigate(ReviewSubmittedProposal(it.id, it.invitationId)) },
                     onPostingFee = { navController.navigate(PostingFeeRoute(it)) },
                     onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) },
-                    onCustomerProfile = { requestId, invitationId -> navController.navigate(CustomerProfileRoute(requestId, invitationId)) }
+                    onCustomerProfile = { requestId, invitationId -> navController.navigate(CustomerProfileRoute(requestId, invitationId)) },
+                    onInviteMore = { job, loadedImages ->
+                        coroutineScope.launch {
+                            val matchingInvitedIds = try {
+                                val accountId = user?.id.orEmpty()
+                                val existing = if (accountId.isNotBlank()) {
+                                    jobsRepository.observeJobs(JobsRole.CUSTOMER, accountId).firstOrNull().orEmpty()
+                                } else emptyList()
+                                val inactiveStatuses = setOf("CANCELLED", "CANCELED", "DECLINED", "WITHDRAWN", "EXPIRED")
+                                existing.filter {
+                                    it.kind == org.lenny.project.jobs.domain.model.JobsTab.INVITED &&
+                                        it.categoryId == job.categoryId &&
+                                        it.preferredDate == job.preferredDate &&
+                                        it.description == job.description &&
+                                        it.status.uppercase() !in inactiveStatuses &&
+                                        it.invitationStatus?.uppercase() !in inactiveStatuses
+                                }.mapNotNull { it.providerId }.toSet()
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                emptySet()
+                            }
+                            val photos = job.attachments
+                                .filter { it.contentType.startsWith("image/") }
+                                .mapIndexedNotNull { index, attachment ->
+                                    val bytes = loadedImages[attachment.id]?.bytes ?: try {
+                                        jobsRepository.loadImage(attachment.id)
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                    bytes?.let {
+                                        JobPhoto(
+                                            id = index + 1,
+                                            label = attachment.filename,
+                                            bytes = it
+                                        )
+                                    }
+                                }
+                            invitedProviderIds = matchingInvitedIds + setOfNotNull(job.providerId)
+                            jobDraft = JobDraft(
+                                description = job.description,
+                                title = job.title,
+                                category = job.category,
+                                categoryId = job.categoryId,
+                                preferredDate = job.preferredDate,
+                                timeWindow = listOfNotNull(job.preferredStartTime, job.preferredEndTime)
+                                    .joinToString(" - ")
+                                    .ifBlank { job.timeWindow },
+                                urgency = job.urgency?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Normal",
+                                budgetMin = job.budgetMin,
+                                budgetMax = job.budgetMax,
+                                area = job.location,
+                                instructions = job.instructions,
+                                photos = photos,
+                                exactLocation = job.exactLocation.orEmpty(),
+                                locationUrl = job.locationUrl
+                            )
+                            isFindProviderFlow = true
+                            navController.navigate(MatchingProviders) { launchSingleTop = true }
+                        }
+                    }
                 )
             }
             composable<CustomerProfileRoute> { entry ->
@@ -546,7 +623,8 @@ fun HomeNavigation(
                     onBack = onBack,
                     onUnavailable = onProfileActionUnavailable,
                     registerLeaveGuard = { profileLeaveHandler = it },
-                    onSaved = { snackbarHostState.showSnackbar(savedMessage) }
+                    onSaved = { snackbarHostState.showSnackbar(savedMessage) },
+                    onOpenSettings = { navController.navigate(ProfileSettings) }
                 )
             }
             composable<ProviderEditProfile> {
@@ -555,6 +633,15 @@ fun HomeNavigation(
                     onBack = onBack,
                     onUnavailable = onProfileActionUnavailable,
                     registerLeaveGuard = { profileLeaveHandler = it },
+                    onSaved = { snackbarHostState.showSnackbar(savedMessage) },
+                    onOpenSettings = { navController.navigate(ProfileSettings) }
+                )
+            }
+            composable<ProfileSettings> {
+                SettingsScreen(
+                    onBack = onBack,
+                    onLogout = onLogout,
+                    onHelp = onProfileActionUnavailable,
                     onSaved = { snackbarHostState.showSnackbar(savedMessage) }
                 )
             }
@@ -627,11 +714,13 @@ fun HomeNavigation(
                 }
                 ProviderHomeScreen(
                     viewModel = model,
+                    onVerificationClick = { navController.navigate(ProviderEditProfile) { launchSingleTop = true } },
                     jobsState = jobsState,
                     onOpenRequest = { request ->
                         navController.navigate(JobRequestDetails(request.id, isProvider = true, invitationId = request.invitationId))
                     },
                     onRetryJobs = { jobs.onEvent(JobsUiEvent.Retry) },
+                    onRefreshJobs = { jobs.onEvent(JobsUiEvent.Refresh) },
                     onNotificationsClick = { navController.navigate(NotificationsRoute) { launchSingleTop = true } },
                     hasUnreadNotifications = hasUnreadNotifications
                 )
@@ -695,11 +784,28 @@ fun HomeNavigation(
             }
             composable<PostingFeeRoute> { entry ->
                 val route = entry.toRoute<PostingFeeRoute>()
-                PostingFeeScreen(route.requestId, onBack = onBack, onPublished = {
-                    navController.navigate(JobPosted(it)) {
-                        popUpTo<PostingFeeRoute> { inclusive = true }
+                PostingFeeScreen(
+                    requestId = route.requestId,
+                    onBack = onBack,
+                    onPayClick = { amount, currency ->
+                        navController.navigate(PostingFeeTransferRoute(route.requestId, amount, currency))
+                    },
+                    onPublished = {
+                        navController.navigate(JobPosted(it)) {
+                            popUpTo<PostingFeeRoute> { inclusive = true }
+                        }
                     }
-                })
+                )
+            }
+            composable<PostingFeeTransferRoute> { entry ->
+                val route = entry.toRoute<PostingFeeTransferRoute>()
+                PostingFeeTransferScreen(
+                    requestId = route.requestId,
+                    amount = route.amount,
+                    currency = route.currency,
+                    onBack = onBack,
+                    onDone = { navController.popBackStack() }
+                )
             }
             composable<JobPosted> { entry ->
                 val route = entry.toRoute<JobPosted>()
@@ -728,6 +834,7 @@ fun HomeNavigation(
             composable<MatchingProviders> {
                 MatchingProvidersScreen(
                     jobDraft = jobDraft,
+                    invitedProviderIds = invitedProviderIds,
                     onProviderClick = { provider ->
                         navController.navigate(
                             ProviderProfile(provider.id, categoryId = jobDraft.categoryId.ifBlank { null })
@@ -739,7 +846,11 @@ fun HomeNavigation(
                         )
                     },
                     onBack = { navController.popBackStack() },
-                    onEditRequest = { navController.popBackStack<ServiceDetails>(inclusive = false) }
+                    onEditRequest = {
+                        if (!navController.popBackStack<ServiceDetails>(inclusive = false)) {
+                            navController.navigate(ServiceDetails) { launchSingleTop = true }
+                        }
+                    }
                 )
             }
             composable<ProviderProfile> { entry ->
@@ -750,6 +861,7 @@ fun HomeNavigation(
                         onBack = onBack,
                         onInvite = { navController.navigate(ReviewInvitation(it.id)) },
                         showInvite = route.allowInvite,
+                        isInvited = route.providerId in invitedProviderIds,
                         categoryId = route.categoryId,
                         upcomingSlots = profile.upcomingSlots,
                         availabilityExpanded = profile.availabilityExpanded,
@@ -773,11 +885,16 @@ fun HomeNavigation(
                     ReviewServiceInvitationScreen(
                         invitation = ServiceInvitation(provider = provider, jobDraft = jobDraft),
                         onBack = onBack,
-                        onEditRequest = { navController.popBackStack<ServiceDetails>(inclusive = false) },
+                        onEditRequest = {
+                        if (!navController.popBackStack<ServiceDetails>(inclusive = false)) {
+                            navController.navigate(ServiceDetails) { launchSingleTop = true }
+                        }
+                    },
                         onViewProvider = { navController.navigate(ProviderProfile(provider.id, allowInvite = false)) },
-                        onSend = { invitation ->
-                            navController.navigate(InvitationSent(invitation.id, jobDraft.title)) {
-                                popUpTo<CustomerHome> { inclusive = false }
+                        onSend = { sentInvitation ->
+                            invitedProviderIds = invitedProviderIds + sentInvitation.provider.id
+                            navController.navigate(InvitationSent(sentInvitation.id, jobDraft.title)) {
+                                popUpTo<MatchingProviders> { inclusive = false }
                             }
                         }
                     )
@@ -790,8 +907,9 @@ fun HomeNavigation(
                     isInvitation = true,
                     onTrackJob = { navController.navigate(JobRequestDetails(route.requestId)) },
                     onPostAnother = {
-                        jobDraft = JobDraft()
-                        navController.popBackStack<CustomerHome>(inclusive = false)
+                        if (!navController.popBackStack<MatchingProviders>(inclusive = false)) {
+                            navController.navigate(MatchingProviders) { launchSingleTop = true }
+                        }
                     }
                 )
             }
@@ -803,9 +921,9 @@ fun HomeNavigation(
                         proposals = state.proposals,
                         job = state.job,
                         onBack = onBack,
-                        onSelectProposal = { navController.navigate(ProposalDetails(route.jobId, it.id)) },
+                        onSelectProposal = { navController.navigate(ProposalDetails(it.requestId.ifBlank { route.jobId }, it.id)) },
                         onViewProfile = { navController.navigate(ProviderProfile(it.id, allowInvite = false)) },
-                        onAcceptProposal = { navController.navigate(BookingSchedule(route.jobId, it.id)) }
+                        onAcceptProposal = { navController.navigate(BookingSchedule(it.requestId.ifBlank { route.jobId }, it.id)) }
                     )
                 }
             }
@@ -818,8 +936,8 @@ fun HomeNavigation(
                             proposal = proposal,
                             onBack = onBack,
                             onViewFullProfile = { navController.navigate(ProviderProfile(it.id, allowInvite = false)) },
-                            onViewJobDetails = { navController.navigate(JobRequestDetails(route.requestId)) },
-                            onAcceptProposal = { navController.navigate(BookingSchedule(route.requestId, it.id)) },
+                            onViewJobDetails = { navController.navigate(JobRequestDetails(proposal.requestId.ifBlank { route.requestId })) },
+                            onAcceptProposal = { navController.navigate(BookingSchedule(it.requestId.ifBlank { route.requestId }, it.id)) },
                             showDecline = false,
                             showMessage = false
                         )
@@ -849,6 +967,39 @@ fun HomeNavigation(
             composable<BookingSchedule> { entry ->
                 val route = entry.toRoute<BookingSchedule>()
                 BookingScheduleScreen(route.requestId, route.proposalId, onBack, onBooked = {
+                    invitedProviderIds = emptySet()
+                    coroutineScope.launch {
+                        try {
+                            val requests = jobsRepository.getCustomerRequests()
+                            val booked = requests.firstOrNull { it.id == route.requestId }
+                            if (booked != null && booked.kind == org.lenny.project.jobs.domain.model.JobsTab.INVITED) {
+                                val terminal = setOf("BOOKED", "CANCELLED", "CANCELED", "COMPLETED", "CLOSED", "DECLINED", "WITHDRAWN", "EXPIRED")
+                                requests.filter {
+                                    it.id != booked.id &&
+                                        it.kind == org.lenny.project.jobs.domain.model.JobsTab.INVITED &&
+                                        it.categoryId == booked.categoryId &&
+                                        it.preferredDate == booked.preferredDate &&
+                                        it.title.trim() == booked.title.trim() &&
+                                        it.description.trim() == booked.description.trim() &&
+                                        it.location.trim() == booked.location.trim() &&
+                                        it.budgetMin == booked.budgetMin &&
+                                        it.budgetMax == booked.budgetMax &&
+                                        it.status.uppercase() !in terminal &&
+                                        it.invitationStatus?.uppercase() !in terminal
+                                }.forEach { other ->
+                                        try {
+                                            jobsRepository.cancelRequest(other.id)
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (_: Exception) {
+                                        }
+                                    }
+                                }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                        }
+                    }
                     navController.navigate(ProposalAccepted(
                         requestId = route.requestId,
                         proposalId = route.proposalId,
@@ -1098,6 +1249,9 @@ data object CustomerEditProfile
 data object ProviderEditProfile
 
 @Serializable
+data object ProfileSettings
+
+@Serializable
 data object DescribeIssue
 
 @Serializable
@@ -1111,6 +1265,9 @@ data class JobPosted(val requestId: String)
 
 @Serializable
 data class PostingFeeRoute(val requestId: String)
+
+@Serializable
+data class PostingFeeTransferRoute(val requestId: String, val amount: Double, val currency: String)
 
 @Serializable
 data object MatchingProviders

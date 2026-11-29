@@ -3,6 +3,8 @@ package org.lenny.project.jobs
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +21,7 @@ import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.presentation.*
 import org.lenny.project.theme.*
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 
 @Composable
 fun JobsScreen(
@@ -28,7 +31,8 @@ fun JobsScreen(
     modifier: Modifier = Modifier,
     onOpenInvitation: ((requestId: String, invitationId: String) -> Unit)? = null,
     onProviderProfile: (String) -> Unit = {},
-    onBookingClick: (String) -> Unit = {}
+    onBookingClick: (String) -> Unit = {},
+    onVerificationClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnBookingClick by rememberUpdatedState(onBookingClick)
@@ -50,7 +54,7 @@ fun JobsScreen(
             }
         }
     }
-    JobsContent(state, role, viewModel::onEvent, modifier, onProviderProfile)
+    JobsContent(state, role, viewModel::onEvent, modifier, onProviderProfile, onVerificationClick)
 }
 
 @Composable
@@ -59,7 +63,8 @@ fun JobsContent(
     role: JobsRole,
     onEvent: (JobsUiEvent) -> Unit,
     modifier: Modifier = Modifier,
-    onProviderProfile: (String) -> Unit = {}
+    onProviderProfile: (String) -> Unit = {},
+    onVerificationClick: () -> Unit = {}
 ) {
     val visibleJobs = if (role == JobsRole.PROVIDER) state.visibleProviderJobs else state.visibleCustomerJobs
     val failed = state.loadFailed ||
@@ -83,45 +88,70 @@ fun JobsContent(
                     counts = CustomerJobsTab.entries.associateWith { state.customerTabCount(it) },
                     onTabSelected = { onEvent(JobsUiEvent.CustomerTabSelected(it)) }
                 )
-            }
-            when {
-                state.isLoading -> LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(3) { JobRequestCardSkeleton() }
+                if (role == JobsRole.PROVIDER && state.verificationRequirement != null &&
+                    state.providerTab == org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING) {
+                    JobsVerificationNotice(state.verificationRequirement, onVerificationClick)
                 }
-                failed -> JobsLoadError({ onEvent(JobsUiEvent.Retry) }, Modifier.weight(1f))
-                visibleJobs.isEmpty() -> if (role == JobsRole.PROVIDER) {
-                    Column(Modifier.fillMaxWidth().weight(1f).padding(24.dp),
-                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(when (state.providerTab) {
-                            org.lenny.project.jobs.domain.model.ProviderJobsTab.ACTIVE -> Res.string.provider_jobs_empty_active
-                            org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING -> Res.string.provider_jobs_empty_pending
-                            org.lenny.project.jobs.domain.model.ProviderJobsTab.HISTORY -> Res.string.provider_jobs_empty_history
-                        }), color = secondaryText)
+            }
+            LennyPullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { onEvent(JobsUiEvent.Refresh) },
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            ) {
+                when {
+                    state.isLoading -> LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(3) { JobRequestCardSkeleton() }
                     }
-                } else JobsEmptyState(state.customerTab, Modifier.weight(1f))
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(visibleJobs, key = { it.bookingId ?: it.id }) { job ->
-                        if (role == JobsRole.CUSTOMER) {
-                            CustomerJobRequestCard(
-                                job,
-                                onClick = { onEvent(JobsUiEvent.JobClicked(job.bookingId ?: job.id)) },
-                                provider = state.providers[job.providerId],
-                                onProviderClick = job.providerId?.let { id -> { onProviderProfile(id) } }
-                            )
-                        } else {
-                            ProviderJobRequestCard(
-                                job = job,
-                                onClick = { onEvent(JobsUiEvent.JobClicked(job.bookingId ?: job.id)) },
-                                customer = state.customers[CustomerProfileTarget(job.id, job.invitationId)]
-                            )
+                    failed -> Box(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        JobsLoadError({ onEvent(JobsUiEvent.Retry) }, Modifier.fillMaxWidth())
+                    }
+                    visibleJobs.isEmpty() -> if (role == JobsRole.PROVIDER) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(stringResource(when (state.providerTab) {
+                                org.lenny.project.jobs.domain.model.ProviderJobsTab.ACTIVE -> Res.string.provider_jobs_empty_active
+                                org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING -> Res.string.provider_jobs_empty_pending
+                                org.lenny.project.jobs.domain.model.ProviderJobsTab.HISTORY -> Res.string.provider_jobs_empty_history
+                            }), color = secondaryText)
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            JobsEmptyState(state.customerTab, Modifier.fillMaxWidth())
+                        }
+                    }
+                    else -> LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(visibleJobs, key = { it.bookingId ?: it.id }) { job ->
+                            if (role == JobsRole.CUSTOMER) {
+                                CustomerJobRequestCard(
+                                    job,
+                                    onClick = { onEvent(JobsUiEvent.JobClicked(job.bookingId ?: job.id)) },
+                                    provider = state.providers[job.providerId],
+                                    onProviderClick = job.providerId?.let { id -> { onProviderProfile(id) } }
+                                )
+                            } else {
+                                ProviderJobRequestCard(
+                                    job = job,
+                                    onClick = { onEvent(JobsUiEvent.JobClicked(job.bookingId ?: job.id)) },
+                                    customer = state.customers[CustomerProfileTarget(job.id, job.invitationId)]
+                                )
+                            }
                         }
                     }
                 }

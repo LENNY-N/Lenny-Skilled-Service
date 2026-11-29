@@ -44,6 +44,7 @@ import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.domain.model.isPendingInvitation
 import org.lenny.project.jobs.presentation.JobsUiState
+import org.lenny.project.utils.components.LennyPullToRefreshBox
 import lenny.shared.generated.resources.*
 
 private val mockProviderJobs = listOf(
@@ -106,8 +107,10 @@ fun ProviderHomeScreen(
     jobsState: JobsUiState? = null,
     onOpenRequest: (JobRequest) -> Unit = {},
     onRetryJobs: () -> Unit = {},
+    onRefreshJobs: () -> Unit = onRetryJobs,
     onNotificationsClick: () -> Unit = {},
-    hasUnreadNotifications: Boolean = false
+    hasUnreadNotifications: Boolean = false,
+    onVerificationClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
@@ -253,11 +256,19 @@ fun ProviderHomeScreen(
             }
 
             // Tab Panels
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            LennyPullToRefreshBox(
+                isRefreshing = state.isRefreshing || (jobsState?.isRefreshing == true),
+                onRefresh = {
+                    onEvent(ProviderHomeUiEvent.Refresh)
+                    onRefreshJobs()
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 when (state.selectedTab) {
                     0, 1 -> {
                         val tab = if (state.selectedTab == 0) JobsTab.POSTED else JobsTab.INVITED
@@ -273,6 +284,11 @@ fun ProviderHomeScreen(
                             }
                             jobsState?.loadFailed == true -> item {
                                 MarketplaceLoadState(loading = false, failed = true, onRetry = onRetryJobs)
+                            }
+                            tab == JobsTab.POSTED && jobsState?.verificationRequirement != null -> item {
+                                org.lenny.project.jobs.components.JobsVerificationNotice(
+                                    jobsState.verificationRequirement, onVerificationClick
+                                )
                             }
                             requests.isEmpty() -> item {
                                 Text(stringResource(if (tab == JobsTab.POSTED) {
@@ -291,6 +307,7 @@ fun ProviderHomeScreen(
                 }
 
                 item { Spacer(Modifier.height(40.dp)) }
+            }
             }
         }
     }

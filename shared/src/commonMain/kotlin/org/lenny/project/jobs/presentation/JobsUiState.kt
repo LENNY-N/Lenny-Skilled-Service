@@ -6,6 +6,7 @@ import org.lenny.project.jobs.components.BookingFeedbackUiState
 import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobProposal
 import org.lenny.project.jobs.domain.model.JobRequest
+import org.lenny.project.jobs.domain.model.JobsVerificationRequirement
 import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.domain.model.ProviderJobsTab
 import org.lenny.project.jobs.domain.model.customerJobsForTab
@@ -19,7 +20,9 @@ data class JobsUiState(
     val bookingsFailed: Boolean = false,
     val jobs: List<JobRequest> = emptyList(),
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val loadFailed: Boolean = false,
+    val verificationRequirement: JobsVerificationRequirement? = null,
     val isUpdating: Boolean = false,
     val updateFailed: Boolean = false,
     val providers: Map<String, org.lenny.project.home.Provider> = emptyMap(),
@@ -53,6 +56,7 @@ sealed interface JobsUiEvent {
     data class CancelBooking(val bookingId: String, val reason: String? = null, val actionPath: String? = null) : JobsUiEvent
     data class LoadImage(val attachmentId: String) : JobsUiEvent
     data object Retry : JobsUiEvent
+    data object Refresh : JobsUiEvent
     data object OpenCustomerFeedback : JobsUiEvent
     data object DismissCustomerFeedback : JobsUiEvent
     data class SelectCustomerRating(val rating: Int) : JobsUiEvent

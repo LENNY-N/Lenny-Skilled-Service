@@ -45,4 +45,8 @@
     <string name="options_lideta">ልደታ</string>
     <string name="options_kolfe_keranio">ኮልፌ ቀራንዮ</string>
     <string name="options_akaki_kality">አቃቂ ቃሊቲ</string>
+    <string name="options_gullele">ጉለሌ</string>
+    <string name="options_addis_ketema">አዲስ ከተማ</string>
+    <string name="options_lemi_kura">ለሚ ኩራ</string>
+    <string name="options_addis_ababa">አዲስ አበባ</string>
 </resources>

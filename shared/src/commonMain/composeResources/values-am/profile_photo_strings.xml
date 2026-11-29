@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="profile_photo_title">የግል ማህደር ፎቶ ያክሉ</string>
-    <string name="profile_photo_customer_hint">አገልግሎት ሰጪዎች ከማን ጋር እንደሚሠሩ እንዲያውቁ ያግዟቸው።</string>
+    <string name="profile_photo_customer_hint">ፊትዎን በግልጽ የሚያሳይ ፎቶ ያስገቡ።</string>
     <string name="profile_photo_description">የግል ማህደር ፎቶ</string>
     <string name="profile_photo_choose">ፎቶ ይጫኑ</string>
     <string name="profile_photo_change">ፎቶ ይቀይሩ</string>

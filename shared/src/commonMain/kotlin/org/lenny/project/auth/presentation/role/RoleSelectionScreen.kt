@@ -21,22 +21,34 @@ import org.lenny.project.theme.background
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.arrow
+import lenny.shared.generated.resources.language_change_description
 import lenny.shared.generated.resources.provider_icon
 import lenny.shared.generated.resources.search_icon
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.auth.components.AuthFooter
+import org.lenny.project.language.presentation.LanguageSelectorDialog
+import org.lenny.project.language.presentation.LanguageSelectorUiEvent
+import org.lenny.project.language.presentation.LanguageSelectorViewModel
+import org.lenny.project.theme.primary
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.text
@@ -47,16 +59,54 @@ fun RoleSelectionScreen(
     onCustomerClick: () -> Unit,
     onProviderClick: () -> Unit,
     onLoginClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    languageViewModel: LanguageSelectorViewModel = koinViewModel()
 ) {
+    val languageState by languageViewModel.uiState.collectAsStateWithLifecycle()
+    val languageCode = languageState.language.language.accountCode
+    val languageDescription = stringResource(Res.string.language_change_description, languageCode)
+    LanguageSelectorDialog(languageState, languageViewModel::onEvent)
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(background)
             .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(90.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(width = 66.dp, height = 50.dp)
+                    .semantics { contentDescription = languageDescription }
+                    .clickable { languageViewModel.onEvent(LanguageSelectorUiEvent.Open) }
+                    .padding(5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = languageCode,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primary
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
 
         Text(
             text = stringResource(Res.string.auth_how_would_you_like_to_use_the_app),

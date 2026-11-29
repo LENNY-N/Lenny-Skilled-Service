@@ -8,10 +8,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.core.db.CategoryDao
@@ -24,7 +28,8 @@ internal class JobsRepositoryImpl(
     private val service: Service,
     private val categoryDao: CategoryDao,
     private val sessionManager: SessionManager? = null,
-    private val submittedProposalsStore: SubmittedProposalsStore = InMemorySubmittedProposalsStore()
+    private val submittedProposalsStore: SubmittedProposalsStore = InMemorySubmittedProposalsStore(),
+    private val submittedFeedbackStore: SubmittedFeedbackStore = InMemorySubmittedFeedbackStore()
 ) : JobsRepository {
     override suspend fun getProviderBookings(): List<JobRequest> {
         val invitations = invitationIdsByRequest()
@@ -162,11 +167,15 @@ internal class JobsRepositoryImpl(
         service.uploadRequestAttachment(requestId, bytes, filename, type).checked()
     }
 
-    override fun observeJobs(role: JobsRole, accountId: String) = flow {
+    override fun observeJobs(role: JobsRole, accountId: String) =
+        observeJobsFeed(role, accountId).map { it.jobs }
+
+    override fun observeJobsFeed(role: JobsRole, accountId: String) = flow {
         if (accountId.isBlank()) {
-            emit(emptyList())
+            emit(JobsFeed(emptyList()))
             return@flow
         }
+        var verificationRequirement: JobsVerificationRequirement? = null
         val jobs = when (role) {
             JobsRole.CUSTOMER -> allPages<CustomerServiceRequestResponse>(service::getCustomerServiceRequests)
                 .map { it.toDomain(accountId) }
@@ -175,12 +184,36 @@ internal class JobsRepositoryImpl(
                     allPages<ProviderInvitationResponse>(service::getProviderInvitations).map { it.toDomain() }
                 }
                 val postings = async {
-                    allPages<ProviderJobResponse>(service::getMatchedJobs).map { it.toDomain() }
+                    try {
+                        allPages<ProviderJobResponse>(service::getMatchedJobs).map { it.toDomain() }
+                    } catch (error: MarketplaceApiException) {
+                        if (error.status !in setOf(403, 409) ||
+                            error.code != "PROVIDER_NOT_MARKETPLACE_ELIGIBLE") throw error
+                        verificationRequirement = providerVerificationRequirement()
+                        emptyList()
+                    }
                 }
                 invitations.await() + postings.await()
             }
         }
-        emit(jobs)
+        emit(JobsFeed(jobs, verificationRequirement))
+    }
+
+    override suspend fun getCustomerRequests(): List<JobRequest> =
+        allPages<CustomerServiceRequestResponse>(service::getCustomerServiceRequests)
+            .map { it.toDomain() }
+
+    private suspend fun providerVerificationRequirement(): JobsVerificationRequirement = try {
+        val status = service.getProviderOnboarding().checked().body<ProviderOnboardingStatusResponse>()
+        when (status.verificationStatus?.uppercase()) {
+            "PENDING", "SUBMITTED", "UNDER_REVIEW", "IN_REVIEW" -> JobsVerificationRequirement.UNDER_REVIEW
+            "NOT_SUBMITTED", "UNVERIFIED", "REJECTED" -> JobsVerificationRequirement.REQUIRED
+            else -> JobsVerificationRequirement.CHECK_STATUS
+        }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        JobsVerificationRequirement.CHECK_STATUS
     }
 
     override suspend fun getRequest(requestId: String, role: JobsRole, invitationId: String?): JobRequest? =
@@ -311,12 +344,13 @@ internal class JobsRepositoryImpl(
 
     override suspend fun getPostingFee(requestId: String): PostingFee =
         service.getPostingFee(requestId).checked().body<PostingFeeResponse>().let {
-            PostingFee(it.amount, it.currency, it.status)
+            PostingFee(it.amount, it.currency, it.status.orEmpty())
         }
 
     override suspend fun startPostingPayment(requestId: String): PostingPayment =
         service.startPostingPayment(requestId).checked().body<PostingPaymentResponse>().let {
-            PostingPayment(it.checkoutUrl?.takeIf { url -> url.startsWith("https://", ignoreCase = true) })
+            val url = it.checkoutUrl ?: it.nextAction?.url
+            PostingPayment(url?.takeIf { candidate -> candidate.startsWith("https://", ignoreCase = true) })
         }
 
     override suspend fun getProposals(requestId: String): List<JobProposal> =
@@ -409,17 +443,23 @@ internal class JobsRepositoryImpl(
         bookingId: String,
         rating: Int,
         comment: String?
-    ): Result<Unit> = submitFeedback(rating, comment) { payload ->
+    ): Result<Unit> = submitFeedback(bookingId, JobsRole.CUSTOMER, rating, comment) { payload ->
         service.submitProviderFeedback(bookingId, payload)
     }
+
+    override suspend fun hasSubmittedProviderFeedback(bookingId: String): Boolean =
+        submittedFeedbackStore.isSubmitted(currentAccountId(), JobsRole.CUSTOMER, bookingId)
 
     override suspend fun submitCustomerFeedback(
         bookingId: String,
         rating: Int,
         comment: String?
-    ): Result<Unit> = submitFeedback(rating, comment) { payload ->
+    ): Result<Unit> = submitFeedback(bookingId, JobsRole.PROVIDER, rating, comment) { payload ->
         service.submitCustomerFeedback(bookingId, payload)
     }
+
+    override suspend fun hasSubmittedCustomerFeedback(bookingId: String): Boolean =
+        submittedFeedbackStore.isSubmitted(currentAccountId(), JobsRole.PROVIDER, bookingId)
 
     override suspend fun startProviderBooking(bookingId: String, actionPath: String?): Result<BookingActionResult> =
         performBookingAction { service.startProviderBooking(bookingId, actionPath) }
@@ -458,6 +498,8 @@ internal class JobsRepositoryImpl(
     }
 
     private suspend inline fun submitFeedback(
+        bookingId: String,
+        role: JobsRole,
         rating: Int,
         comment: String?,
         call: (org.lenny.project.jobs.data.dto.BookingFeedbackRequest) -> HttpResponse
@@ -466,10 +508,14 @@ internal class JobsRepositoryImpl(
         val normalizedComment = comment?.trim()?.takeIf { it.isNotEmpty() }
         return try {
             call(org.lenny.project.jobs.data.dto.BookingFeedbackRequest(rating, normalizedComment)).checked()
+            submittedFeedbackStore.markSubmitted(currentAccountId(), role, bookingId)
             Result.success(Unit)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            if ((error as? MarketplaceApiException)?.status == 409) {
+                submittedFeedbackStore.markSubmitted(currentAccountId(), role, bookingId)
+            }
             Result.failure(error)
         }
     }
@@ -485,13 +531,17 @@ internal class JobsRepositoryImpl(
         providerId = providerId,
         title = title?.trim()?.takeIf { it.isNotBlank() } ?: categoryName(categoryId),
         category = categoryName(categoryId),
+        categoryId = categoryId,
         attachments = attachments.map { RequestAttachment(it.id, it.originalFilename, it.contentType) },
         description = description.orEmpty(),
         location = generalArea,
         preferredDate = preferredDate,
+        preferredStartTime = preferredStartTime,
+        preferredEndTime = preferredEndTime,
         timeWindow = schedule(preferredStartTime, preferredEndTime),
         budgetMin = budgetMin?.toIntString().orEmpty(),
         budgetMax = budgetMax?.toIntString().orEmpty(),
+        urgency = urgency,
         instructions = specialInstructions.orEmpty(),
         status = status,
         invitationStatus = invitationStatus,
@@ -506,13 +556,17 @@ internal class JobsRepositoryImpl(
         customerName = customerName.orEmpty(),
         title = title?.trim()?.takeIf { it.isNotBlank() } ?: categoryName(categoryId),
         category = categoryName(categoryId),
+        categoryId = categoryId,
         attachments = attachments.map { RequestAttachment(it.id, it.originalFilename, it.contentType) },
         description = description.orEmpty(),
         location = generalArea,
         preferredDate = preferredDate,
+        preferredStartTime = preferredStartTime,
+        preferredEndTime = preferredEndTime,
         timeWindow = schedule(preferredStartTime, preferredEndTime),
         budgetMin = budgetMin?.toIntString().orEmpty(),
         budgetMax = budgetMax?.toIntString().orEmpty(),
+        urgency = urgency,
         instructions = specialInstructions.orEmpty(),
         status = invitationStatus,
         invitationId = invitationId,
@@ -529,10 +583,13 @@ internal class JobsRepositoryImpl(
         customerName = customerName.orEmpty(),
         title = title?.trim()?.takeIf { it.isNotBlank() } ?: categoryName(categoryId),
         category = categoryName(categoryId),
+        categoryId = categoryId,
         attachments = attachments.map { RequestAttachment(it.id, it.originalFilename, it.contentType) },
         description = description.orEmpty(),
         location = generalArea,
         preferredDate = preferredDate,
+        preferredStartTime = preferredStartTime,
+        preferredEndTime = preferredEndTime,
         timeWindow = schedule(preferredStartTime, preferredEndTime),
         budgetMin = budgetMin?.toIntString().orEmpty(),
         budgetMax = budgetMax?.toIntString().orEmpty(),
@@ -547,8 +604,15 @@ internal class JobsRepositoryImpl(
 
     private fun schedule(start: String?, end: String?): String = listOfNotNull(start, end).joinToString(" - ")
 
-    private fun HttpResponse.checked(): HttpResponse {
-        if (!status.isSuccess()) throw MarketplaceApiException(status.value)
+    private suspend fun HttpResponse.checked(): HttpResponse {
+        if (!status.isSuccess()) {
+            val code = try {
+                val problem = json.parseToJsonElement(bodyAsText()) as? JsonObject
+                (problem?.get("code") as? JsonPrimitive)?.content
+            } catch (error: CancellationException) { throw error }
+            catch (_: Exception) { null }
+            throw MarketplaceApiException(status.value, code)
+        }
         return this
     }
 

@@ -17,4 +17,5 @@ val profileModule = module {
     }
     viewModel { CustomerProfileViewModel(get(), get(), get(), get(), get()) }
     viewModel { ProviderProfileViewModel(get(), get(), get(), get(), get()) }
+    viewModel { SettingsViewModel(get(), get(), getOrNull(), getOrNull()) }
 }

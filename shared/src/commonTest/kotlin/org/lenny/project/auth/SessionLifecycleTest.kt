@@ -228,6 +228,93 @@ class SessionLifecycleTest {
         } finally { model.viewModelScope.cancel(); client.close(); Dispatchers.resetMain() }
     }
 
+    @Test fun backendProfileReadinessDoesNotSkipCustomerSetupOnRestore() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val session = SessionManagerImpl(ObservableSessionStorage())
+        session.saveSession(user, oldSession)
+        val client = client {
+            respond("""{"setupComplete":true,"marketplaceEligible":true,"requirements":{"requiredContactVerified":true}}""", HttpStatusCode.OK, jsonHeaders)
+        }
+        val service = Service(client, session)
+        val preferences = ProviderSetupMemoryAppPreferences()
+        val pending = TestPreferences().apply { this.pending = false }
+        val model = AppNavigationViewModel(AuthRepositoryImpl(service, session), session,
+            preferences, CustomerSetupRepositoryImpl(service), service, pending, ProviderSetupFakeRepository())
+        try {
+            advanceUntilIdle()
+            assertEquals(HomeStartDestination.CUSTOMER_PROFILE_SETUP,
+                assertIs<AppNavigationUiState.Authenticated>(model.uiState.value).startDestination)
+            assertFalse(preferences.isSetupComplete(user.id, AccountRole.CUSTOMER))
+        } finally { model.viewModelScope.cancel(); client.close(); Dispatchers.resetMain() }
+    }
+
+    @Test fun staleCustomerIdFlagClearsOnlyForBackendVerifiedAndCompleteAccounts() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            for ((verification, complete) in listOf(
+                "APPROVED" to true, "VERIFIED" to true, "PENDING" to true,
+                "REJECTED" to true, "NOT_SUBMITTED" to true, "APPROVED" to false
+            )) {
+                val session = SessionManagerImpl(ObservableSessionStorage())
+                session.saveSession(user, oldSession)
+                var checks = 0
+                val client = client { request ->
+                    checks++
+                    if (complete && verification in setOf("APPROVED", "VERIFIED")) {
+                        assertTrue(checks <= 2, "Stale preference emissions must not repeatedly reconcile")
+                    }
+                    assertEquals("/${Routes.ONBOARDING}", request.url.encodedPath)
+                    respond("""{
+                        "role":"CUSTOMER","accountStatus":"ACTIVE","setupStatus":"COMPLETE",
+                        "setupComplete":$complete,"marketplaceEligible":false,
+                        "verificationStatus":"$verification",
+                        "contactVerification":{"emailVerified":true,"phoneVerified":false},
+                        "requirements":{"fullNameProvided":true,"serviceAreaSelected":true,
+                            "preferredLanguageSelected":true,"requiredContactVerified":true}
+                    }""", HttpStatusCode.OK, jsonHeaders)
+                }
+                val service = Service(client, session)
+                val preferences = ProviderSetupMemoryAppPreferences().apply {
+                    saveSelectedRole(user.id, AccountRole.CUSTOMER)
+                }
+                val pending = TestPreferences().apply { this.pending = true }
+                val model = AppNavigationViewModel(AuthRepositoryImpl(service, session), session,
+                    preferences, CustomerSetupRepositoryImpl(service), service, pending, ProviderSetupFakeRepository())
+                try {
+                    advanceUntilIdle()
+                    val verified = complete && verification in setOf("APPROVED", "VERIFIED")
+                    val expected = if (verified) HomeStartDestination.CUSTOMER_HOME else HomeStartDestination.CUSTOMER_ID_UPLOAD
+                    assertEquals(expected, assertIs<AppNavigationUiState.Authenticated>(model.uiState.value).startDestination)
+                    assertEquals(!verified, pending.pending)
+                    assertEquals(verified, preferences.isSetupComplete(user.id, AccountRole.CUSTOMER))
+                    model.resolveDestination()
+                    advanceUntilIdle()
+                    assertEquals(expected, assertIs<AppNavigationUiState.Authenticated>(model.uiState.value).startDestination)
+                    if (verified) assertEquals(1, checks)
+                } finally { model.viewModelScope.cancel(); client.close() }
+            }
+        } finally { Dispatchers.resetMain() }
+    }
+
+    @Test fun failedBackendCheckKeepsPendingIdStepAndCachedCompletionOnRestore() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val session = SessionManagerImpl(ObservableSessionStorage())
+        session.saveSession(user, oldSession)
+        val client = client { respond("", HttpStatusCode.ServiceUnavailable) }
+        val service = Service(client, session)
+        val preferences = ProviderSetupMemoryAppPreferences().apply {
+            setSetupComplete(user.id, AccountRole.CUSTOMER, true)
+        }
+        val model = AppNavigationViewModel(AuthRepositoryImpl(service, session), session,
+            preferences, CustomerSetupRepositoryImpl(service), service,
+            TestPreferences().apply { pending = true }, ProviderSetupFakeRepository())
+        try {
+            advanceUntilIdle()
+            assertEquals(HomeStartDestination.CUSTOMER_ID_UPLOAD,
+                assertIs<AppNavigationUiState.Authenticated>(model.uiState.value).startDestination)
+        } finally { model.viewModelScope.cancel(); client.close(); Dispatchers.resetMain() }
+    }
+
     @Test fun logoutOrNewLoginDuringRefreshCannotRestoreOrClearThePreviousAccount() = runTest {
         for (refreshRejected in listOf(false, true)) {
             for (newLogin in listOf(false, true)) {

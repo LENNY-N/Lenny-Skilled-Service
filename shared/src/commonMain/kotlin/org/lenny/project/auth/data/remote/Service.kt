@@ -314,6 +314,25 @@ class Service(
             }))
         }
 
+    suspend fun uploadPreviousWork(
+        title: String,
+        description: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): HttpResponse =
+        httpClient.post(Routes.PROVIDER_PREVIOUS_WORK) {
+            requireSession()
+            setBody(MultiPartFormDataContent(formData {
+                append("title", title)
+                append("description", description)
+                append("file", bytes, Headers.build {
+                    append(HttpHeaders.ContentType, mimeType)
+                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                })
+            }))
+        }
+
     suspend fun downloadProfilePhoto(path: String = Routes.ME_PROFILE_PHOTO): HttpResponse =
         httpClient.get(path.removePrefix("/")) {
             requireSession()
@@ -385,6 +404,19 @@ class Service(
 
     internal suspend fun getProviderCustomerPhoto(requestId: String, invitationId: String?): HttpResponse =
         httpClient.get("${providerCustomerPath(requestId, invitationId)}/profile-photo") { requireSession() }
+
+    internal suspend fun getCustomerReviews(
+        customerId: String,
+        page: Int = 0,
+        size: Int = 20
+    ): HttpResponse {
+        require(customerId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.get("api/v1/customers/$customerId/reviews") {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+    }
 
     internal suspend fun getProviderBookings(page: Int, size: Int): HttpResponse =
         httpClient.get("api/v1/providers/me/bookings") {
@@ -573,6 +605,7 @@ class Service(
     ): HttpResponse {
         require(providerId.matches(Regex("[A-Za-z0-9-]+")))
         return httpClient.get("${Routes.PROVIDERS}/$providerId/reviews") {
+            requireSession()
             url.parameters.append("page", page.toString())
             url.parameters.append("size", size.toString())
         }

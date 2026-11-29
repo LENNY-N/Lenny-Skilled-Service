@@ -23,6 +23,7 @@ data class CustomerProfileUiState(
     val draft: CustomerProfileDraft = CustomerProfileDraft(),
     val districts: List<ServiceArea> = emptyList(),
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val isLoadingDetails: Boolean = false,
     val isSaving: Boolean = false,
     val error: ProfileError? = null,
@@ -35,6 +36,7 @@ sealed interface CustomerProfileUiEvent {
     data class DraftChanged(val draft: CustomerProfileDraft) : CustomerProfileUiEvent
     data object Save : CustomerProfileUiEvent
     data object Retry : CustomerProfileUiEvent
+    data object Refresh : CustomerProfileUiEvent
     data object Discard : CustomerProfileUiEvent
 }
 
@@ -47,6 +49,7 @@ data class ProviderProfileUiState(
     val profilePhotoUrl: String? = null,
     val profilePhotoBytes: ByteArray? = null,
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val isLoadingDetails: Boolean = false,
     val isSaving: Boolean = false,
     val error: ProfileError? = null,
@@ -67,6 +70,7 @@ data class ProviderProfileUiState(
             if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
         } else if (other.profilePhotoBytes != null) return false
         if (isLoading != other.isLoading) return false
+        if (isRefreshing != other.isRefreshing) return false
         if (isLoadingDetails != other.isLoadingDetails) return false
         if (isSaving != other.isSaving) return false
         if (error != other.error) return false
@@ -81,6 +85,7 @@ data class ProviderProfileUiState(
         result = 31 * result + (profilePhotoUrl?.hashCode() ?: 0)
         result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
         result = 31 * result + isLoading.hashCode()
+        result = 31 * result + isRefreshing.hashCode()
         result = 31 * result + isLoadingDetails.hashCode()
         result = 31 * result + isSaving.hashCode()
         result = 31 * result + (error?.hashCode() ?: 0)
@@ -93,6 +98,7 @@ sealed interface ProviderProfileUiEvent {
     data class DraftChanged(val draft: ProviderProfileDraft) : ProviderProfileUiEvent
     data object Save : ProviderProfileUiEvent
     data object Retry : ProviderProfileUiEvent
+    data object Refresh : ProviderProfileUiEvent
     data object Discard : ProviderProfileUiEvent
 }
 

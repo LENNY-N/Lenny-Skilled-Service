@@ -19,6 +19,7 @@ import lenny.shared.generated.resources.info_icon
 import lenny.shared.generated.resources.location_icon
 import lenny.shared.generated.resources.main_location_icon
 import org.jetbrains.compose.resources.painterResource
+import org.lenny.project.theme.darkerSurface
 import org.lenny.project.theme.secondaryText
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -43,17 +44,17 @@ fun ProviderServiceAreasCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFFDCE6FF))
+                        .background(darkerSurface)
                         .padding(horizontal = 9.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.main_location_icon),
-                        contentDescription = null,
-                        tint = secondaryText,
-                        modifier = Modifier.size(11.dp)
-                    )
+//                    Icon(
+//                        painter = painterResource(Res.drawable.main_location_icon),
+//                        contentDescription = null,
+//                        tint = secondaryText,
+//                        modifier = Modifier.size(11.dp)
+//                    )
 
                     Text(
                         text = area,

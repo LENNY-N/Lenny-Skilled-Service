@@ -9,4 +9,6 @@
     <string name="customer_rating_unavailable">ደረጃ አይገኝም</string>
     <string name="customer_profile_area">አጠቃላይ አካባቢ</string>
     <string name="customer_profile_reviews">ግምገማዎች፦ %1$d</string>
+    <string name="customer_profile_location_stat">አካባቢ</string>
+    <string name="customer_reviews_note">ግምገማዎች መቅረብ የሚችሉት ስምምነቱን ባጠናቀቁ የተረጋገጡ አገልግሎት ሰጪዎች ብቻ ነው።</string>
 </resources>

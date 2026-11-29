@@ -1,5 +1,6 @@
 package org.lenny.project.customers.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,15 +14,119 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.customers.domain.CustomerProfile
 import org.lenny.project.customers.presentation.CustomerProfileUiState
+import org.lenny.project.providers.components.ProviderStat
 import org.lenny.project.theme.*
 import org.lenny.project.utils.components.shimmer
 import kotlin.math.round
+
+@Composable
+internal fun CustomerProfileCard(
+    state: CustomerProfileUiState,
+    profile: CustomerProfile,
+    displayName: String,
+    areaText: String,
+    onRetryPhoto: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val reviewCount = profile.reviewCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    val ratingText = profile.averageRating
+        ?.takeIf { reviewCount > 0 }
+        ?.let { (round(it * 10) / 10).toString() }
+        ?: "—"
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = surface,
+        shadowElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                CustomerAvatar(state, displayName, 100.dp)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = displayName,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = text
+                    )
+
+                    Text(
+                        text = stringResource(Res.string.jobs_customer),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primary,
+                        maxLines = 1
+                    )
+
+                    if (areaText.isNotBlank()) {
+                        Text(
+                            text = areaText,
+                            fontSize = 12.sp,
+                            color = secondaryText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (state.photoFailed) {
+                TextButton(
+                    onClick = onRetryPhoto,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(stringResource(Res.string.customer_photo_retry))
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(softSurface)
+                    .padding(horizontal = 8.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ProviderStat(
+                    icon = Res.drawable.star_icon,
+                    value = ratingText,
+                    label = pluralStringResource(Res.plurals.ui_review_count, reviewCount, reviewCount),
+                    modifier = Modifier.weight(1f)
+                )
+                ProviderStat(
+                    icon = Res.drawable.location_icon,
+                    value = areaText.ifBlank { stringResource(Res.string.jobs_list_not_specified) },
+                    label = stringResource(Res.string.customer_profile_location_stat),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
 
 @Composable
 internal fun CustomerSummaryContent(

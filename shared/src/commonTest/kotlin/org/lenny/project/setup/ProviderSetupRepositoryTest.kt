@@ -234,6 +234,39 @@ class ProviderSetupRepositoryTest {
         } finally { client.close() }
     }
 
+    @Test
+    fun previousWorkUploadUsesMultipartAndReturnsImageUrl() = runTest {
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/api/v1/providers/me/previous-work", request.url.encodedPath)
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("Bearer access-token", request.headers[HttpHeaders.Authorization])
+            assertTrue(request.body.contentType.toString().startsWith("multipart/form-data"))
+            val body = request.body.toByteArray().decodeToString()
+            assertTrue(body.contains("Kitchen repair"))
+            assertTrue(body.contains("Replaced sink trap."))
+            assertTrue(body.contains("image/jpeg"))
+            assertTrue(body.contains("jpeg-bytes"))
+            respond(
+                """{"title":"Kitchen repair","description":"Replaced sink trap.","imageUrl":"https://cdn.example.test/work-1.jpg"}""",
+                status = HttpStatusCode.Created,
+                headers = jsonHeaders
+            )
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val saved = repository(client).uploadPreviousWork(
+                title = "Kitchen repair",
+                description = "Replaced sink trap.",
+                bytes = "jpeg-bytes".encodeToByteArray(),
+                fileName = "work.jpg",
+                mimeType = "image/jpeg"
+            )
+            assertEquals(
+                ProviderPreviousWork("Kitchen repair", "Replaced sink trap.", "https://cdn.example.test/work-1.jpg"),
+                saved
+            )
+        } finally { client.close() }
+    }
+
     private fun repository(
         client: HttpClient,
         preferences: ProviderSetupMemoryPreferences = ProviderSetupMemoryPreferences(),

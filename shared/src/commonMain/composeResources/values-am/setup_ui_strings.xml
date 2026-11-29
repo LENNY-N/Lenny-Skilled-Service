@@ -28,7 +28,7 @@
     <string name="setup_change_document">ሰነድ ይቀይሩ</string>
     <string name="setup_delete_document">ሰነድ ይሰርዙ</string>
     <string name="setup_customer_profile_setup">የደንበኛ ማህደር ዝግጅት</string>
-    <string name="setup_verify_your_profile_optional">ማህደርዎን ያረጋግጡ (አማራጭ)</string>
+    <string name="setup_verify_your_profile_required">ማንነትዎን ያረጋግጡ</string>
     <string name="setup_submitting">እየተላከ ነው…</string>
     <string name="setup_verification_documents">የማረጋገጫ ሰነዶች</string>
     <string name="setup_select_your_identification_document_and_upload_it_for_review">መታወቂያዎን ይምረጡና ለግምገማ ይጫኑት።</string>
@@ -41,9 +41,9 @@
     <string name="setup_saving_profile">ማህደርዎ እየተቀመጠ ነው…</string>
     <string name="setup_continue">ይቀጥሉ</string>
     <string name="setup_tell_us_a_little_about_yourself_to_get_started">ለመጀመር ስለራስዎ ጥቂት ይንገሩን።</string>
-    <string name="setup_profile_photos_are_optional_and_can_be_updated_anytime_in_account_settings">የግል ማህደር ፎቶ አማራጭ ነው። በመለያ ቅንብሮች ውስጥ በማንኛውም ጊዜ መቀየር ይችላሉ።</string>
+    <string name="setup_photo_required">ማንነትዎን ለማረጋገጥ የግል ፎቶ ያስፈልጋል።</string>
     <string name="setup_profile_details_are_ready">የግል ማህደር ዝርዝርዎ ዝግጁ ነው።</string>
-    <string name="setup_identity_verification_is_optional_you_can_submit_your_documents_now_or_comp">መታወቂያ ማረጋገጥ አማራጭ ነው። ሰነዶችዎን አሁን ማስገባት ወይም በኋላ መጨረስ ይችላሉ።</string>
+    <string name="setup_id_required">ማንነትዎን ለማረጋገጥ የመታወቂያ ሰነድ ያስፈልጋል።</string>
     <string name="setup_supported_pdf_jpg_and_png_maximum_file_size_depends_on_server_limits">የሚደገፉ፦ PDF፣ JPG እና PNG። ከፍተኛው የፋይል መጠን በአገልጋዩ ገደብ ይወሰናል።</string>
     <string name="setup_your_verification_documents_are_protected_and_are_not_displayed_publicly">የማረጋገጫ ሰነዶችዎ የተጠበቁ ናቸው፣ ለሕዝብም አይታዩም።</string>
     <string name="setup_default">ነባሪ</string>

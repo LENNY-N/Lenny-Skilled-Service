@@ -1,0 +1,10 @@
+<resources>
+    <string name="jobs_verification_review_title">ማረጋገጫዎ በግምገማ ላይ ነው</string>
+    <string name="jobs_verification_review_message">የመለያ ዝግጅትዎ ተጠናቋል። ማረጋገጫዎ ሲጸድቅ የሚስማሙ ሥራዎችን ማየት ይችላሉ።</string>
+    <string name="jobs_verification_required_title">ሥራዎችን ለማየት ማረጋገጫዎን ያጠናቅቁ</string>
+    <string name="jobs_verification_required_message">የሚስማሙ ሥራዎችን ለማየት ብቁ ለመሆን የማረጋገጫ ሰነዶችዎን ያስገቡ።</string>
+    <string name="jobs_verification_status_title">የማረጋገጫዎን ሁኔታ ይመልከቱ</string>
+    <string name="jobs_verification_status_message">መለያዎ ገና ብቁ ስላልሆነ የሚስማሙ ሥራዎችን ማየት አይችሉም። ቀጣዩን እርምጃ ለማወቅ የማረጋገጫዎን ሁኔታ ይመልከቱ።</string>
+    <string name="jobs_verification_complete">ማረጋገጫን ያጠናቅቁ</string>
+    <string name="jobs_verification_view_status">የማረጋገጫ ሁኔታን ይመልከቱ</string>
+</resources>

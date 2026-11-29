@@ -29,7 +29,19 @@ class AppLanguageRepositoryImpl(
     override suspend fun activate(accountId: String?, syncRemote: Boolean) {
         val active = ++activation
         mutableState.value = AppLanguageState(accountId = accountId, isLoading = syncRemote && accountId != null)
-        if (accountId == null) return
+        if (accountId == null) {
+            try {
+                val guest = preferences.readGuestLanguage()
+                if (activation == active && state.value.accountId == null && guest != null) {
+                    mutableState.update { it.copy(language = guest) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Default to English if guest preference cache is unreadable.
+            }
+            return
+        }
         try {
             val cached = preferences.read(accountId)
             if (isCurrent(accountId, active) && cached != null) {
@@ -65,9 +77,34 @@ class AppLanguageRepositoryImpl(
 
     override suspend fun select(language: AppLanguage): Boolean {
         val current = state.value
-        val accountId = current.accountId ?: return false
         val active = activation
         if (current.isLoading || current.isSaving) return false
+        val accountId = current.accountId
+        if (accountId == null) {
+            if (current.language == language && current.error == null) return true
+            return operations.withLock {
+                if (activation != active || state.value.accountId != null) return@withLock false
+                mutableState.update { it.copy(isSaving = true, error = null) }
+                try {
+                    preferences.writeGuestLanguage(language)
+                    if (activation == active && state.value.accountId == null) {
+                        mutableState.update { it.copy(language = language, error = null) }
+                    }
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (activation == active && state.value.accountId == null) {
+                        mutableState.update { it.copy(error = LanguageError.CACHE) }
+                    }
+                    false
+                } finally {
+                    if (activation == active && state.value.accountId == null) {
+                        mutableState.update { it.copy(isSaving = false) }
+                    }
+                }
+            }
+        }
         return operations.withLock {
             if (!isCurrent(accountId, active)) return@withLock false
             if (state.value.language == language && state.value.error == null) return@withLock true

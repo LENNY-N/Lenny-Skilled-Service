@@ -48,7 +48,10 @@ internal class CustomerSetupRepositoryImpl(
         response.requireSuccess()
         val dto = response.body<CustomerProfileResponse>()
         println(">>> [BACKEND CUSTOMER SETUP PROFILE]: accountId=${dto.accountId}, fullName=${dto.fullName}, email=${dto.email}, phone=${dto.phone}, serviceAreaName=${dto.serviceAreaName}")
-        return dto.toDomain()
+        return dto.toDomain().let { profile ->
+            if (profile.profilePhotoBytes != null || !profile.profilePhotoUrl.isNullOrBlank()) profile
+            else profile.copy(profilePhotoBytes = loadStoredPhoto())
+        }
     }
 
     override suspend fun getOnboarding(): OnboardingStatus {
@@ -61,7 +64,8 @@ internal class CustomerSetupRepositoryImpl(
             setupComplete = dto.setupComplete,
             marketplaceEligible = dto.marketplaceEligible,
             requiredContactVerified =
-                dto.requirements.requiredContactVerified
+                dto.requirements.requiredContactVerified,
+            verificationStatus = dto.verificationStatus
         )
     }
 
@@ -139,15 +143,16 @@ internal class CustomerSetupRepositoryImpl(
             mimeType = mimeType
         )
         println("CustomerVerification: upload_http=${response.status.value}")
-        if (response.status.value == 409) {
-            println("CustomerVerification: document already submitted (HTTP 409 Conflict), treating as success")
-            return
-        }
-        when (response.status.value) {
-            in 200..299 -> Unit
-            400, 413, 422 -> throw CustomerVerificationException(Reason.VALIDATION)
-            404, 405, 415, 501, 502, 503, 504 -> throw CustomerVerificationException(Reason.UNAVAILABLE)
-            else -> throw CustomerVerificationException(Reason.SERVER_FAILURE)
+        if (response.status.value !in 200..299) {
+            val errorBody = try { response.bodyAsText() } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) { "" }
+            val problem = org.lenny.project.setup.data.dto.parseSetupApiProblem(response.status.value, errorBody)
+            throw CustomerVerificationException(when (response.status.value) {
+                400, 413, 422 -> Reason.VALIDATION
+                404, 405, 415, 501, 502, 503, 504 -> Reason.UNAVAILABLE
+                else -> Reason.SERVER_FAILURE
+            }, problem)
         }
         val confirmation = response.body<VerificationResponse>()
         if (confirmation.id.isBlank() || confirmation.submissions.none { item ->
@@ -157,11 +162,21 @@ internal class CustomerSetupRepositoryImpl(
         println("CustomerVerification: confirmation_validated")
     }
 
+    private suspend fun loadStoredPhoto(): ByteArray? {
+        val response = service.downloadProfilePhoto()
+        if (response.status.value == 404) return null
+        response.requireSuccess()
+        val type = response.headers["Content-Type"].orEmpty().substringBefore(';')
+        return if (type.startsWith("image/") || type == "application/octet-stream") {
+            response.body<ByteArray>().takeIf { it.isNotEmpty() }
+        } else null
+    }
+
     private suspend fun HttpResponse.requireSuccess(): HttpResponse {
         if (status.value !in 200..299) {
-            val errorBody = try { bodyAsText() } catch (_: Exception) { "" }
+            val errorBody = try { bodyAsText() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { "" }
             println(">>> [CustomerSetup HTTP Error]: status=${status.value}, body=$errorBody")
-            error("Customer setup request failed: ${status.value} ${status.description} - $errorBody")
+            throw org.lenny.project.setup.data.dto.parseSetupApiProblem(status.value, errorBody)
         }
         return this
     }

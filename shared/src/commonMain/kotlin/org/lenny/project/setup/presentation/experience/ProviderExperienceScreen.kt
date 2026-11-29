@@ -212,6 +212,7 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
                 onChange = { onEvent(ProviderSetupUiEvent.QualificationYearChanged(it)) },
                 enabled = editable
             )
+            org.lenny.project.setup.presentation.SetupIssues(experience.issues)
             ExperienceEditorAttachments(experience.attachmentEditor, editable, openAttachment, onEvent)
         }
     }
@@ -243,6 +244,7 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
                 enabled = editable
             )
             Hint(stringResource(Res.string.provider_setup_work_image_url_hint))
+            org.lenny.project.setup.presentation.SetupIssues(experience.issues)
             ExperienceEditorAttachments(experience.attachmentEditor, editable, openAttachment, onEvent)
         }
     }

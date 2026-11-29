@@ -91,6 +91,7 @@ class PublicProviderProfileTest {
             assertEquals(2021, published.qualifications.single().awardedYear)
             assertEquals("Kitchen repair", published.previousWork.single().title)
             assertEquals("https://example.test/work.jpg", published.previousWork.single().imageUrl)
+            assertEquals("/work.jpg", published.previousWork.single().protectedPhotoPath)
             val details = repository.getProvider("provider-2").getOrThrow()
             assertFalse(details.hasPublicName)
             assertNull(details.publicDistrict)
@@ -128,10 +129,13 @@ class PublicProviderProfileTest {
               "items": [
                 {
                   "id": "rev-1",
-                  "customer": {
-                    "fullName": "Liya Kebede",
-                    "profilePhotoUrl": "/api/v1/customers/cust-1/profile-photo"
+                  "customerId": "cust-1",
+                  "reviewer": {
+                    "displayName": "Liya Kebede",
+                    "profilePhotoUrl": "/api/v1/customers/cust-1/profile-photo",
+                    "role": "CUSTOMER"
                   },
+                  "reviewerLabel": "Verified customer",
                   "rating": 5,
                   "comment": "Great service",
                   "createdAt": "${currentYear}-11-11T10:00:00Z"
@@ -147,18 +151,26 @@ class PublicProviderProfileTest {
                 {
                   "id": "rev-3",
                   "rating": 5,
-                  "comment": "Nice"
+                  "comment": "Nice",
+                  "reviewerLabel": "Verified customer",
+                  "createdAt": "${currentYear}-11-26T21:50:45.551183Z"
+                },
+                {
+                  "id": "rev-4",
+                  "rating": 5,
+                  "comment": "Good"
                 }
               ],
               "page": 0,
               "size": 20,
-              "totalItems": 3,
+              "totalItems": 4,
               "totalPages": 1,
               "hasNext": false
             }
         """.trimIndent()
         val client = HttpClient(MockEngine { request ->
             assertEquals("/api/v1/providers/provider-1/reviews", request.url.encodedPath)
+            assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
             respond(reviewsJson, headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }) {
             defaultRequest { url("https://example.test/") }
@@ -167,7 +179,7 @@ class PublicProviderProfileTest {
         try {
             val repository = ProvidersRepositoryImpl(Service(client, TestSession()))
             val reviews = repository.getProviderReviews("provider-1").getOrThrow()
-            assertEquals(3, reviews.size)
+            assertEquals(4, reviews.size)
 
             assertEquals("Liya Kebede", reviews[0].reviewerName)
             assertEquals("https://example.test/api/v1/customers/cust-1/profile-photo", reviews[0].reviewerPhotoUrl)
@@ -179,9 +191,13 @@ class PublicProviderProfileTest {
             assertNull(reviews[1].reviewerPhotoPath)
             assertEquals("Oct 11, $lastYear", reviews[1].date)
 
-            assertEquals("", reviews[2].reviewerName)
+            assertEquals("Verified customer", reviews[2].reviewerName)
             assertNull(reviews[2].reviewerPhotoUrl)
-            assertEquals("", reviews[2].date)
+            assertEquals("Nov 27", reviews[2].date)
+
+            assertEquals("", reviews[3].reviewerName)
+            assertNull(reviews[3].reviewerPhotoUrl)
+            assertEquals("", reviews[3].date)
         } finally {
             client.close()
         }

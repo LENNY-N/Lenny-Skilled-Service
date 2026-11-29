@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.lenny.project.customers.domain.*
+import kotlin.math.roundToInt
 
 data class CustomerProfileUiState(
     val isLoading: Boolean = true,
@@ -16,13 +17,19 @@ data class CustomerProfileUiState(
     val profile: CustomerProfile? = null,
     val photo: ByteArray? = null,
     val photoLoading: Boolean = false,
-    val photoFailed: Boolean = false
+    val photoFailed: Boolean = false,
+    val reviewsLoading: Boolean = false,
+    val reviewsFailed: Boolean = false,
+    val showAllReviews: Boolean = false
 )
 
 sealed interface CustomerProfileUiEvent {
     data class Load(val target: CustomerProfileTarget) : CustomerProfileUiEvent
     data object Retry : CustomerProfileUiEvent
     data object RetryPhoto : CustomerProfileUiEvent
+    data object RetryReviews : CustomerProfileUiEvent
+    data object OpenAllReviews : CustomerProfileUiEvent
+    data object DismissAllReviews : CustomerProfileUiEvent
 }
 
 class ProviderCustomerViewModel(private val repository: ProviderCustomersRepository) : ViewModel() {
@@ -31,6 +38,7 @@ class ProviderCustomerViewModel(private val repository: ProviderCustomersReposit
     private var target: CustomerProfileTarget? = null
     private var loadJob: Job? = null
     private var photoJob: Job? = null
+    private var reviewsJob: Job? = null
 
     fun onEvent(event: CustomerProfileUiEvent) {
         when (event) {
@@ -39,24 +47,61 @@ class ProviderCustomerViewModel(private val repository: ProviderCustomersReposit
             CustomerProfileUiEvent.RetryPhoto -> target?.takeIf {
                 state.value.profile?.hasPhoto == true && !state.value.photoLoading
             }?.let(::loadPhoto)
+            CustomerProfileUiEvent.RetryReviews -> state.value.profile?.id?.let(::loadReviews)
+            CustomerProfileUiEvent.OpenAllReviews -> state.update { it.copy(showAllReviews = true) }
+            CustomerProfileUiEvent.DismissAllReviews -> state.update { it.copy(showAllReviews = false) }
         }
     }
 
     private fun load(value: CustomerProfileTarget) {
         loadJob?.cancel()
         photoJob?.cancel()
+        reviewsJob?.cancel()
         state.value = CustomerProfileUiState()
         loadJob = viewModelScope.launch {
             try {
                 val profile = repository.getProfile(value)
                 currentCoroutineContext().ensureActive()
                 if (target != value) return@launch
-                state.value = CustomerProfileUiState(isLoading = false, profile = profile)
+                state.value = CustomerProfileUiState(
+                    isLoading = false,
+                    profile = profile,
+                    reviewsLoading = profile.reviews.isEmpty()
+                )
                 if (profile.hasPhoto) loadPhoto(value)
+                if (profile.reviews.isEmpty()) loadReviews(profile.id)
             } catch (error: CancellationException) { throw error }
             catch (_: Exception) {
                 currentCoroutineContext().ensureActive()
                 if (target == value) state.value = CustomerProfileUiState(isLoading = false, failed = true)
+            }
+        }
+    }
+
+    private fun loadReviews(customerId: String) {
+        reviewsJob?.cancel()
+        state.update { it.copy(reviewsLoading = true, reviewsFailed = false) }
+        reviewsJob = viewModelScope.launch {
+            val result = repository.getReviews(customerId)
+            currentCoroutineContext().ensureActive()
+            val reviews = result.getOrNull()
+            state.update { current ->
+                if (current.profile?.id != customerId) return@update current
+                val updatedProfile = if (reviews != null) {
+                    val counts = if (reviews.isNotEmpty()) {
+                        (1..5).associateWith { star -> reviews.count { it.rating.roundToInt() == star } }
+                    } else {
+                        current.profile.ratingCounts
+                    }
+                    current.profile.copy(reviews = reviews, ratingCounts = counts)
+                } else {
+                    current.profile
+                }
+                current.copy(
+                    profile = updatedProfile,
+                    reviewsLoading = false,
+                    reviewsFailed = result.isFailure
+                )
             }
         }
     }

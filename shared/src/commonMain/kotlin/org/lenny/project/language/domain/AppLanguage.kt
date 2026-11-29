@@ -29,6 +29,8 @@ data class AppLanguageState(
 interface AppLanguagePreferences {
     suspend fun read(accountId: String): AppLanguage?
     suspend fun write(accountId: String, language: AppLanguage)
+    suspend fun readGuestLanguage(): AppLanguage? = null
+    suspend fun writeGuestLanguage(language: AppLanguage) {}
     suspend fun readProfilePreferences(accountId: String): ProfilePreferences? = null
     suspend fun writeProfilePreferences(accountId: String, preferences: ProfilePreferences) {
         AppLanguage.fromCode(preferences.preferredLanguage)?.let { write(accountId, it) }

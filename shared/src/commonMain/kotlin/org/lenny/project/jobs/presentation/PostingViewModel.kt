@@ -22,6 +22,9 @@ internal data class PostingUiState(
     val fee: PostingFee? = null,
     val checkoutUrl: String? = null,
     val paymentStarted: Boolean = false,
+    val ftNumber: String = "",
+    val ftError: Boolean = false,
+    val isRefreshing: Boolean = false,
     val isWorking: Boolean = false,
     val error: PostingError? = null
 )
@@ -32,13 +35,17 @@ internal sealed interface PostingUiEvent {
     data class CreateDraft(val draft: JobDraft) : PostingUiEvent
     data class Open(val requestId: String) : PostingUiEvent
     data object Refresh : PostingUiEvent
+    data object PullRefresh : PostingUiEvent
     data object Pay : PostingUiEvent
+    data class FtNumberChanged(val value: String) : PostingUiEvent
+    data class SubmitFtNumber(val requestId: String) : PostingUiEvent
 }
 
 internal sealed interface PostingEffect {
     data class DraftCreated(val requestId: String) : PostingEffect
     data class Published(val requestId: String) : PostingEffect
     data class OpenCheckout(val url: String) : PostingEffect
+    data object TransferCompleted : PostingEffect
 }
 
 internal class PostingViewModel(
@@ -63,8 +70,13 @@ internal class PostingViewModel(
                 activeRequestId = event.requestId
                 refresh(event.requestId)
             }
-            PostingUiEvent.Refresh -> activeRequestId?.let(::refresh)
+            PostingUiEvent.Refresh -> activeRequestId?.let { refresh(it, isPullRefresh = false) }
+            PostingUiEvent.PullRefresh -> activeRequestId?.let { refresh(it, isPullRefresh = true) }
             PostingUiEvent.Pay -> activeRequestId?.let(::pay)
+            is PostingUiEvent.FtNumberChanged -> state.update {
+                it.copy(ftNumber = event.value, ftError = false, error = null)
+            }
+            is PostingUiEvent.SubmitFtNumber -> submitFtNumber(event.requestId)
         }
     }
 
@@ -89,7 +101,7 @@ internal class PostingViewModel(
         }
     }
 
-    private fun refresh(id: String) = runAction("load_or_publish") {
+    private fun refresh(id: String, isPullRefresh: Boolean = false) = runAction("load_or_publish", isPullRefresh) {
         val request = repository.getRequest(id, JobsRole.CUSTOMER) ?: error("Missing posting")
         if (request.status == "OPEN") {
             if (!published) {
@@ -129,7 +141,7 @@ internal class PostingViewModel(
             effect.send(PostingEffect.OpenCheckout(it))
             return@runAction
         }
-        if (current.paymentStarted || current.fee.status in setOf("PAID", "PROCESSING", "VERIFIED")) {
+        if (current.paymentStarted || current.fee.status in setOf("PAID", "PROCESSING", "VERIFIED", "SUCCESSFUL", "PENDING")) {
             return@runAction
         }
         val url = repository.startPostingPayment(id).checkoutUrl
@@ -139,9 +151,34 @@ internal class PostingViewModel(
         url?.let { effect.send(PostingEffect.OpenCheckout(it)) }
     }
 
-    private fun runAction(phase: String, action: suspend () -> Unit) {
+    private fun submitFtNumber(id: String) {
+        if (state.value.ftNumber.trim().isEmpty()) {
+            state.update { it.copy(ftError = true) }
+            return
+        }
+        runAction("submit_ft") {
+            val current = state.value
+            if (current.request?.status == "AWAITING_POSTING_FEE" &&
+                !current.paymentStarted &&
+                current.fee?.status !in setOf("PAID", "PROCESSING", "VERIFIED", "SUCCESSFUL", "PENDING")
+            ) {
+                runCatching { repository.startPostingPayment(id) }
+                    .onSuccess { payment ->
+                        savedState["paymentStarted"] = true
+                        payment.checkoutUrl?.let { savedState["checkoutUrl"] = it }
+                        state.update { it.copy(paymentStarted = true, checkoutUrl = payment.checkoutUrl) }
+                    }
+            } else {
+                savedState["paymentStarted"] = true
+                state.update { it.copy(paymentStarted = true) }
+            }
+            effect.send(PostingEffect.TransferCompleted)
+        }
+    }
+
+    private fun runAction(phase: String, isPullRefresh: Boolean = false, action: suspend () -> Unit) {
         if (state.value.isWorking) return
-        state.update { it.copy(isWorking = true, error = null) }
+        state.update { it.copy(isWorking = true, isRefreshing = isPullRefresh, error = null) }
         viewModelScope.launch {
             try {
                 action()
@@ -157,7 +194,7 @@ internal class PostingViewModel(
                 } else PostingError.ACTION_FAILED
                 state.update { it.copy(error = reason) }
             } finally {
-                state.update { it.copy(isWorking = false) }
+                state.update { it.copy(isWorking = false, isRefreshing = false) }
             }
         }
     }

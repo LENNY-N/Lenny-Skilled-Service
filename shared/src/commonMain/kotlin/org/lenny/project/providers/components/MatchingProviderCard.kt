@@ -10,6 +10,7 @@ import lenny.shared.generated.resources.providers_available_today
 import lenny.shared.generated.resources.providers_base_diagnostic_labor_rate
 import lenny.shared.generated.resources.providers_certified_trades_specialist
 import lenny.shared.generated.resources.providers_currently_unavailable
+import lenny.shared.generated.resources.providers_already_invited
 import lenny.shared.generated.resources.providers_invite
 import lenny.shared.generated.resources.providers_service_area_value
 import lenny.shared.generated.resources.providers_starting_rate
@@ -56,7 +57,8 @@ fun MatchingProviderCard(
     onViewProfile: () -> Unit,
     modifier: Modifier = Modifier,
     photo: DrawableResource? = null,
-    categoryId: String? = null
+    categoryId: String? = null,
+    isInvited: Boolean = false
 ) {
     Column(
         modifier = modifier
@@ -254,22 +256,27 @@ fun MatchingProviderCard(
         ) {
             Button(
                 onClick = onInvite,
+                enabled = !isInvited,
                 modifier = Modifier
                     .weight(1f)
                     .height(40.dp),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = softSurface,
-                    contentColor = text
+                    containerColor = if (isInvited) tealTint else softSurface,
+                    contentColor = if (isInvited) primary else text,
+                    disabledContainerColor = tealTint,
+                    disabledContentColor = primary
                 ),
                 contentPadding = PaddingValues(4.dp)
             ) {
                 IconText(
                     icon = Res.drawable.invite_icon,
-                    text = stringResource(Res.string.providers_invite),
+                    text = stringResource(
+                        if (isInvited) Res.string.providers_already_invited else Res.string.providers_invite
+                    ),
                     fontSize = 13,
-                    tint = text_black,
-                    textColor = text_black,
+                    tint = if (isInvited) primary else text_black,
+                    textColor = if (isInvited) primary else text_black,
                     fontWeight = FontWeight.SemiBold
                 )
             }

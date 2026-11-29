@@ -4,6 +4,7 @@ import lenny.shared.generated.resources.setup_unable_to_save_your_profile
 import lenny.shared.generated.resources.setup_unable_to_load_your_profile
 import lenny.shared.generated.resources.setup_please_complete_the_required_fields
 import lenny.shared.generated.resources.setup_photo_upload_is_unavailable_remove_the_selected_photo_to_continue
+import lenny.shared.generated.resources.setup_photo_required
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.customer_setup_finish_failed
 import lenny.shared.generated.resources.customer_verification_finish_failed
@@ -16,6 +17,10 @@ import org.jetbrains.compose.resources.StringResource
 import lenny.shared.generated.resources.customer_verification_read_failed
 import org.lenny.project.setup.domain.model.CustomerVerificationSubmission
 import org.lenny.project.setup.domain.model.CustomerVerificationException
+import org.lenny.project.setup.presentation.*
+import org.lenny.project.setup.domain.model.SetupRequestException
+import lenny.shared.generated.resources.*
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.PlatformFile
@@ -59,10 +64,14 @@ data class CustomerProfileSetupUiState(
 
     val photo: PlatformFile? = null,
     val profilePhotoUrl: String? = null,
+    val profilePhotoBytes: ByteArray? = null,
+    val hasUploadedPhoto: Boolean = false,
 
     val isLoading: Boolean = true,
     val isSubmitting: Boolean = false,
     val isProfileSaved: Boolean = false,
+    val issues: List<SetupIssue> = emptyList(),
+    val verificationIssues: List<SetupIssue> = emptyList(),
     val errorMessage: String? = null,
     val errorResource: StringResource? = null,
     val emailEditable: Boolean = false,
@@ -88,6 +97,7 @@ data class CustomerProfileSetupUiState(
 
     val canContinue: Boolean
         get() = !isInteractionLocked &&
+                (photo != null || hasUploadedPhoto) &&
                 fullName.isNotBlank() &&
                 !isLoadingDistricts && !districtLoadFailed &&
                 serviceArea != null && districtOptions.any { it.id == serviceArea.id } &&
@@ -230,7 +240,10 @@ class CustomerProfileSetupViewModel(
                             preferredLanguage = savedProfile.preferredLanguage?.trim()?.lowercase()
                                 ?.takeIf { code -> code in setOf("en", "am") }
                                 ?: defaults.preferredLanguage,
-                            profilePhotoUrl = savedProfile.profilePhotoUrl ?: user.profilePhotoUrl
+                            profilePhotoUrl = savedProfile.profilePhotoUrl,
+                            profilePhotoBytes = savedProfile.profilePhotoBytes,
+                            hasUploadedPhoto = !savedProfile.profilePhotoUrl.isNullOrBlank() ||
+                                savedProfile.profilePhotoBytes?.isNotEmpty() == true
                         )
                     }
                 }
@@ -306,7 +319,7 @@ class CustomerProfileSetupViewModel(
                     } else {
                         state.copy(
                             selectedDocumentType = event.value,
-                            verificationError = null
+                            verificationIssues = emptyList(), verificationError = null
                         )
                     }
 
@@ -317,7 +330,7 @@ class CustomerProfileSetupViewModel(
                         state.copy(
                             selectedDocument = event.file,
                             selectedDocumentSizeBytes = null,
-                            verificationError = null
+                            verificationIssues = emptyList(), verificationError = null
                         )
                     }
 
@@ -373,32 +386,42 @@ class CustomerProfileSetupViewModel(
                   else -> state
             }
 
-            updated.copy(errorMessage = null, errorResource = null)
+            val field = when (event) {
+                is CustomerProfileSetupUiEvent.NameChanged -> "fullName"
+                is CustomerProfileSetupUiEvent.EmailChanged -> "email"
+                is CustomerProfileSetupUiEvent.PhoneChanged -> "phone"
+                is CustomerProfileSetupUiEvent.DistrictChanged -> "serviceAreaId"
+                is CustomerProfileSetupUiEvent.LanguageChanged -> "preferredLanguage"
+                is CustomerProfileSetupUiEvent.PhotoChanged -> "photo"
+                else -> ""
+            }
+            updated.copy(errorMessage = null, errorResource = null,
+                issues = updated.issues.filterNot { it.field == field || it.field.isBlank() })
         }
     }
 
     private fun submitProfile() {
 
 
-        val form = _uiState.getAndUpdate { state ->
-            when {
-                state.isInteractionLocked -> state
-
-                !state.canContinue -> state.copy(
-                    errorMessage = null,
-                    errorResource = Res.string.setup_please_complete_the_required_fields
-                )
-
-                else -> state.copy(
-                    isSubmitting = true,
-                    errorMessage = null,
-                    errorResource = null,
-
-                )
+        val form = _uiState.value
+        if (form.isInteractionLocked) return
+        val issues = buildList {
+            fun invalid(field: String, resource: StringResource) { add(SetupIssue(field, resource)) }
+            if (form.photo == null && !form.hasUploadedPhoto) invalid("photo", Res.string.setup_photo_required)
+            if (form.fullName.isBlank()) invalid("fullName", Res.string.setup_error_name_required)
+            if (!isValidEmail(form.email.trim())) invalid("email", Res.string.setup_error_email_invalid)
+            if (!form.emailProvidedByAuth && !form.phoneProvidedByAuth && form.phone.isNullOrBlank()) {
+                invalid("phone", Res.string.setup_error_phone_required)
             }
+            when {
+                form.serviceArea == null -> invalid("serviceAreaId", Res.string.setup_error_district_required)
+                form.districtOptions.none { it.id == form.serviceArea.id } -> invalid("serviceAreaId", Res.string.setup_error_district_invalid)
+            }
+            if (form.preferredLanguage.isNullOrBlank()) invalid("preferredLanguage", Res.string.setup_error_language_required)
         }
-
-        if (form.isInteractionLocked || !form.canContinue) return
+        _uiState.update { it.copy(issues = issues, errorMessage = null, errorResource = null) }
+        if (issues.isNotEmpty() || form.isLoadingDistricts || form.districtLoadFailed) return
+        _uiState.update { it.copy(isSubmitting = true) }
 
         viewModelScope.launch {
 
@@ -429,29 +452,22 @@ class CustomerProfileSetupViewModel(
                     )
                 )
 
-                val photo = form.photo
-                if (photo != null) {
-                    try {
-                        val photoBytes = photo.readBytes()
-                        val photoExt = photo.name.substringAfterLast('.', "").lowercase().ifBlank { "jpg" }
-                        val photoMime = when (photoExt) {
-                            "png" -> "image/png"
-                            else -> "image/jpeg"
-                        }
-                        setupRepository.uploadProfilePhoto(
-                            bytes = photoBytes,
-                            fileName = "profile-photo.$photoExt",
-                            mimeType = photoMime
-                        )
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        println(">>> [Customer Profile Photo Upload Error]: ${e::class.simpleName} - ${e.message}")
-                    }
-                }
-
                 check(profile.accountId == user.id)
                 createdProfile = profile
+                var uploadedPhotoBytes: ByteArray? = null
+                val photo = form.photo
+                if (photo != null) {
+                    val photoBytes = photo.readBytes()
+                    val photoExt = photo.name.substringAfterLast('.', "").lowercase().ifBlank { "jpg" }
+                    val photoMime = if (photoExt == "png") "image/png" else "image/jpeg"
+                    setupRepository.uploadProfilePhoto(
+                        bytes = photoBytes,
+                        fileName = "profile-photo.$photoExt",
+                        mimeType = photoMime
+                    )
+                    uploadedPhotoBytes = photoBytes
+                }
+
                 preferences.setCustomerIdUploadPending(
                     accountId = user.id,
                     pending = true
@@ -478,7 +494,8 @@ class CustomerProfileSetupViewModel(
                         user.copy(
                             fullName = profile.fullName?.takeIf(String::isNotBlank) ?: form.fullName.trim(),
                             email = profile.email?.takeIf(String::isNotBlank) ?: form.email.trim(),
-                            phone = profile.phone ?: form.phone
+                            phone = profile.phone ?: form.phone,
+                            profilePhotoBytes = uploadedPhotoBytes ?: user.profilePhotoBytes
                         )
                     )
                 } catch (e: CancellationException) {
@@ -498,7 +515,9 @@ class CustomerProfileSetupViewModel(
 
                         serviceArea = profile.serviceArea,
                         preferredLanguage = profile.preferredLanguage,
-                        profilePhotoUrl = profile.profilePhotoUrl,
+                        profilePhotoUrl = profile.profilePhotoUrl ?: form.profilePhotoUrl,
+                        profilePhotoBytes = uploadedPhotoBytes ?: form.profilePhotoBytes,
+                        hasUploadedPhoto = uploadedPhotoBytes != null || form.hasUploadedPhoto,
                         emailEditable = profile.email.isNullOrBlank(),
                         isProfileSaved = true,
                         errorMessage = null,
@@ -508,11 +527,13 @@ class CustomerProfileSetupViewModel(
 
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                val issues = ((e as? SetupRequestException) ?: (e as? CustomerVerificationException)?.problem)?.issues().orEmpty()
                 _uiState.update {
                     it.copy(
+                        issues = issues,
                         errorMessage = null,
-                        errorResource = Res.string.setup_unable_to_save_your_profile
+                        errorResource = if (issues.isEmpty()) Res.string.setup_unable_to_save_your_profile else null
                     )
                 }
             } finally {
@@ -538,39 +559,20 @@ class CustomerProfileSetupViewModel(
         }
     }
 
-    fun skipIdUpload(onFinished: () -> Unit) {
-        if (_uiState.value.isSubmittingVerification || _uiState.value.verificationSubmitted) return
-        _uiState.update { it.copy(isSubmittingVerification = true, verificationError = null) }
-
-        viewModelScope.launch {
-            try {
-                val user = requireNotNull(
-                    sessionManager.currentUser.value
-                )
-
-                confirmOnboardingComplete()
-                appPreferences?.setSetupComplete(user.id, AccountRole.CUSTOMER, true)
-                preferences.setCustomerIdUploadPending(
-                    accountId = user.id,
-                    pending = false
-                )
-
-                onFinished()
-
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val message = Res.string.customer_setup_finish_failed
-                _uiState.update { it.copy(verificationError = message) }
-            } finally {
-                _uiState.update { it.copy(isSubmittingVerification = false) }
-            }
+    fun editProfile() {
+        if (!_uiState.value.isSubmittingVerification) {
+            _uiState.update { it.copy(isProfileSaved = false) }
         }
     }
+
     fun submitVerification() {
         val state = _uiState.value
 
-        if (state.isSubmittingVerification || state.verificationSubmitted) return
+        if (state.isLoading || state.isSubmittingVerification || state.verificationSubmitted) return
+        if (!state.hasUploadedPhoto) {
+            _uiState.update { it.copy(verificationError = Res.string.setup_photo_required) }
+            return
+        }
 
         val document = state.selectedDocument
 
@@ -587,7 +589,7 @@ class CustomerProfileSetupViewModel(
         }
 
         _uiState.update {
-            it.copy(isSubmittingVerification = true, verificationError = null)
+            it.copy(isSubmittingVerification = true, verificationIssues = emptyList(), verificationError = null)
         }
         viewModelScope.launch {
             try {
@@ -628,7 +630,8 @@ class CustomerProfileSetupViewModel(
                 // Never log exception messages: response conversion errors may contain private data.
                 println("CustomerVerification: failed; type=${e::class.simpleName}; " +
                     "reason=${(e as? CustomerVerificationException)?.reason}; uploadConfirmed=$verificationConfirmed")
-                _uiState.update { it.copy(verificationError = message) }
+                val issues = ((e as? SetupRequestException) ?: (e as? CustomerVerificationException)?.problem)?.issues().orEmpty()
+                _uiState.update { it.copy(verificationIssues = issues, verificationError = if (issues.isEmpty()) message else null) }
             } finally {
                 _uiState.update { it.copy(isSubmittingVerification = false) }
             }
@@ -685,7 +688,7 @@ class CustomerProfileSetupViewModel(
             it.copy(
                 selectedDocument = file,
                 selectedDocumentSizeBytes = size,
-                verificationError = null
+                verificationIssues = emptyList(), verificationError = null
             )
         }
     }

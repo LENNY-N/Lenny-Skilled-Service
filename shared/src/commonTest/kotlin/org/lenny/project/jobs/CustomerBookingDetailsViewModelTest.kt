@@ -16,6 +16,7 @@ import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.repository.JobsRepository
+import org.lenny.project.jobs.presentation.CustomerBookingDetailsUiEvent
 import org.lenny.project.jobs.presentation.CustomerBookingDetailsViewModel
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import kotlin.test.*
@@ -105,6 +106,93 @@ class CustomerBookingDetailsViewModelTest {
             assertNull(model.uiState.value.booking)
         } finally {
             model.viewModelScope.cancel()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun preventsReReviewingAfterFeedbackIsSubmittedAcrossReloads() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val reviewedBookings = mutableSetOf<String>()
+        var submitCalls = 0
+        val booking = CustomerBooking(
+            id = "booking-1",
+            requestId = "req-1",
+            proposalId = "prop-1",
+            providerId = "prov-1",
+            status = "COMPLETED",
+            agreedPrice = 1500.0,
+            scheduledStart = "2026-12-05T06:00:00Z",
+            scheduledEnd = "2026-12-05T08:00:00Z",
+            title = "Sink Repair",
+            category = "Plumbing"
+        )
+        val jobsRepo = object : JobsRepository {
+            override fun observeJobs(role: JobsRole, accountId: String) = emptyFlow<List<JobRequest>>()
+            override suspend fun getCustomerBooking(bookingId: String): CustomerBooking =
+                booking.copy(id = bookingId)
+            override suspend fun hasSubmittedProviderFeedback(bookingId: String): Boolean =
+                bookingId in reviewedBookings
+            override suspend fun submitProviderFeedback(bookingId: String, rating: Int, comment: String?): Result<Unit> {
+                submitCalls++
+                reviewedBookings += bookingId
+                return Result.success(Unit)
+            }
+        }
+        val providersRepo = object : ProvidersRepository {
+            override suspend fun searchProviders(
+                categoryId: String?, serviceArea: String?, available: Boolean?,
+                minRating: Double?, minExperience: Int?, page: Int, size: Int
+            ) = Result.success(emptyList<Provider>())
+
+            override suspend fun getProvider(providerId: String) = Result.success(
+                Provider(
+                    id = providerId,
+                    name = "Dawit Tadesse",
+                    trade = "Plumber",
+                    rating = 4.8f,
+                    reviewCount = 20,
+                    distanceKm = 2.1f,
+                    area = "Bole",
+                    hourlyRate = 500
+                )
+            )
+        }
+        val firstModel = CustomerBookingDetailsViewModel(jobsRepo, providersRepo)
+        val reloadedModel = CustomerBookingDetailsViewModel(jobsRepo, providersRepo)
+        try {
+            firstModel.load("booking-1")
+            advanceUntilIdle()
+            assertFalse(firstModel.uiState.value.feedback.isSubmitted)
+
+            firstModel.onEvent(CustomerBookingDetailsUiEvent.OpenFeedback)
+            assertTrue(firstModel.uiState.value.feedback.isSheetOpen)
+            firstModel.onEvent(CustomerBookingDetailsUiEvent.SelectRating(5))
+            firstModel.onEvent(CustomerBookingDetailsUiEvent.SubmitFeedback)
+            advanceUntilIdle()
+
+            assertTrue(firstModel.uiState.value.feedback.isSubmitted)
+            assertFalse(firstModel.uiState.value.feedback.isSheetOpen)
+            assertEquals(1, submitCalls)
+
+            firstModel.onEvent(CustomerBookingDetailsUiEvent.OpenFeedback)
+            firstModel.onEvent(CustomerBookingDetailsUiEvent.SubmitFeedback)
+            advanceUntilIdle()
+            assertFalse(firstModel.uiState.value.feedback.isSheetOpen)
+            assertEquals(1, submitCalls)
+
+            reloadedModel.load("booking-1")
+            advanceUntilIdle()
+            assertTrue(reloadedModel.uiState.value.feedback.isSubmitted)
+            reloadedModel.onEvent(CustomerBookingDetailsUiEvent.OpenFeedback)
+            assertFalse(reloadedModel.uiState.value.feedback.isSheetOpen)
+
+            reloadedModel.load("booking-2")
+            advanceUntilIdle()
+            assertFalse(reloadedModel.uiState.value.feedback.isSubmitted)
+        } finally {
+            firstModel.viewModelScope.cancel()
+            reloadedModel.viewModelScope.cancel()
             advanceUntilIdle()
             Dispatchers.resetMain()
         }

@@ -27,6 +27,27 @@ class ProfileManagementTest {
     @BeforeTest fun setUp() { Dispatchers.setMain(StandardTestDispatcher()) }
     @AfterTest fun tearDown() { Dispatchers.resetMain() }
 
+    @Test fun verificationRefreshReplacesAnEmptyResultAndKeepsErrorsDistinctFromAbsence() = runTest {
+        val repository = AccountFake()
+        val controller = ProfileAccountController(repository, ProfileRole.PROVIDER, backgroundScope)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { controller.uiState.collect() }
+        runCurrent()
+        assertNull(controller.uiState.value.verification.original!!.cvDocument)
+        repository.verification = ProfileVerification("PENDING", listOf(ProfileEvidence("cv", "resume.pdf", "CV")))
+        controller.onEvent(ProfileAccountUiEvent.RefreshVerification)
+        runCurrent()
+        assertEquals("resume.pdf", controller.uiState.value.verification.original!!.cvDocument!!.fileName)
+        repository.failVerification = true
+        controller.onEvent(ProfileAccountUiEvent.RefreshVerification)
+        runCurrent()
+        assertNotNull(controller.uiState.value.verification.error)
+        assertEquals("resume.pdf", controller.uiState.value.verification.original!!.cvDocument!!.fileName)
+        repository.failVerification = false
+        controller.onEvent(ProfileAccountUiEvent.RefreshVerification)
+        runCurrent()
+        assertNull(controller.uiState.value.verification.error)
+    }
+
     @Test fun customerFailedSavePreservesDraftAndRetrySendsCompletePayloadOnlyOnce() = runTest {
         val repository = CustomerFake().apply { failSave = true }
         val account = AccountFake()
@@ -307,6 +328,8 @@ private class ProviderFake : ProviderProfileRepository {
 }
 
 private class AccountFake : ProfileAccountRepository {
+    var verification = ProfileVerification("UNVERIFIED", emptyList())
+    var failVerification = false
     var failCategories = false
     var failPreferencesSave = false
     var preferenceWrites = 0
@@ -318,7 +341,10 @@ private class AccountFake : ProfileAccountRepository {
         if (failPreferencesSave) error("offline")
         return preferences
     }
-    override suspend fun getVerification(role: ProfileRole) = ProfileVerification("UNVERIFIED", emptyList())
+    override suspend fun getVerification(role: ProfileRole): ProfileVerification {
+        check(!failVerification) { "offline" }
+        return verification
+    }
     override suspend fun submitEvidence(role: ProfileRole, type: String, fileName: String, mimeType: String, bytes: ByteArray) = ProfileVerification("PENDING", listOf(ProfileEvidence("evidence", fileName, type)))
     override suspend fun downloadEvidence(id: String) = byteArrayOf(1)
     override suspend fun getCategories(): List<ProviderSetupCategory> { if (failCategories) throw ProfileRequestException(404); return listOf(ProviderSetupCategory("plumbing", "Plumbing")) }

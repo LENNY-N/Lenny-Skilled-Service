@@ -6,6 +6,7 @@ import org.lenny.project.home.domain.model.ProviderHomeHeader
 data class ProviderHomeUiState(
     val header: ProviderHomeHeader = ProviderHomeHeader(),
     val isLoadingProfile: Boolean = true,
+    val isRefreshing: Boolean = false,
     val profileLoadFailed: Boolean = false,
     val selectedTab: Int = 0,
     val searchQuery: String = "",

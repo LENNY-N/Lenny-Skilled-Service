@@ -17,7 +17,7 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GoogleCustomerNavigationTest {
-    @Test fun localPreferencesRouteWithoutStartupOnboardingAndFinalCompletionMovesToHome() = runTest {
+    @Test fun backendCompletionRefreshesLocalRoutingAndFailuresUseCachedProgress() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val session = TestSession()
         val client = HttpClient(MockEngine { error("Startup must not call /onboarding") })
@@ -35,45 +35,51 @@ class GoogleCustomerNavigationTest {
             override suspend fun authenticateWithPhone(challengeId: String, code: String): PhoneAuthenticationResult = error("unused")
         }
         try {
-            for ((complete, pending, expected) in listOf(
-                Triple(false, false, HomeStartDestination.CUSTOMER_PROFILE_SETUP),
-                Triple(false, true, HomeStartDestination.CUSTOMER_ID_UPLOAD),
-                Triple(true, true, HomeStartDestination.CUSTOMER_HOME),
-                Triple(true, false, HomeStartDestination.CUSTOMER_HOME)
-            )) {
-                val appPreferences = ProviderSetupMemoryAppPreferences().apply {
-                    setSetupComplete(session.currentUser.value!!.id, AccountRole.CUSTOMER, complete)
+            for (serverComplete in listOf(false, true)) {
+                for ((complete, pending, expected) in listOf(
+                    Triple(false, false, HomeStartDestination.CUSTOMER_PROFILE_SETUP),
+                    Triple(false, true, HomeStartDestination.CUSTOMER_ID_UPLOAD),
+                    Triple(true, true, HomeStartDestination.CUSTOMER_ID_UPLOAD),
+                    Triple(true, false, HomeStartDestination.CUSTOMER_HOME)
+                )) {
+                    val appPreferences = ProviderSetupMemoryAppPreferences().apply {
+                        setSetupComplete(session.currentUser.value!!.id, AccountRole.CUSTOMER, complete)
+                    }
+                    val repo = object : CustomerSetupRepository by CustomerSetupRepositoryImpl(service) {
+                        override suspend fun getOnboarding(): OnboardingStatus =
+                            if (serverComplete) OnboardingStatus(true, false, true, "UNVERIFIED")
+                            else error("Onboarding temporarily unavailable")
+                    }
+                    val model = AppNavigationViewModel(auth, session, appPreferences, repo,
+                        service, TestPreferences().apply { this.pending = pending }, ProviderSetupFakeRepository())
+                    try {
+                        advanceUntilIdle()
+                        assertEquals(if (serverComplete) HomeStartDestination.CUSTOMER_HOME else expected,
+                            assertIs<AppNavigationUiState.Authenticated>(model.uiState.value).startDestination)
+                        assertEquals(serverComplete || complete,
+                            appPreferences.isSetupComplete(session.currentUser.value!!.id, AccountRole.CUSTOMER))
+                    } finally { model.viewModelScope.cancel() }
                 }
-                val repo = object : CustomerSetupRepository by CustomerSetupRepositoryImpl(service) {
-                    override suspend fun getOnboarding(): OnboardingStatus = error("Startup must not query onboarding")
-                }
-                val model = AppNavigationViewModel(auth, session, appPreferences, repo,
-                    service, TestPreferences().apply { this.pending = pending }, ProviderSetupFakeRepository())
-                try {
-                    advanceUntilIdle()
-                    assertEquals(expected, assertIs<AppNavigationUiState.Authenticated>(model.uiState.value).startDestination)
-                } finally { model.viewModelScope.cancel() }
             }
 
-            // Final customer onboarding completion sets setupComplete = true and transitions reactively to Home
+            // Mandatory evidence prevents an unfinished customer setup from reaching Home.
             val appPreferences = ProviderSetupMemoryAppPreferences()
             val setupPrefs = TestPreferences().apply { pending = true }
             val repo = object : CustomerSetupRepository by CustomerSetupRepositoryImpl(service) {
                 override suspend fun getDistricts() = emptyList<org.lenny.project.auth.core.preferences.ServiceArea>()
                 override suspend fun getProfile(): org.lenny.project.setup.domain.model.CustomerProfile = error("none")
-                override suspend fun getOnboarding() = OnboardingStatus(true, true, true)
+                override suspend fun getOnboarding() = OnboardingStatus(false, false, true)
             }
             val navModel = AppNavigationViewModel(auth, session, appPreferences, repo, service, setupPrefs, ProviderSetupFakeRepository())
             val setupModel = CustomerProfileSetupViewModel(repo, session, setupPrefs, appPreferences)
             try {
                 advanceUntilIdle()
                 assertEquals(HomeStartDestination.CUSTOMER_ID_UPLOAD, assertIs<AppNavigationUiState.Authenticated>(navModel.uiState.value).startDestination)
-                var finished = false
-                setupModel.skipIdUpload { finished = true }
+                setupModel.submitVerification()
                 advanceUntilIdle()
-                assertTrue(finished)
-                assertTrue(appPreferences.isSetupComplete(session.currentUser.value!!.id, AccountRole.CUSTOMER))
-                assertEquals(HomeStartDestination.CUSTOMER_HOME, assertIs<AppNavigationUiState.Authenticated>(navModel.uiState.value).startDestination)
+                assertFalse(setupModel.uiState.value.verificationSubmitted)
+                assertFalse(appPreferences.isSetupComplete(session.currentUser.value!!.id, AccountRole.CUSTOMER))
+                assertEquals(HomeStartDestination.CUSTOMER_ID_UPLOAD, assertIs<AppNavigationUiState.Authenticated>(navModel.uiState.value).startDestination)
             } finally {
                 setupModel.viewModelScope.cancel()
                 navModel.viewModelScope.cancel()

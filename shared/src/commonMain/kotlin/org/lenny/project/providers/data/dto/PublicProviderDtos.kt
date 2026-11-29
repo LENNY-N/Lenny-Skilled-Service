@@ -79,6 +79,8 @@ internal data class ProviderReviewResponse(
     @SerialName("reviewer_name") val reviewerNameSnake: String? = null,
     val reviewerFullName: String? = null,
     @SerialName("reviewer_full_name") val reviewerFullNameSnake: String? = null,
+    val reviewerLabel: String? = null,
+    @SerialName("reviewer_label") val reviewerLabelSnake: String? = null,
     val authorName: String? = null,
     @SerialName("author_name") val authorNameSnake: String? = null,
     val fullName: String? = null,

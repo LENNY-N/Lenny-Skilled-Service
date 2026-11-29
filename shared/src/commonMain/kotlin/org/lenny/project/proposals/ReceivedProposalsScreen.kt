@@ -51,80 +51,7 @@ import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 
 val mockSampleProposals = listOf(
-    Proposal(
-        id = "prop_1",
-        provider = Provider(
-            id = "p1",
-            name = "Abebe Alemayehu",
-            trade = "Plumber",
-            rating = 4.8f,
-            reviewCount = 37,
-            distanceKm = 1.2f,
-            area = "Bole, Addis Ababa",
-            hourlyRate = 450,
-            isVerified = true,
-            isAvailable = true,
-            tags = listOf("Leak Repair", "Pipe Install", "Drainage"),
-            bio = "Certified plumber with 6 years of experience in residential and commercial plumbing across Addis Ababa.",
-            completedJobs = 127,
-            responseTime = "< 30 min",
-            reviews = listOf(
-                ProviderReview(
-                    "r1",
-                    "Liya Kebede",
-                    5f,
-                    "Excellent work! Fixed the leak quickly and cleanly.",
-                    "Oct 2024"
-                )
-            )
-        ),
-        jobTitle = "Kitchen Sink Leak Repair",
-        jobCategory = "Plumbing - Leak Repair",
-        jobLocation = "Bole, Addis Ababa",
-        budget = "ETB 800–1,200",
-        proposedPrice = 1000,
-        expectedTimeline = "2–3 hours",
-        providerMessage = "I can inspect and repair your leaking sink on the requested date. I have standard PVC and brass fittings on hand.",
-        additionalConditions = "Replacement materials, if needed, are not included in the proposed price.",
-        scopeDescription = "Price covers labor. Replacement materials, if required, will be discussed before purchase.",
-        submittedTimeAgo = "2h ago",
-        postedTimeAgo = "Posted 2 hours ago",
-        isOpenForProposals = true,
-        isExpanded = true
-    ),
-    Proposal(
-        id = "prop_2",
-        provider = Provider(
-            id = "p2",
-            name = "Dawit Tesfaye",
-            trade = "Plumber",
-            rating = 4.6f,
-            reviewCount = 24,
-            distanceKm = 2.4f,
-            area = "Kirkos, Addis Ababa",
-            hourlyRate = 400,
-            isVerified = true,
-            isAvailable = true,
-            tags = listOf("Bathroom Fitting", "Water Heater"),
-            bio = "Professional plumbing and drainage specialist with 5 years experience.",
-            completedJobs = 84,
-            responseTime = "< 1 hour",
-            reviews = emptyList()
-        ),
-        jobTitle = "Kitchen Sink Leak Repair",
-        jobCategory = "Plumbing - Leak Repair",
-        jobLocation = "Bole, Addis Ababa",
-        budget = "ETB 800–1,200",
-        proposedPrice = 900,
-        expectedTimeline = "3 hours",
-        providerMessage = "Available tomorrow afternoon. I have replacement gaskets and tools ready.",
-        additionalConditions = "Materials purchased will include official receipts.",
-        scopeDescription = "Labor cost only. Any needed parts will be billed at retail store cost.",
-        submittedTimeAgo = "3h ago",
-        postedTimeAgo = "Posted 2 hours ago",
-        isOpenForProposals = true,
-        isExpanded = false
-    ),
+
     Proposal(
         id = "prop_3",
         provider = Provider(
@@ -228,7 +155,7 @@ fun ReceivedProposalsScreen(
                             val isSelected = sortFilter == option
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = if (isSelected) black1 else softSurface,
+                                color = if (isSelected) primary else softSurface,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
                                     .clickable { sortFilter = option }

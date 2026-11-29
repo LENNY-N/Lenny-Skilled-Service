@@ -33,6 +33,7 @@ class CustomerHomeViewModel(
     private var profileJob: Job? = null
     private var categoriesJob: Job? = null
     private var bookedJobsJob: Job? = null
+    private var refreshJob: Job? = null
 
     init {
         if (store != null) {
@@ -76,7 +77,7 @@ class CustomerHomeViewModel(
         if (_state.value.navigation == CustomerHomeNavigation.Logout) return
         when (event) {
             CustomerHomeUiEvent.LogoutClicked -> navigate(CustomerHomeNavigation.Logout)
-            CustomerHomeUiEvent.Refresh -> { loadProfile(); loadCategories(); loadBookedJobs() }
+            CustomerHomeUiEvent.Refresh -> refreshAll()
             CustomerHomeUiEvent.RefreshBookedJobs,
             CustomerHomeUiEvent.RetryBookedJobs -> loadBookedJobs()
             CustomerHomeUiEvent.RetryProfile -> loadProfile()
@@ -91,7 +92,7 @@ class CustomerHomeViewModel(
             }
             is CustomerHomeUiEvent.CategoryClicked -> {
                 if (event.category in _state.value.categories) {
-                    navigate(CustomerHomeNavigation.OpenCategory(event.category.englishName, event.category.id))
+                    navigate(CustomerHomeNavigation.OpenCategory(event.category.name, event.category.id))
                 }
             }
         }
@@ -102,6 +103,23 @@ class CustomerHomeViewModel(
 
     private fun navigate(destination: CustomerHomeNavigation) {
         _state.update { it.copy(navigation = destination) }
+    }
+
+    private fun refreshAll() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
+            _state.update { it.copy(isRefreshing = true) }
+            try {
+                loadProfile()
+                loadCategories()
+                loadBookedJobs()
+                profileJob?.join()
+                categoriesJob?.join()
+                bookedJobsJob?.join()
+            } finally {
+                _state.update { it.copy(isRefreshing = false) }
+            }
+        }
     }
 
     private fun loadProfile() {

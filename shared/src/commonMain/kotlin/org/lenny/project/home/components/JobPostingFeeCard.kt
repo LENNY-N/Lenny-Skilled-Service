@@ -17,13 +17,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,7 +31,13 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.cash_icon
 import lenny.shared.generated.resources.info_icon
 import org.jetbrains.compose.resources.painterResource
+import org.lenny.project.theme.border
 import org.lenny.project.theme.primary
+import org.lenny.project.theme.secondaryText
+import org.lenny.project.theme.softSurface
+import org.lenny.project.theme.surface
+import org.lenny.project.theme.tealTint
+import org.lenny.project.theme.text
 
 @Composable
 fun JobPostingFeeCard(
@@ -48,9 +54,9 @@ fun JobPostingFeeCard(
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFFFFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0xFFF4FAF9)
+                        surface,
+                        surface,
+                        tealTint
                     )
                 )
             )
@@ -84,7 +90,7 @@ fun JobPostingFeeCard(
                         Icon(
                             painter = painterResource(Res.drawable.cash_icon),
                             contentDescription = stringResource(Res.string.home_fee_icon),
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -93,7 +99,7 @@ fun JobPostingFeeCard(
                         text = stringResource(Res.string.home_job_posting_fee),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111827),
+                        color = text,
                         letterSpacing = (-0.3).sp
                     )
                 }
@@ -102,8 +108,8 @@ fun JobPostingFeeCard(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color(0xFFECFDF5))
-                        .border(BorderStroke(1.dp, Color(0xFFA7F3D0)), CircleShape)
+                        .background(tealTint)
+                        .border(BorderStroke(1.dp, primary.copy(alpha = 0.25f)), CircleShape)
                         .padding(horizontal = 9.dp, vertical = 3.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -111,7 +117,7 @@ fun JobPostingFeeCard(
                         text = stringResource(Res.string.home_one_time),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF047857),
+                        color = primary,
                         letterSpacing = 0.25.sp
                     )
                 }
@@ -122,8 +128,8 @@ fun JobPostingFeeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFAFAF9))
-                    .border(BorderStroke(1.dp, Color(0xB2E7E5E2)), RoundedCornerShape(12.dp))
+                    .background(softSurface)
+                    .border(BorderStroke(1.dp, border), RoundedCornerShape(12.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
@@ -135,7 +141,7 @@ fun JobPostingFeeCard(
                         text = stringResource(Res.string.home_standard_broadcast_fee),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF4B5563)
+                        color = secondaryText
                     )
 
                     Row(
@@ -153,7 +159,7 @@ fun JobPostingFeeCard(
                             text = displayAmount,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF111827),
+                            color = text,
                             letterSpacing = (-0.6).sp
                         )
                     }
@@ -165,7 +171,7 @@ fun JobPostingFeeCard(
                 text = stringResource(Res.string.home_non_refundable_marketplace_fee_to_broadcast_your_request_to_vetted_technici),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Normal,
-                color = Color(0xFF6B7280),
+                color = secondaryText,
                 lineHeight = 17.sp
             )
 
@@ -174,7 +180,7 @@ fun JobPostingFeeCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                HorizontalDivider(color = Color(0xFFF3F4F6), thickness = 1.dp)
+                HorizontalDivider(color = border, thickness = 1.dp)
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -183,14 +189,14 @@ fun JobPostingFeeCard(
                     Icon(
                         painter = painterResource(Res.drawable.info_icon),
                         contentDescription = stringResource(Res.string.home_payment_info),
-                        tint = Color(0xFF6B7280),
+                        tint = secondaryText,
                         modifier = Modifier.size(14.dp)
                     )
 
                     Text(
                         text = stringResource(Res.string.home_pay_via_telebirr_or_cbe_birr),
                         fontSize = 11.sp,
-                        color = Color(0xFF6B7280)
+                        color = secondaryText
                     )
                 }
             }

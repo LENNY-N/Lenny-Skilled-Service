@@ -63,6 +63,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             has_leading_icon = true,
             icon = Res.drawable.person_icon,
         )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "fullName" }, autoScroll = profile.issues.firstOrNull()?.field == "fullName")
         Hint(stringResource(Res.string.provider_setup_identity_hint))
         if (!profile.phoneProvidedByAuth) {
             TextEntry(
@@ -76,6 +77,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
                 icon = Res.drawable.call_icon,
                 keyboardType = KeyboardType.Phone
             )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "phone" }, autoScroll = profile.issues.firstOrNull()?.field == "phone")
             if (!profile.phoneError.isNullOrBlank()) {
                 Text(
                     text = profile.phoneError,
@@ -96,6 +98,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
                 icon = Res.drawable.email_icon,
                 keyboardType = KeyboardType.Email
             )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "email" }, autoScroll = profile.issues.firstOrNull()?.field == "email")
             if (!profile.emailError.isNullOrBlank()) {
                 Text(
                     text = profile.emailError,
@@ -111,6 +114,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             { onEvent(ProviderSetupUiEvent.DistrictChanged(it)) },
             enabled = editable && !profile.optionsLoading
         )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "serviceArea" }, autoScroll = profile.issues.firstOrNull()?.field == "serviceArea")
         LanguagePicker(
             profile.language,
             { onEvent(ProviderSetupUiEvent.LanguageChanged(it)) },
@@ -121,6 +125,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
 
         PhotoSection(
             photo = profile.photo,
+            savedPhoto = profile.savedPhoto,
             onPickPhoto = { galleryPicker.launch() },
             onTakePhoto = takePhoto,
             onRemovePhoto = { onEvent(ProviderSetupUiEvent.PhotoChanged(null)) },
@@ -128,8 +133,9 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             description = stringResource(Res.string.provider_setup_photo_hint),
             onPhotoError = { onEvent(ProviderSetupUiEvent.PhotoSelectionFailed) }
         )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "photo" }, autoScroll = profile.issues.firstOrNull()?.field == "photo")
         ProviderErrorText(profile.photoError)
-        Hint(stringResource(Res.string.provider_setup_photo_local))
+        Hint(stringResource(Res.string.setup_photo_required))
         HorizontalDivider()
         ProviderProfileSection(
             stringResource(Res.string.provider_setup_skills),
@@ -163,6 +169,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             onSelected = { onEvent(ProviderSetupUiEvent.PrimaryCategoryChanged(it)) },
             enabled = editable && !profile.optionsLoading && !profile.optionsFailed
         )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "categories" }, autoScroll = profile.issues.firstOrNull()?.field == "categories")
         val selectedMainCategory =
             profile.categoryOptions.firstOrNull { it.id == profile.primaryCategoryId }
         if (selectedMainCategory != null && selectedMainCategory.subcategories.isNotEmpty()) {
@@ -184,6 +191,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             keyboardType = KeyboardType.Number,
             enabled = editable
         )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "experienceYears" }, autoScroll = profile.issues.firstOrNull()?.field == "experienceYears")
         Hint(stringResource(Res.string.provider_setup_years_hint))
         HorizontalDivider()
         ProviderProfileSection(
@@ -225,6 +233,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             has_leading_icon = true,
             icon = Res.drawable.price_icon
         )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "pricingSummary" }, autoScroll = profile.issues.firstOrNull()?.field == "pricingSummary")
         Hint(stringResource(Res.string.provider_setup_rate_hint))
         HorizontalDivider()
         ProviderProfileSection(
@@ -251,6 +260,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
                 unfocusedContainerColor = surface
             )
         )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "professionalDescription" }, autoScroll = profile.issues.firstOrNull()?.field == "professionalDescription")
         Hint(stringResource(Res.string.provider_setup_bio_hint))
         if (!state.isInitializing) {
             ProviderSetupStatus(state, profile.error, onEvent)

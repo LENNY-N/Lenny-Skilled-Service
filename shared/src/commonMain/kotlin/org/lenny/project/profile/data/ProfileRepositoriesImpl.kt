@@ -61,15 +61,17 @@ internal class CustomerProfileRepositoryImpl(
 
         var bytes = dto.resolvePhotoBytes()
         val photoUrl = dto.resolvePhotoUrl()
-        if (bytes == null && !photoUrl.isNullOrBlank()) {
+        if (bytes == null) {
             try {
-                val photoResp = service.downloadProfilePhoto(photoUrl)
+                val photoResp = service.downloadProfilePhoto()
                 if (photoResp.status.value in 200..299) {
                     bytes = photoResp.body<ByteArray>()
                     println(">>> [DOWNLOADED CUSTOMER PHOTO]: successfully fetched ${bytes.size} bytes from $photoUrl")
                 } else {
                     println(">>> [DOWNLOAD CUSTOMER PHOTO ERROR]: status ${photoResp.status.value}")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 println(">>> [DOWNLOAD CUSTOMER PHOTO EXCEPTION]: ${e::class.simpleName} - ${e.message}")
             }
