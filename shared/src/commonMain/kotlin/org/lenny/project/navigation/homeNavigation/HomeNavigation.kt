@@ -569,7 +569,12 @@ fun HomeNavigation(
                     viewModel = model,
                     onBack = onBack,
                     onCustomerProfile = { requestId, invitationId -> navController.navigate(CustomerProfileRoute(requestId, invitationId)) },
-                    onViewFullInfo = { job -> navController.navigate(JobRequestDetails(job.id, isProvider = true, invitationId = job.invitationId)) }
+                    onViewFullInfo = { job -> navController.navigate(JobRequestDetails(job.id, isProvider = true, invitationId = job.invitationId)) },
+                    onMessageCustomer = { bookingId, name ->
+                        navController.navigate(ChatRoute(bookingId = bookingId, counterpartName = name)) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
             composable<JobRequestDetails> { entry ->
@@ -983,8 +988,20 @@ fun HomeNavigation(
                             onViewFullProfile = { navController.navigate(ProviderProfile(it.id, allowInvite = false)) },
                             onViewJobDetails = { navController.navigate(JobRequestDetails(proposal.requestId.ifBlank { route.requestId })) },
                             onAcceptProposal = { navController.navigate(BookingSchedule(it.requestId.ifBlank { route.requestId }, it.id)) },
+                            onMessageProvider = { provider ->
+                                navController.navigate(
+                                    ChatRoute(
+                                        requestId = proposal.requestId.ifBlank { route.requestId },
+                                        proposalId = proposal.id,
+                                        counterpartAccountId = provider.id,
+                                        counterpartName = provider.name.takeIf { provider.hasPublicName }
+                                    )
+                                ) { launchSingleTop = true }
+                            },
                             showDecline = false,
-                            showMessage = false
+                            showMessage = proposal.id.isNotBlank() &&
+                                proposal.requestId.ifBlank { route.requestId }.isNotBlank() &&
+                                proposal.provider.id.isNotBlank()
                         )
                     } else {
                         MarketplacePage(stringResource(Res.string.proposals_proposal_details), onBack) {
@@ -1112,7 +1129,12 @@ fun HomeNavigation(
                 CustomerBookingDetailsScreen(
                     bookingId = route.bookingId,
                     onBack = onBack,
-                    onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) }
+                    onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) },
+                    onMessageProvider = { bookingId, name ->
+                        navController.navigate(ChatRoute(bookingId = bookingId, counterpartName = name)) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
             composable<CustomerConfirmedJob> { entry ->

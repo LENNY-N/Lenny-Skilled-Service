@@ -100,7 +100,8 @@ fun ProviderBookingDetailsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onCustomerProfile: (String, String?) -> Unit = { _, _ -> },
-    onViewFullInfo: (JobRequest) -> Unit = {}
+    onViewFullInfo: (JobRequest) -> Unit = {},
+    onMessageCustomer: ((String, String) -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -285,6 +286,11 @@ fun ProviderBookingDetailsScreen(
                     onBack = onBack,
                     isCustomer = false,
                     onPrimaryAction = {},
+                    onMessage = onMessageCustomer?.takeIf {
+                        resolvedBookingId.isNotBlank() && (job.bookingId == bookingId || job.id == bookingId)
+                    }?.let { message ->
+                        { message(resolvedBookingId, customerName) }
+                    },
                     isRefreshing = state.isRefreshing,
                     onRefresh = { viewModel.onEvent(JobsUiEvent.Refresh) },
                     topAppBar = stringResource(Res.string.jobs_in_progress_job),

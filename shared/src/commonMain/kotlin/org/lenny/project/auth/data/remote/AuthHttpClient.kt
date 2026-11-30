@@ -5,6 +5,7 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
@@ -25,5 +26,9 @@ fun createAuthHttpClient(baseUrl: String): HttpClient = HttpClient {
 
     install(HttpTimeout) {
         requestTimeoutMillis = 15_000
+    }
+
+    install(WebSockets) {
+        pingIntervalMillis = 20_000
     }
 }

@@ -126,6 +126,7 @@ fun ActiveJobScaffold(
     bottomBarContent: (@Composable () -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
+    onMessage: (() -> Unit)? = null,
 
     // Bottom navigation callback
     onBottomNavigation: (String) -> Unit = {}
@@ -298,6 +299,29 @@ fun ActiveJobScaffold(
                     landmark = landmark,
                     onMapClick = onOpenMap
                 )
+            }
+
+            if (onMessage != null) {
+                item {
+                    TextButton(
+                        onClick = onMessage,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            painter = painterResource(Res.drawable.message_icon),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(
+                                if (isCustomer) Res.string.jobs_message_provider
+                                else Res.string.jobs_message_customer
+                            ),
+                            fontSize = 13.sp
+                        )
+                    }
+                }
             }
 
             // Existing special instructions

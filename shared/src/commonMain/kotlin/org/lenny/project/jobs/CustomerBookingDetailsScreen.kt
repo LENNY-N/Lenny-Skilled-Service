@@ -91,7 +91,8 @@ fun CustomerBookingDetailsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onProviderProfile: (String) -> Unit = {},
-    viewModel: CustomerBookingDetailsViewModel = koinViewModel()
+    viewModel: CustomerBookingDetailsViewModel = koinViewModel(),
+    onMessageProvider: ((String, String) -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(bookingId, viewModel) {
@@ -106,6 +107,7 @@ fun CustomerBookingDetailsScreen(
         onRetry = viewModel::refresh,
         onEvent = viewModel::onEvent,
         onProviderProfile = onProviderProfile,
+        onMessageProvider = onMessageProvider,
         modifier = modifier
     )
 }
@@ -117,7 +119,8 @@ fun CustomerBookingDetailsContent(
     onRetry: () -> Unit,
     onEvent: (CustomerBookingDetailsUiEvent) -> Unit = {},
     onProviderProfile: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMessageProvider: ((String, String) -> Unit)? = null
 ) {
     val data = state.booking
     when {
@@ -206,6 +209,9 @@ fun CustomerBookingDetailsContent(
                     isCustomer = true,
                     onBack = onBack,
                     onPrimaryAction = {},
+                    onMessage = onMessageProvider?.takeIf { displayJob.id.isNotBlank() }?.let { message ->
+                        { message(displayJob.id, providerName) }
+                    },
                     isRefreshing = state.isRefreshing,
                     onRefresh = { onEvent(CustomerBookingDetailsUiEvent.Refresh) },
                     jobTitle = displayJob.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },

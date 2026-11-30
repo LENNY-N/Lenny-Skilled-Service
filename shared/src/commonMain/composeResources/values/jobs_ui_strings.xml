@@ -4,8 +4,8 @@
     <string name="jobs_in_progress_job">In progress job</string>
     <string name="jobs_cancel_job">Cancel Job</string>
     <string name="jobs_mark_completed">Job Completed</string>
-    <string name="jobs_message_provider">Message Provider</string>
-    <string name="jobs_message_customer">Message Customer</string>
+    <string name="jobs_message_provider">Message the provider</string>
+    <string name="jobs_message_customer">Message the customer</string>
     <string name="jobs_service_provider">SERVICE PROVIDER</string>
     <string name="jobs_customer">CUSTOMER</string>
     <string name="jobs_agreed_service_details">AGREED SERVICE DETAILS</string>

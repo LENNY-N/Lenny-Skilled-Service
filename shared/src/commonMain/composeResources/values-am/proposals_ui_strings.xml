@@ -37,7 +37,7 @@
     <string name="proposals_price_covers_labor_replacement_materials_if_required_will_be_discussed_befo">ዋጋው የጉልበት ክፍያን ያካትታል። የሚተኩ ቁሳቁሶች ካስፈለጉ ከመግዛት በፊት ይወያያሉ።</string>
     <string name="proposals_transparent_pricing_material_costs_are_confirmed_on_site_if_required">ግልጽ ዋጋ — የቁሳቁስ ወጪ ካስፈለገ በሥራ ቦታ ይረጋገጣል።</string>
     <string name="proposals_have_questions_about_this_quote">ስለዚህ የዋጋ ግምት ጥያቄ አለዎት?</string>
-    <string name="proposals_clarify_scope_timing_or_materials_directly">የሥራ ወሰንን፣ ጊዜን ወይም ቁሳቁሶችን በቀጥታ ያብራሩ።</string>
+    <string name="proposals_clarify_scope_timing_or_materials_directly">ስለ ሥራው ወሰን፣ ጊዜ ወይም ቁሳቁሶች በቀጥታ ይጠይቁ።</string>
     <string name="proposals_message_value">ለ%1$s መልእክት ይላኩ</string>
     <string name="proposals_address_remain_private_until_booking_is_confirmed">ቀጠሮው እስኪረጋገጥ ድረስ አድራሻው በግል ይቆያል</string>
     <string name="proposals_received_proposals">የደረሱ የዋጋ ሀሳቦች</string>

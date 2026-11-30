@@ -2,6 +2,8 @@ package org.lenny.project.auth.data.remote
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.http.Headers
@@ -11,9 +13,11 @@ import kotlinx.serialization.json.Json
 import org.lenny.project.setup.data.dto.VerificationSubmissionRequest
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -115,6 +119,22 @@ class Service(
             requireSession()
             url { appendPathSegments(conversationId, "read", encodeSlash = true) }
         }
+
+    internal suspend fun connectChatStream(
+        accessToken: String,
+        block: suspend DefaultClientWebSocketSession.() -> Unit
+    ) {
+        httpClient.webSocket(
+            request = {
+                url(Routes.CHAT_STREAM)
+                requireSession()
+                if (accessToken.isNotBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $accessToken")
+                }
+            },
+            block = block
+        )
+    }
 
     internal suspend fun getProfilePreferences(): HttpResponse = httpClient.get(Routes.PROFILE_PREFERENCES) { requireSession() }
 

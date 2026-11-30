@@ -15,6 +15,7 @@ import lenny.shared.generated.resources.proposals_details
 import lenny.shared.generated.resources.proposals_expected_timeline
 import lenny.shared.generated.resources.proposals_for_posted_job
 import lenny.shared.generated.resources.proposals_have_questions_about_this_quote
+import lenny.shared.generated.resources.jobs_message_provider
 import lenny.shared.generated.resources.proposals_message_value
 import lenny.shared.generated.resources.proposals_price_covers_labor_replacement_materials_if_required_will_be_discussed_befo
 import lenny.shared.generated.resources.proposals_proposal_details
@@ -521,38 +522,18 @@ fun ProposalDetailsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(primary),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.message_icon),
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(Res.string.proposals_have_questions_about_this_quote),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = text
-                                )
-                                Text(
-                                    text = stringResource(Res.string.proposals_clarify_scope_timing_or_materials_directly),
-                                    fontSize = 11.sp,
-                                    color = secondaryText
-                                )
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(Res.string.proposals_have_questions_about_this_quote),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = text
+                            )
+                            Text(
+                                text = stringResource(Res.string.proposals_clarify_scope_timing_or_materials_directly),
+                                fontSize = 13.sp,
+                                color = secondaryText
+                            )
                         }
 
                         // Message Provider Button
@@ -578,10 +559,12 @@ fun ProposalDetailsScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = stringResource(Res.string.proposals_message_value,
-                                        proposal.provider.name.split(" ")
-                                            .firstOrNull() ?: stringResource(Res.string.proposals_provider)
-                                    ),
+                                    text = if (proposal.provider.hasPublicName && proposal.provider.name.isNotBlank()) {
+                                        stringResource(
+                                            Res.string.proposals_message_value,
+                                            proposal.provider.name.trim().substringBefore(" ")
+                                        )
+                                    } else stringResource(Res.string.jobs_message_provider),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )

@@ -27,9 +27,10 @@ fun ServiceFormLabel(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row() {
+            Row(modifier = Modifier) {
                 Text(
                     text = title,
                     modifier = Modifier.weight(1f),
