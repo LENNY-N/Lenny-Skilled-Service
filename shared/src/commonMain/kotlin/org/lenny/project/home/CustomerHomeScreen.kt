@@ -200,9 +200,7 @@ fun CustomerHomeScreen(
                             }
                         }
                         items(state.bookedJobs, key = { it.id ?: it.title }) { job ->
-                            ActiveJobCard(job) {
-                                onEvent(CustomerHomeUiEvent.JobClicked(job))
-                            }
+                            ActiveJobCard(job = job, onClick = { onEvent(CustomerHomeUiEvent.JobClicked(job)) })
                         }
                     }
                 }

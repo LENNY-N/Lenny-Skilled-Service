@@ -79,6 +79,7 @@ class ProfileAccountController(
     private val effectChannel = Channel<ProfileAccountEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
     val currentState get() = state.value
+    val profileRole: ProfileRole get() = role
 
     init {
         val initialCached = cachedAppPreferences?.value?.takeIf { it.accountId == accountId }?.profilePreferences

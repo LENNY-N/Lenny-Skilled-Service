@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kyc_title">Identity Verification</string>
+    <string name="kyc_intro_subtitle">Verify your identity to build trust on Lenny</string>
+    <string name="kyc_intro_why_title">Why we verify your identity</string>
+    <string name="kyc_intro_why_body">Identity verification helps keep the Lenny marketplace safe for both customers and service providers.</string>
+    <string name="kyc_intro_docs_title">Accepted identity documents</string>
+    <string name="kyc_intro_docs_body">You can use a National / Government ID, Kebele ID Card, Valid Passport, or Renewed Driver\'s License.</string>
+    <string name="kyc_intro_selfie_title">Live selfie check</string>
+    <string name="kyc_intro_selfie_body">After capturing your ID, you will take a live selfie. On-device AI checks that your face is centered and clearly visible before capture. Final review is performed by a human administrator.</string>
+    <string name="kyc_intro_privacy_title">Privacy &amp; data protection</string>
+    <string name="kyc_intro_privacy_body">Your ID photos and selfie are transmitted securely, stored privately, and never displayed publicly or shared with external AI services.</string>
+    <string name="kyc_intro_consent">I consent to Lenny collecting and reviewing my identity document and selfie solely for identity verification.</string>
+    <string name="kyc_continue">Continue</string>
+
+    <string name="kyc_doc_type_title">Select Document Type</string>
+    <string name="kyc_doc_type_subtitle">Choose the official ID you want to capture with your camera.</string>
+    <string name="kyc_doc_national_id">Government / National ID</string>
+    <string name="kyc_doc_national_id_desc">Front and back required</string>
+    <string name="kyc_doc_kebele_id">Kebele ID Card</string>
+    <string name="kyc_doc_kebele_id_desc">Front and back required</string>
+    <string name="kyc_doc_passport">Valid Passport</string>
+    <string name="kyc_doc_passport_desc">Photo page (front) only</string>
+    <string name="kyc_doc_drivers_license">Renewed Driver\'s License</string>
+    <string name="kyc_doc_drivers_license_desc">Front and back required</string>
+
+    <string name="kyc_capture_front_title">Capture ID Front</string>
+    <string name="kyc_capture_back_title">Capture ID Back</string>
+    <string name="kyc_capture_doc_guide">Position the document clearly inside the frame</string>
+    <string name="kyc_capture_button">Capture</string>
+    <string name="kyc_retake_button">Retake</string>
+    <string name="kyc_use_photo_button">Use Photo</string>
+
+    <string name="kyc_selfie_title">Take a Live Selfie</string>
+    <string name="kyc_selfie_no_face">Position your face inside the oval.</string>
+    <string name="kyc_selfie_multiple_faces">Only one person should be visible.</string>
+    <string name="kyc_selfie_too_far">Move closer.</string>
+    <string name="kyc_selfie_too_close">Move slightly further away.</string>
+    <string name="kyc_selfie_off_center">Center your face.</string>
+    <string name="kyc_selfie_orientation">Look straight ahead.</string>
+    <string name="kyc_selfie_valid">Perfect! Ready to capture.</string>
+    <string name="kyc_selfie_processing">Aligning camera…</string>
+    <string name="kyc_selfie_auto_hint">Hold steady for automatic capture or tap Capture.</string>
+
+    <string name="kyc_review_title">Review Evidence</string>
+    <string name="kyc_review_subtitle">Confirm your captured photos before submitting for review.</string>
+    <string name="kyc_review_doc_type">Document Type</string>
+    <string name="kyc_review_front_label">ID Front</string>
+    <string name="kyc_review_back_label">ID Back</string>
+    <string name="kyc_review_selfie_label">Selfie</string>
+    <string name="kyc_submit_button">Submit Verification</string>
+    <string name="kyc_submitting">Submitting…</string>
+
+    <string name="kyc_status_title">Verification Status</string>
+    <string name="kyc_status_not_submitted">Not Submitted</string>
+    <string name="kyc_status_not_submitted_desc">Complete identity verification to receive a verified badge.</string>
+    <string name="kyc_status_pending">Pending Review</string>
+    <string name="kyc_status_pending_desc">Your identity documents and selfie have been submitted and are awaiting administrator review.</string>
+    <string name="kyc_status_approved">Verified Identity</string>
+    <string name="kyc_status_approved_desc">Your identity has been approved by an administrator.</string>
+    <string name="kyc_status_rejected">Verification Rejected</string>
+    <string name="kyc_status_rejection_reason">Reason: %1$s</string>
+    <string name="kyc_resubmit_button">Resubmit Verification</string>
+    <string name="kyc_refresh_button">Refresh Status</string>
+    <string name="kyc_done_button">Done</string>
+    <string name="kyc_start_button">Start Identity Verification</string>
+</resources>

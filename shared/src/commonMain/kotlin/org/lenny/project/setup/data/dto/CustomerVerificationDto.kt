@@ -13,7 +13,20 @@ internal data class VerificationResponse(
     val id: String,
     val subjectUserId: String,
     val status: String,
-    val submissions: List<VerificationSubmissionResponse>
+    val decisionReason: String? = null,
+    val reviewedAt: String? = null,
+    val reviewerAdminId: String? = null,
+    val submittedAt: String? = null,
+    val decisions: List<VerificationDecisionResponse> = emptyList(),
+    val submissions: List<VerificationSubmissionResponse> = emptyList()
+)
+
+@Serializable
+internal data class VerificationDecisionResponse(
+    val decidedAt: String,
+    val reason: String,
+    val resultingStatus: String,
+    val reviewerAdminId: String? = null
 )
 
 @Serializable
@@ -24,4 +37,9 @@ internal data class VerificationSubmissionResponse(
 )
 
 @Serializable
-internal data class VerificationEvidenceResponse(val id: String, val identifier: String)
+internal data class VerificationEvidenceResponse(
+    val id: String,
+    val identifier: String,
+    val type: String? = null,
+    val originalFilename: String? = null
+)

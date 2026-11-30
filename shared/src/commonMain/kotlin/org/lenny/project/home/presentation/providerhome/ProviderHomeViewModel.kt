@@ -77,6 +77,12 @@ class ProviderHomeViewModel(
             is ProviderHomeUiEvent.TabSelected -> if (event.index in 0..1) {
                 _state.update { it.copy(selectedTab = event.index) }
             }
+            is ProviderHomeUiEvent.SearchQueryChanged -> {
+                _state.update { it.copy(searchQuery = event.query) }
+            }
+            ProviderHomeUiEvent.ClearSearchClicked -> {
+                _state.update { it.copy(searchQuery = "") }
+            }
             is ProviderHomeUiEvent.JobClicked -> navigate(ProviderHomeNavigation.OpenJob(event.job))
             ProviderHomeUiEvent.ChangeDistrictClicked -> navigate(ProviderHomeNavigation.ChangeDistrict)
             ProviderHomeUiEvent.LogoutClicked -> navigate(ProviderHomeNavigation.Logout)

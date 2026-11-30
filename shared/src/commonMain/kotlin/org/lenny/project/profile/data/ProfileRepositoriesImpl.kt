@@ -293,7 +293,15 @@ internal data class ProfilePreferencesDto(
 }
 
 @Serializable
-private data class ProfileVerificationDto(val subjectUserId: String, val status: String, val submissions: List<ProfileSubmissionDto>)
+private data class ProfileVerificationDto(
+    val subjectUserId: String,
+    val status: String,
+    val decisionReason: String? = null,
+    val decisions: List<ProfileDecisionDto> = emptyList(),
+    val submissions: List<ProfileSubmissionDto>
+)
+@Serializable
+private data class ProfileDecisionDto(val decidedAt: String = "", val reason: String = "")
 @Serializable
 private data class ProfileSubmissionDto(val submittedAt: String, val evidence: List<ProfileEvidenceDto>)
 @Serializable
@@ -383,7 +391,9 @@ internal class ProfileAccountRepositoryImpl(
             .flatMap { it.evidence }
             .distinctBy { it.id }
             .map { ProfileEvidence(it.id, it.originalFilename, it.type) }
-        return ProfileVerification(status, allEvidence)
+        val reason = decisionReason?.takeIf { it.isNotBlank() }
+            ?: decisions.maxByOrNull { it.decidedAt }?.reason?.takeIf { it.isNotBlank() }
+        return ProfileVerification(status, allEvidence, reason)
     }
 
     override suspend fun getCategories(): List<ProviderSetupCategory> {

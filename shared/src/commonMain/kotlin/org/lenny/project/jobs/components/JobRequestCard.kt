@@ -1,8 +1,11 @@
 package org.lenny.project.jobs.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import org.lenny.project.customers.components.CustomerAvatar
 import org.lenny.project.customers.presentation.CustomerProfileUiState
 import org.lenny.project.home.Provider
@@ -15,8 +18,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.*
@@ -58,57 +64,306 @@ private fun JobRequestCard(
     onProviderClick: (() -> Unit)? = null,
     customer: CustomerProfileUiState? = null
 ) {
+    val (statusBgColor, statusTextColor) = requestStatusColors(job)
+    val (monthLabel, dayLabel) = rememberDateBadgeParts(job.preferredDate)
+    val formattedTime = job.timeWindow.takeIf { it.isNotBlank() }?.let { formatPreferredTime(it) }.orEmpty()
+
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = surface,
         border = BorderStroke(1.dp, border),
         shadowElevation = 1.dp
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            RequestCategoryHeader(job, role)
-            Text(
-                job.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
-                color = text, fontSize = 19.sp, lineHeight = 25.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
-            RequestIdentity(job, role, provider = provider, onProviderClick = onProviderClick, customer = customer)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RequestMetadata(Res.drawable.location_icon, job.location.ifBlank {
-                    stringResource(Res.string.jobs_list_not_specified)
-                })
-                RequestMetadata(Res.drawable.calendar_icon, requestSchedule(job).ifBlank {
-                    stringResource(Res.string.jobs_list_not_specified)
-                })
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Top section: Date badge + Category/Status + Title
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .size(width = 50.dp, height = 54.dp)
+                            .background(color = softSurface, shape = RoundedCornerShape(12.dp)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        if (monthLabel != null && dayLabel != null) {
+                            Text(
+                                text = monthLabel.uppercase(),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = statusTextColor,
+                                lineHeight = 13.sp
+                            )
+                            Text(
+                                text = dayLabel,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = text,
+                                lineHeight = 22.sp
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(Res.drawable.calendar_icon),
+                                contentDescription = null,
+                                tint = secondaryText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painter = painterResource(requestCategoryIcon(job.category)),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = secondaryText
+                                )
+                                Text(
+                                    text = localizedOptionLabel(job.category)
+                                        .ifBlank { stringResource(Res.string.jobs_untitled_service) },
+                                    color = secondaryText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = statusBgColor
+                            ) {
+                                Text(
+                                    text = requestStatus(job, role),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                    color = statusTextColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = job.title.ifBlank { stringResource(Res.string.jobs_untitled_service) },
+                            color = text,
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Identity row: Avatar + Name · Role
+                RequestCardIdentityRow(
+                    job = job,
+                    role = role,
+                    provider = provider,
+                    onProviderClick = onProviderClick,
+                    customer = customer
+                )
+
+                // Location & Time window
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RequestCardMetaRow(
+                        icon = Res.drawable.location_icon,
+                        value = job.location.ifBlank { stringResource(Res.string.jobs_list_not_specified) }
+                    )
+                    RequestCardMetaRow(
+                        icon = Res.drawable.time_icon,
+                        value = formattedTime.ifBlank { stringResource(Res.string.jobs_list_not_specified) }
+                    )
+                }
             }
-            HorizontalDivider(color = border)
+
+            HorizontalDivider(thickness = 1.dp, color = border)
+
+            // Footer: Budget & View Details >
             FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(Modifier.weight(1f).widthIn(min = 120.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f).widthIn(min = 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
-                        stringResource(when {
+                        text = stringResource(when {
                             job.bookingId != null -> Res.string.provider_agreed_price
                             role == JobsRole.CUSTOMER -> Res.string.jobs_list_your_budget
                             else -> Res.string.jobs_list_customer_budget
                         }),
-                        color = secondaryText, fontSize = 11.sp
+                        color = secondaryText,
+                        fontSize = 11.sp
                     )
-                    Text(requestBudget(job), color = text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = requestBudget(job),
+                        color = text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 Row(
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(stringResource(Res.string.home_view_details), color = primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Icon(painterResource(Res.drawable.arrow), contentDescription = null, tint = primary, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = stringResource(Res.string.home_view_details),
+                        color = primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Icon(
+                        painter = painterResource(Res.drawable.dropdown_icon),
+                        contentDescription = null,
+                        tint = primary,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .rotate(270f)
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun requestStatusColors(job: JobRequest): Pair<Color, Color> {
+    val status = job.status.uppercase()
+    val invitation = job.invitationStatus?.uppercase()
+    return when {
+        status in setOf("CANCELLED", "CANCELED", "EXPIRED") ||
+            invitation in setOf("DECLINED", "EXPIRED") -> lightRed to errorRed
+
+        status in setOf("DRAFT", "WITHDRAWN") ||
+            invitation == "WITHDRAWN" -> softSurface to secondaryText
+
+        status in setOf("COMPLETION_PENDING", "UNDER_REVIEW", "AWAITING_POSTING_FEE") ->
+            starYellow.copy(alpha = 0.16f) to brown
+
+        status in setOf("OPEN", "BOOKED", "CONFIRMED", "IN_PROGRESS", "COMPLETED") ||
+            invitation == "ACCEPTED" ||
+            job.bookingId != null ||
+            job.kind == JobsTab.POSTED -> tealTint to primary
+
+        else -> starYellow.copy(alpha = 0.16f) to brown
+    }
+}
+
+@Composable
+private fun rememberDateBadgeParts(rawDate: String): Pair<String?, String?> {
+    if (rawDate.isBlank()) return null to null
+    val formatted = formatDisplayDate(rawDate)
+    val match = Regex("^([A-Za-z]{3})\\s+(\\d{1,2})(?:,\\s*\\d{4})?$").matchEntire(formatted)
+    return match?.groupValues?.get(1) to match?.groupValues?.get(2)?.padStart(2, '0')
+}
+
+@Composable
+private fun RequestCardIdentityRow(
+    job: JobRequest,
+    role: JobsRole,
+    provider: Provider? = null,
+    onProviderClick: (() -> Unit)? = null,
+    customer: CustomerProfileUiState? = null
+) {
+    if (role == JobsRole.CUSTOMER && job.kind == JobsTab.POSTED) {
+        Text(stringResource(Res.string.jobs_card_your_posted_job), color = secondaryText, fontSize = 13.sp)
+        return
+    }
+    val name = if (role == JobsRole.PROVIDER) {
+        customer?.profile?.fullName?.takeIf { it.isNotBlank() }
+            ?: job.customerName.ifBlank { stringResource(Res.string.jobs_customer) }
+    } else provider?.displayName() ?: job.providerName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.jobs_service_provider)
+    val roleLabel = stringResource(
+        if (role == JobsRole.PROVIDER) Res.string.jobs_customer else Res.string.jobs_card_invited_provider
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (onProviderClick != null && job.providerId != null) Modifier.clickable(onClick = onProviderClick) else Modifier
+            )
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (role == JobsRole.PROVIDER && customer != null) {
+            CustomerAvatar(customer, name, 34.dp)
+        } else {
+            Surface(shape = CircleShape, color = tealTint, modifier = Modifier.size(34.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (provider != null) ProviderAvatar(provider, Modifier.fillMaxSize())
+                    else Icon(painterResource(Res.drawable.person_icon), null, Modifier.size(18.dp), tint = primary)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = text, fontWeight = FontWeight.Medium)) {
+                        append(name)
+                    }
+                    withStyle(SpanStyle(color = secondaryText, fontWeight = FontWeight.Normal)) {
+                        append(" · $roleLabel")
+                    }
+                },
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun RequestCardMetaRow(icon: DrawableResource, value: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(16.dp), tint = secondaryText)
+        Text(
+            text = value,
+            color = secondaryText,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -187,8 +442,8 @@ internal fun RequestIdentity(
             )
         }
         if (onProviderClick != null && job.providerId != null) {
-            Icon(painterResource(Res.drawable.arrow), stringResource(Res.string.jobs_view_profile),
-                Modifier.size(16.dp), tint = primary)
+//            Icon(painterResource(Res.drawable.arrow), stringResource(Res.string.jobs_view_profile),
+//                Modifier.size(16.dp), tint = primary)
         }
     }
 }
@@ -201,7 +456,7 @@ internal fun RequestMetadata(icon: DrawableResource, value: String, modifier: Mo
     }
 }
 
-private fun requestCategoryIcon(category: String): DrawableResource = when (category.trim().lowercase()) {
+internal fun requestCategoryIcon(category: String): DrawableResource = when (category.trim().lowercase()) {
     "plumbing", "plumber" -> Res.drawable.plumbing_icon
     "electrical", "electrician" -> Res.drawable.electrician_icon
     "cleaning" -> Res.drawable.cleaning_icon

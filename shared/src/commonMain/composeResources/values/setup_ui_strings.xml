@@ -40,7 +40,7 @@
     <string name="setup_saving_profile">Saving profile...</string>
     <string name="setup_continue">Continue</string>
     <string name="setup_tell_us_a_little_about_yourself_to_get_started">Tell us a little about yourself to get started.</string>
-    <string name="setup_photo_required">A profile photo is required for identity verification.</string>
+    <string name="setup_photo_required">A clear profile photo is required for your profile.</string>
     <string name="setup_profile_details_are_ready">Profile details are ready.</string>
     <string name="setup_id_required">An ID document is required for identity verification.</string>
     <string name="setup_supported_pdf_jpg_and_png_maximum_file_size_depends_on_server_limits">Supported: PDF, JPG and PNG. Maximum file size depends on server limits.</string>

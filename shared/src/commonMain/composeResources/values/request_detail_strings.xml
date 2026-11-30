@@ -6,4 +6,6 @@
     <string name="request_close_preview">Close preview</string>
     <string name="request_retry_provider">Retry provider details</string>
     <string name="request_upload_failed">Your request was saved, but some photos could not be uploaded. Submit again to retry the remaining photos.</string>
+    <string name="request_photos_count">Photos (%1$d)</string>
+    <string name="request_date_label">Date</string>
 </resources>

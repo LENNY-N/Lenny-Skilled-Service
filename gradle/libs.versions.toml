@@ -37,6 +37,8 @@ ksp = "2.3.12"
 room = "2.8.5"
 sqlite = "2.7.1"
 androidxCredentials = "1.6.0"
+camerax = "1.4.2"
+mlkitFaceDetection = "16.1.7"
 
 [libraries]
 compose-backhandler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "composeMultiplatform" }
@@ -116,6 +118,11 @@ room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 sqlite-bundled={module="androidx.sqlite:sqlite-bundled", version.ref="sqlite" }
+androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+mlkit-face-detection = { module = "com.google.mlkit:face-detection", version.ref = "mlkitFaceDetection" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

@@ -17,8 +17,8 @@
     <string name="customer_home_help_title">በምን እንርዳዎ?</string>
     <string name="customer_home_find_provider">አገልግሎት ሰጪ ያግኙ</string>
     <string name="customer_home_find_description">በአካባቢዎ ያሉ የተረጋገጡ ባለሙያዎችን ያስሱ።</string>
-    <string name="customer_home_explore">ያስሱ →</string>
+    <string name="customer_home_explore">ያስሱ</string>
     <string name="customer_home_post_job">ሥራ ያስተዋውቁ</string>
     <string name="customer_home_post_description">ፍላጎትዎን ይግለጹና የዋጋ ሀሳቦችን በፍጥነት ያግኙ።</string>
-    <string name="customer_home_start_post">ማስተዋወቅ ይጀምሩ →</string>
+    <string name="customer_home_start_post">ማስተዋወቅ ይጀምሩ</string>
 </resources>

@@ -117,4 +117,6 @@
     <string name="home_start">መጀመሪያ</string>
     <string name="home_end">መጨረሻ</string>
     <string name="home_select_service_area">የአገልግሎት አካባቢ ይምረጡ</string>
+    <string name="home_clear_search">ፍለጋን አጽዳ</string>
+    <string name="home_search_no_results">ከ"%1$s" ጋር የሚዛመዱ ሥራዎች የሉም</string>
 </resources>

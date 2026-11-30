@@ -5,8 +5,6 @@ import org.lenny.project.language.presentation.LanguageSelectorViewModel
 import org.lenny.project.language.presentation.LanguageSelectorUiEvent
 import org.lenny.project.language.presentation.LanguageSelectorDialog
 import org.jetbrains.compose.resources.stringResource
-import lenny.shared.generated.resources.home_search
-import lenny.shared.generated.resources.home_search_available_jobs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,8 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.search_icon
-import org.jetbrains.compose.resources.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lenny.shared.generated.resources.customer_home_title
 import lenny.shared.generated.resources.customer_home_profile_failed
@@ -35,6 +31,7 @@ import org.lenny.project.home.components.HomeTopAppBar
 import org.lenny.project.home.presentation.providerhome.*
 import org.lenny.project.home.components.ProviderHomeHeader
 import org.lenny.project.home.components.ProviderJobCard
+import org.lenny.project.home.components.ProviderSearchBar
 import org.lenny.project.theme.*
 import org.lenny.project.customers.domain.CustomerProfileTarget
 import org.lenny.project.jobs.MarketplaceLoadState
@@ -161,40 +158,12 @@ fun ProviderHomeScreen(
             }
 
             // Search Bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, border),
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.search_icon),
-                            contentDescription = stringResource(Res.string.home_search),
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(26.dp)
-                        )
-
-                        Text(
-                            text = if (state.searchQuery.isEmpty()) stringResource(Res.string.home_search_available_jobs) else state.searchQuery,
-                            fontSize = 14.sp,
-                            color = if (state.searchQuery.isEmpty()) secondaryText else text
-                        )
-                    }
-                }
-            }
+            ProviderSearchBar(
+                query = state.searchQuery,
+                onQueryChange = { onEvent(ProviderHomeUiEvent.SearchQueryChanged(it)) },
+                onClearClick = { onEvent(ProviderHomeUiEvent.ClearSearchClicked) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
 
             // Segmented Navigation Tabs
             Surface(
@@ -273,11 +242,12 @@ fun ProviderHomeScreen(
                     0, 1 -> {
                         val tab = if (state.selectedTab == 0) JobsTab.POSTED else JobsTab.INVITED
                         val baseRequests = jobsState?.jobs.orEmpty().filter { it.kind == tab }
-                        val requests = if (tab == JobsTab.POSTED && state.header.serviceCategoryNames.isNotEmpty()) {
+                        val categoryRequests = if (tab == JobsTab.POSTED && state.header.serviceCategoryNames.isNotEmpty()) {
                             baseRequests.filter { it.category.trim().lowercase() in state.header.serviceCategoryNames }
                         } else {
                             baseRequests
                         }
+                        val requests = filterProviderJobRequests(categoryRequests, state.searchQuery)
                         when {
                             jobsState?.isLoading == true -> items(3) {
                                 JobRequestCardSkeleton()
@@ -289,6 +259,24 @@ fun ProviderHomeScreen(
                                 org.lenny.project.jobs.components.JobsVerificationNotice(
                                     jobsState.verificationRequirement, onVerificationClick
                                 )
+                            }
+                            requests.isEmpty() && state.searchQuery.isNotBlank() -> item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.home_search_no_results, state.searchQuery.trim()),
+                                        color = secondaryText,
+                                        fontSize = 14.sp
+                                    )
+                                    TextButton(onClick = { onEvent(ProviderHomeUiEvent.ClearSearchClicked) }) {
+                                        Text(stringResource(Res.string.home_clear_search))
+                                    }
+                                }
                             }
                             requests.isEmpty() -> item {
                                 Text(stringResource(if (tab == JobsTab.POSTED) {

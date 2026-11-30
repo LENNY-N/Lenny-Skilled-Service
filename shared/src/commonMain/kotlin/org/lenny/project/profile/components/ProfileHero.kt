@@ -31,13 +31,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.edit_icon
-import lenny.shared.generated.resources.edit_profile_edit_photo_symbol
+import lenny.shared.generated.resources.edit_profile_identity_verified
 import lenny.shared.generated.resources.edit_profile_jobs_done
 import lenny.shared.generated.resources.edit_profile_missing_value
 import lenny.shared.generated.resources.edit_profile_profile_picture_tap_to_change
 import lenny.shared.generated.resources.edit_profile_rating_symbol
 import lenny.shared.generated.resources.edit_profile_reviews
 import lenny.shared.generated.resources.edit_profile_your_profile
+import lenny.shared.generated.resources.verified_icon
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.theme.border as profileBorder
@@ -57,7 +58,9 @@ internal fun ProfileHero(
     onChangePhoto: () -> Unit,
     completedJobs: String?,
     rating: String?,
-    isAvatarLoading: Boolean = false
+    isAvatarLoading: Boolean = false,
+    roleLabel: String? = null,
+    isIdentityVerified: Boolean = false
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
@@ -108,11 +111,30 @@ internal fun ProfileHero(
                 }
             }
             Text(
-                name.ifBlank { stringResource(Res.string.edit_profile_your_profile) },
-                fontSize = 13.sp,
+                roleLabel ?: name.ifBlank { stringResource(Res.string.edit_profile_your_profile) },
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = profileText
             )
+            if (isIdentityVerified) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.verified_icon),
+                        contentDescription = null,
+                        tint = profilePrimary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = stringResource(Res.string.edit_profile_identity_verified),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = profilePrimary
+                    )
+                }
+            }
             if (completedJobs != null || rating != null) {
                 Row(
                     Modifier.fillMaxWidth().background(profileSoftSurface, RoundedCornerShape(7.dp))

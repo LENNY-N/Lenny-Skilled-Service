@@ -196,5 +196,6 @@ sealed interface ProviderSetupUiEvent {
     data class DocumentPickerFailed(val kind: ProviderDocumentKind, val editorId: Int? = null) : ProviderSetupUiEvent
     data class RemoveDocument(val index: Int? = null) : ProviderSetupUiEvent
     data object VerificationSubmitClicked : ProviderSetupUiEvent
+    data object KycVerificationCompleted : ProviderSetupUiEvent
     data class BackClicked(val from: ProviderSetupStep) : ProviderSetupUiEvent
 }

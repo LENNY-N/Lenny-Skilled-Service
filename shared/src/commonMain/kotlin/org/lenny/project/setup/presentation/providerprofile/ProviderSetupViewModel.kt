@@ -90,6 +90,7 @@ class ProviderSetupViewModel(
             ProviderSetupUiEvent.AvailabilityContinueClicked -> saveAvailability()
             ProviderSetupUiEvent.ExperienceContinueClicked -> saveExperience()
             ProviderSetupUiEvent.VerificationSubmitClicked -> finish()
+            ProviderSetupUiEvent.KycVerificationCompleted -> finishKycOnly()
             is ProviderSetupUiEvent.BackClicked -> {
                 val previous = when (event.from) {
                     ProviderSetupStep.PROFILE -> null
@@ -1182,6 +1183,34 @@ class ProviderSetupViewModel(
                 if (e is ProviderSetupException) {
                     println(">>> [finish] ProviderSetupException reason: ${e.reason}")
                 }
+                val issues = backendIssues(e)
+                if (issues.isEmpty()) documentError(errorFor(e))
+                else _uiState.update { it.copy(verification = it.verification.copy(issues = issues, error = null)) }
+            } finally {
+                _uiState.update { it.copy(verification = it.verification.copy(isSubmitting = false)) }
+            }
+        }
+    }
+
+    private fun finishKycOnly() {
+        if (_uiState.value.isBusy) return
+        _uiState.update {
+            it.copy(
+                verification = it.verification.copy(
+                    isSubmitting = true,
+                    issues = emptyList(),
+                    error = null
+                )
+            )
+        }
+        viewModelScope.launch {
+            try {
+                repository.finishSetup()
+                attachmentMutex.withLock { attachments?.clear(accountId) }
+                _uiState.update { it.copy(navigation = ProviderSetupNavigation.Finished) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 val issues = backendIssues(e)
                 if (issues.isEmpty()) documentError(errorFor(e))
                 else _uiState.update { it.copy(verification = it.verification.copy(issues = issues, error = null)) }

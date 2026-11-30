@@ -2,6 +2,7 @@ package org.lenny.project.auth.di
 
 import org.lenny.project.core.db.LennyDatabase
 import org.lenny.project.home.di.homeModule
+import org.lenny.project.kyc.di.kycModule
 import org.lenny.project.language.di.languageModule
 import org.lenny.project.theme.di.themeModule
 import org.lenny.project.navigation.session.MainActivityViewModel
@@ -36,6 +37,7 @@ fun initializeKoin(
             providerSetupModule,
             homeModule,
             profileModule,
+            kycModule,
             languageModule,
             themeModule,
             sessionStoreModule,

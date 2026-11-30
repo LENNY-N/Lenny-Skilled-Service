@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kyc_title">የማንነት ማረጋገጫ</string>
+    <string name="kyc_intro_subtitle">በሌኒ ላይ እምነት ለመገንባት ማንነትዎን ያረጋግጡ</string>
+    <string name="kyc_intro_why_title">ማንነትዎን ለምን እናረጋግጣለን</string>
+    <string name="kyc_intro_why_body">የማንነት ማረጋገጫ የሌኒ ገበያን ለደንበኞችም ሆነ ለአገልግሎት ሰጪዎች ደህንነቱ የተጠበቀ ያደርገዋል።</string>
+    <string name="kyc_intro_docs_title">ተቀባይነት ያላቸው ሰነዶች</string>
+    <string name="kyc_intro_docs_body">ብሔራዊ መታወቂያ፣ የቀበሌ መታወቂያ፣ የሚሰራ ፓስፖርት ወይም የታደሰ የመንጃ ፈቃድ መጠቀም ይችላሉ።</string>
+    <string name="kyc_intro_selfie_title">የቀጥታ ሰልፊ ፍተሻ</string>
+    <string name="kyc_intro_selfie_body">መታወቂያዎን ካነሱ በኋላ የቀጥታ ሰልፊ ያነሳሉ። የመጨረሻው ውሳኔ በአስተዳዳሪ ይሰጣል።</string>
+    <string name="kyc_intro_privacy_title">ግላዊነት እና የውሂብ ጥበቃ</string>
+    <string name="kyc_intro_privacy_body">ሰነዶችዎ እና ሰልፊዎ በደህንነት ይተላለፋሉ፣ በግል ይቀመጣሉ፣ እና ለሕዝብ አይታዩም።</string>
+    <string name="kyc_intro_consent">ሌኒ የማንነት ሰነዴን እና ሰልፊዬን ለማንነት ማረጋገጫ ብቻ እንዲሰበስብ እና እንዲገመግም እስማማለሁ።</string>
+    <string name="kyc_continue">ቀጥል</string>
+
+    <string name="kyc_doc_type_title">የሰነድ ዓይነት ይምረጡ</string>
+    <string name="kyc_doc_type_subtitle">በካሜራዎ ለማንሳት የሚፈልጉትን መታወቂያ ይምረጡ።</string>
+    <string name="kyc_doc_national_id">ብሔራዊ / የመንግስት መታወቂያ</string>
+    <string name="kyc_doc_national_id_desc">የፊት እና የኋላ ገጽ ያስፈልጋል</string>
+    <string name="kyc_doc_kebele_id">የቀበሌ መታወቂያ</string>
+    <string name="kyc_doc_kebele_id_desc">የፊት እና የኋላ ገጽ ያስፈልጋል</string>
+    <string name="kyc_doc_passport">የሚሰራ ፓስፖርት</string>
+    <string name="kyc_doc_passport_desc">የፊት ገጽ ብቻ</string>
+    <string name="kyc_doc_drivers_license">የታደሰ የመንጃ ፈቃድ</string>
+    <string name="kyc_doc_drivers_license_desc">የፊት እና የኋላ ገጽ ያስፈልጋል</string>
+
+    <string name="kyc_capture_front_title">የመታወቂያ ፊት ያንሱ</string>
+    <string name="kyc_capture_back_title">የመታወቂያ ኋላ ያንሱ</string>
+    <string name="kyc_capture_doc_guide">ሰነዱን በሳጥኑ ውስጥ በግልጽ ያስቀምጡ</string>
+    <string name="kyc_capture_button">አንሳ</string>
+    <string name="kyc_retake_button">እንደገና አንሳ</string>
+    <string name="kyc_use_photo_button">ፎቶውን ተጠቀም</string>
+
+    <string name="kyc_selfie_title">የቀጥታ ሰልፊ ያንሱ</string>
+    <string name="kyc_selfie_no_face">ፊትዎን በክቡ ውስጥ ያስቀምጡ።</string>
+    <string name="kyc_selfie_multiple_faces">አንድ ሰው ብቻ መታየት አለበት።</string>
+    <string name="kyc_selfie_too_far">ትንሽ ይቅረቡ።</string>
+    <string name="kyc_selfie_too_close">ትንሽ ይራቁ።</string>
+    <string name="kyc_selfie_off_center">ፊትዎን መሃል ላይ ያድርጉ።</string>
+    <string name="kyc_selfie_orientation">ቀጥ ብለው ወደፊት ይመልከቱ።</string>
+    <string name="kyc_selfie_valid">በጣም ጥሩ! ለማንሳት ዝግጁ ነው።</string>
+    <string name="kyc_selfie_processing">ካሜራ በመዘጋጀት ላይ…</string>
+    <string name="kyc_selfie_auto_hint">ለራስ-ሰር ማንሳት ጸጥ ይበሉ ወይም አንሳን ይጫኑ።</string>
+
+    <string name="kyc_review_title">ማስረጃዎችን ይገምግሙ</string>
+    <string name="kyc_review_subtitle">ከመላክዎ በፊት የተነሱትን ፎቶዎች ያረጋግጡ።</string>
+    <string name="kyc_review_doc_type">የሰነድ ዓይነት</string>
+    <string name="kyc_review_front_label">የመታወቂያ ፊት</string>
+    <string name="kyc_review_back_label">የመታወቂያ ኋላ</string>
+    <string name="kyc_review_selfie_label">ሰልፊ</string>
+    <string name="kyc_submit_button">ማረጋገጫ ላክ</string>
+    <string name="kyc_submitting">በመላክ ላይ…</string>
+
+    <string name="kyc_status_title">የማረጋገጫ ሁኔታ</string>
+    <string name="kyc_status_not_submitted">አልተላከም</string>
+    <string name="kyc_status_not_submitted_desc">የተረጋገጠ ምልክት ለማግኘት የማንነት ማረጋገጫን ያጠናቅቁ።</string>
+    <string name="kyc_status_pending">ግምገማ በመጠባበቅ ላይ</string>
+    <string name="kyc_status_pending_desc">ሰነዶችዎ እና ሰልፊዎ ተልከዋል እና የአስተዳዳሪ ግምገማ በመጠባበቅ ላይ ናቸው።</string>
+    <string name="kyc_status_approved">የተረጋገጠ ማንነት</string>
+    <string name="kyc_status_approved_desc">ማንነትዎ በአስተዳዳሪ ጸድቋል።</string>
+    <string name="kyc_status_rejected">ማረጋገጫ ውድቅ ተደርጓል</string>
+    <string name="kyc_status_rejection_reason">ምክንያት: %1$s</string>
+    <string name="kyc_resubmit_button">እንደገና ላክ</string>
+    <string name="kyc_refresh_button">ሁኔታን አድስ</string>
+    <string name="kyc_done_button">ጨርስ</string>
+    <string name="kyc_start_button">የማንነት ማረጋገጫ ጀምር</string>
+</resources>

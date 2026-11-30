@@ -29,7 +29,11 @@ data class ProfilePreferences(
 )
 
 data class ProfileEvidence(val id: String, val fileName: String, val type: String)
-data class ProfileVerification(val status: String, val evidence: List<ProfileEvidence>) {
+data class ProfileVerification(
+    val status: String,
+    val evidence: List<ProfileEvidence>,
+    val decisionReason: String? = null
+) {
     val identityDocument: ProfileEvidence?
         get() = evidence.firstOrNull { it.type in setOf("national-id", "passport", "kebele-id", "identity-front") }
             ?: evidence.firstOrNull {

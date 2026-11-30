@@ -388,6 +388,7 @@ fun HomeNavigation(
                         }
                     },
                     onSubmit = { setupViewModel.submitVerification() },
+                    onKycCompleted = { onSetupComplete() },
 
                     isSubmitting = state.isLoading || state.isSubmittingVerification,
                     errorMessage = state.verificationIssues.map { org.lenny.project.setup.presentation.setupIssueText(it) }

@@ -153,6 +153,24 @@ class Service(
         }))
     }
 
+    suspend fun submitCustomerVerification(evidence: List<ProviderEvidence>): HttpResponse =
+        httpClient.post(Routes.CUSTOMER_VERIFICATION_SUBMISSIONS) {
+            requireSession()
+            setBody(MultiPartFormDataContent(formData {
+                append("metadata", Json.encodeToString(VerificationSubmissionRequest(
+                    evidence.map { org.lenny.project.setup.data.dto.EvidenceDescriptorRequest(it.type, it.identifier) }
+                )), Headers.build {
+                    append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                })
+                evidence.forEach { file ->
+                    append("files", file.bytes, Headers.build {
+                        append(HttpHeaders.ContentType, file.mimeType)
+                        append(HttpHeaders.ContentDisposition, "filename=\"${file.fileName}\"")
+                    })
+                }
+            }))
+        }
+
     internal suspend fun authenticateWithGoogle(
         request: org.lenny.project.auth.data.dto.GoogleAuthRequest
     ): HttpResponse = httpClient.post(Routes.GOOGLE_AUTH) {

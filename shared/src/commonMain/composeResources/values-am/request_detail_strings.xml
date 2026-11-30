@@ -6,4 +6,6 @@
     <string name="request_close_preview">ቅድመ ዕይታውን ዝጋ</string>
     <string name="request_retry_provider">የባለሙያውን ዝርዝር እንደገና ጫን</string>
     <string name="request_upload_failed">ጥያቄዎ ተቀምጧል፣ ግን አንዳንድ ፎቶዎች አልተላኩም። የቀሩትን ፎቶዎች ለመላክ እንደገና ያስገቡ።</string>
+    <string name="request_photos_count">ፎቶዎች (%1$d)</string>
+    <string name="request_date_label">ቀን</string>
 </resources>

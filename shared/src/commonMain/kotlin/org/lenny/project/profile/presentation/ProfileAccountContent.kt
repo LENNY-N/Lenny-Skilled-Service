@@ -22,6 +22,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import org.lenny.project.kyc.presentation.KycFlowScreen
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.write
@@ -148,7 +151,7 @@ internal fun ProfileAccountContent(
         ProfileDocumentUi(
             fileName = it.fileName,
             status = status,
-            isVerified = verification.status == "VERIFIED"
+            isVerified = verification.status in setOf("VERIFIED", "APPROVED")
         )
     }
     if (state.verification.isLoading && state.verification.original == null) {
@@ -158,19 +161,41 @@ internal fun ProfileAccountContent(
             documentUi,
             { idEvidence?.let { controller.onEvent(ProfileAccountUiEvent.DownloadEvidence(it)) } ?: run { dialog = "evidence" } },
             {
-                documentType = "National ID"
-                dialog = "upload"
+                documentType = "NATIONAL_ID"
+                dialog = "kyc"
             },
             stringResource(Res.string.edit_profile_replace_re_upload),
             canReplaceDocument = !state.verification.isLoading && !state.verification.isSaving &&
                 (verification == null || verification.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")),
             showUploadAgain = verification?.status == "REJECTED"
         )
+        if (verification?.status == "REJECTED" && !verification.decisionReason.isNullOrBlank()) {
+            Text(
+                text = stringResource(Res.string.kyc_status_rejection_reason, verification.decisionReason),
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 13.sp
+            )
+        }
         ProfileSectionStatus(state.verification, retry)
     }
     if (state.isDownloading) CircularProgressIndicator(Modifier.size(24.dp))
 
     when (dialog) {
+
+        "kyc" -> Dialog(
+            onDismissRequest = { dialog = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            KycFlowScreen(
+                role = controller.profileRole,
+                startAtStatusIfSubmitted = false,
+                onExit = { dialog = null },
+                onCompleted = {
+                    dialog = null
+                    controller.onEvent(ProfileAccountUiEvent.RefreshVerification)
+                }
+            )
+        }
 
         "evidence" -> ProfileDialog(
             stringResource(Res.string.profile_evidence),
@@ -500,8 +525,8 @@ internal fun ProviderWeekday.resource() = when (this) {
 
 @Composable
 internal fun verificationStatus(status: String): String = when (status) {
-    "VERIFIED" -> stringResource(Res.string.edit_profile_verified_member)
-    "PENDING" -> stringResource(Res.string.profile_status_pending)
+    "VERIFIED", "APPROVED" -> stringResource(Res.string.edit_profile_verified_member)
+    "PENDING", "PENDING_REVIEW" -> stringResource(Res.string.profile_status_pending)
     "REJECTED" -> stringResource(Res.string.profile_status_rejected)
     "NOT_SUBMITTED", "UNVERIFIED" -> stringResource(Res.string.profile_status_unverified)
     else -> status

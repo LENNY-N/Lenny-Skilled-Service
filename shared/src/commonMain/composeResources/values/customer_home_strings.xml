@@ -16,8 +16,8 @@
     <string name="customer_home_help_title">What do you need help with?</string>
     <string name="customer_home_find_provider">Find a Provider</string>
     <string name="customer_home_find_description">Browse verified trade specialists directly in your area.</string>
-    <string name="customer_home_explore">Explore &#8594;</string>
+    <string name="customer_home_explore">Explore </string>
     <string name="customer_home_post_job">Post a Job</string>
     <string name="customer_home_post_description">Describe requirements and get structured bids quickly.</string>
-    <string name="customer_home_start_post">Start post &#8594;</string>
+    <string name="customer_home_start_post">Start post</string>
 </resources>
