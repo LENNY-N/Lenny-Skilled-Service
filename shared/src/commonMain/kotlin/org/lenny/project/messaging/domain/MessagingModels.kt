@@ -17,7 +17,8 @@ data class Conversation(
     val createdAt: Instant,
     val lastActivityAt: Instant,
     val counterpartName: String? = null,
-    val counterpartPhotoUrl: String? = null
+    val counterpartPhotoUrl: String? = null,
+    val counterpartPhotoPath: String? = null
 )
 
 data class ChatMessage(
@@ -41,6 +42,14 @@ data class OpenConversationParams(
     val proposalId: String? = null,
     val requestId: String? = null
 )
+
+sealed interface ChatStreamSignal {
+    data object Connected : ChatStreamSignal
+    data class MessageCreated(
+        val conversationId: String,
+        val messageId: String? = null
+    ) : ChatStreamSignal
+}
 
 sealed interface MessagingResult<out T> {
     data class Success<T>(val data: T) : MessagingResult<T>

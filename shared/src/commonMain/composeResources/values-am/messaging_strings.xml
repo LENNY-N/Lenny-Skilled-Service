@@ -12,6 +12,6 @@
     <string name="messages_send_failed">መልእክቱን መላክ አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
     <string name="messages_retry">እንደገና ሞክር</string>
     <string name="messages_load_older">የቆዩ መልእክቶችን ጫን</string>
-    <string name="messages_default_counterpart">የአገልግሎት ውይይት</string>
+    <string name="messages_default_counterpart">ስም አይገኝም</string>
     <string name="messages_open_inbox">መልእክቶች</string>
 </resources>

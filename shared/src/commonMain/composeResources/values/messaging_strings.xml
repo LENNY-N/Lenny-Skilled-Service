@@ -12,6 +12,6 @@
     <string name="messages_send_failed">Couldn’t send message. Please try again.</string>
     <string name="messages_retry">Retry</string>
     <string name="messages_load_older">Load older messages</string>
-    <string name="messages_default_counterpart">Service Conversation</string>
+    <string name="messages_default_counterpart">Name unavailable</string>
     <string name="messages_open_inbox">Messages</string>
 </resources>

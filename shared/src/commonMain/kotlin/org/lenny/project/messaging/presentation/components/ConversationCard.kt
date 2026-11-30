@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import org.lenny.project.providers.components.providerPhotoModel
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.right_icon
@@ -40,7 +41,8 @@ fun ConversationCard(
     name: String,
     photoUrl: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    photoPath: String? = null
 ) {
     Surface(
         modifier = modifier
@@ -64,9 +66,11 @@ fun ConversationCard(
                     .background(softSurface),
                 contentAlignment = Alignment.Center
             ) {
-                if (!photoUrl.isNullOrBlank()) {
+                if (!photoUrl.isNullOrBlank() || photoPath != null) {
                     AsyncImage(
-                        model = photoUrl,
+                        model = providerPhotoModel(photoUrl ?: photoPath.orEmpty(), photoPath),
+                        placeholder = painterResource(Res.drawable.person_icon),
+                        error = painterResource(Res.drawable.person_icon),
                         contentDescription = name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(44.dp).clip(CircleShape)

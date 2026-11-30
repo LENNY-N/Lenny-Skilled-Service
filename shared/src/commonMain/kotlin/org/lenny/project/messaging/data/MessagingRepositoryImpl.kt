@@ -5,11 +5,26 @@ import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
 import io.ktor.serialization.ContentConvertException
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import org.lenny.project.providers.domain.repository.ProvidersRepository
+import org.lenny.project.customers.domain.ProviderCustomersRepository
+import org.lenny.project.customers.domain.CustomerProfileTarget
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.messaging.domain.ChatMessage
+import org.lenny.project.messaging.domain.ChatStreamSignal
 import org.lenny.project.messaging.domain.Conversation
 import org.lenny.project.messaging.domain.MessagePage
 import org.lenny.project.messaging.domain.MessagingError
@@ -19,7 +34,9 @@ import org.lenny.project.messaging.domain.OpenConversationParams
 
 internal class MessagingRepositoryImpl(
     private val service: Service,
-    private val session: SessionManager
+    private val session: SessionManager,
+    private val providers: ProvidersRepository,
+    private val customers: ProviderCustomersRepository
 ) : MessagingRepository {
 
     override suspend fun loadConversations(): MessagingResult<List<Conversation>> = request {
@@ -34,7 +51,15 @@ internal class MessagingRepositoryImpl(
             items += response.items.map { it.toDomain() }
             page++
         } while (response.hasNext)
-        items.distinctBy { it.id }.sortedByDescending { it.lastActivityAt }
+        val visible = mutableListOf<Conversation>()
+        for (conversation in items.distinctBy { it.id }) {
+            // A newly opened chat is a record, but is not yet an inbox conversation.
+            // Propagate lookup errors instead of presenting them as an empty inbox.
+            val messages = checked { service.getConversationMessages(conversation.id, 0, 1) }
+                .body<PageResponseMessageResponse>()
+            if (messages.items.isNotEmpty()) visible += resolveCounterpart(conversation)
+        }
+        visible.sortedByDescending { it.lastActivityAt }
     }
 
     override suspend fun openOrGetConversation(
@@ -46,18 +71,18 @@ internal class MessagingRepositoryImpl(
             proposalId = params.proposalId?.takeIf { it.isNotBlank() },
             requestId = params.requestId?.takeIf { it.isNotBlank() }
         )
-        checked { service.createOrGetConversation(body) }
-            .body<ConversationResponse>()
-            .toDomain()
+        resolveCounterpart(
+            checked { service.createOrGetConversation(body) }.body<ConversationResponse>().toDomain()
+        )
     }
 
     override suspend fun getConversation(
         conversationId: String
     ): MessagingResult<Conversation> = request {
         require(conversationId.isNotBlank())
-        checked { service.getConversation(conversationId) }
-            .body<ConversationResponse>()
-            .toDomain()
+        resolveCounterpart(
+            checked { service.getConversation(conversationId) }.body<ConversationResponse>().toDomain()
+        )
     }
 
     override suspend fun loadMessages(
@@ -92,6 +117,83 @@ internal class MessagingRepositoryImpl(
     ): MessagingResult<Unit> = request {
         require(conversationId.isNotBlank())
         checked { service.markConversationRead(conversationId) }
+    }
+
+    override fun observeChatStream(): Flow<ChatStreamSignal> = flow {
+        var backoffMs = INITIAL_RECONNECT_BACKOFF_MS
+        while (currentCoroutineContext().isActive) {
+            val token = session.snapshot()?.session?.accessToken?.takeIf { it.isNotBlank() }
+            if (token == null) {
+                delay(backoffMs)
+                backoffMs = (backoffMs * 2).coerceAtMost(MAX_RECONNECT_BACKOFF_MS)
+                continue
+            }
+            try {
+                service.connectChatStream(token) {
+                    backoffMs = INITIAL_RECONNECT_BACKOFF_MS
+                    emit(ChatStreamSignal.Connected)
+                    for (frame in incoming) {
+                        if (frame is Frame.Text) {
+                            parseChatStreamSignal(frame.readText())?.let { emit(it) }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Reconnect with exponential backoff; callers catch up via REST on Connected.
+            }
+            if (!currentCoroutineContext().isActive) break
+            delay(backoffMs)
+            backoffMs = (backoffMs * 2).coerceAtMost(MAX_RECONNECT_BACKOFF_MS)
+        }
+    }
+
+    private fun parseChatStreamSignal(raw: String): ChatStreamSignal? {
+        val obj = runCatching { streamJson.decodeFromString<JsonObject>(raw) }.getOrNull() ?: return null
+        val type = (obj["type"] ?: obj["event"] ?: obj["eventType"])
+            ?.jsonPrimitive?.contentOrNull
+            ?.uppercase()
+        if (type != null && type != "MESSAGE_CREATED") return null
+        val conversationId = (obj["conversationId"] ?: obj["conversation_id"])
+            ?.jsonPrimitive?.contentOrNull
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val messageId = (obj["messageId"] ?: obj["message_id"])
+            ?.jsonPrimitive?.contentOrNull
+            ?.takeIf { it.isNotBlank() }
+        return ChatStreamSignal.MessageCreated(
+            conversationId = conversationId,
+            messageId = messageId
+        )
+    }
+
+    private suspend fun resolveCounterpart(conversation: Conversation): Conversation {
+        return try {
+            if (session.currentUser.value?.id == conversation.customerId) {
+                val provider = providers.getProvider(conversation.providerId).getOrThrow()
+                conversation.copy(
+                    counterpartName = provider.name.takeIf { provider.hasPublicName && it.isNotBlank() },
+                    counterpartPhotoUrl = provider.profilePhotoUrl,
+                    counterpartPhotoPath = provider.profilePhotoPath
+                )
+            } else {
+                val requestId = conversation.requestId ?: return conversation
+                val customer = customers.getProfile(CustomerProfileTarget(requestId))
+                if (customer.id != conversation.customerId) return conversation
+                conversation.copy(
+                    counterpartName = customer.fullName.takeIf { it.isNotBlank() },
+                    counterpartPhotoUrl = customer.profilePhotoUrl,
+                    counterpartPhotoPath = if (customer.hasPhoto)
+                        "/api/v1/providers/me/jobs/$requestId/customer/profile-photo" else null
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // A missing/unavailable profile must not hide a valid conversation.
+            conversation
+        }
     }
 
     private suspend fun checked(call: suspend () -> HttpResponse): HttpResponse {
@@ -135,3 +237,6 @@ private class MessagingHttpFailure(val statusCode: Int) : RuntimeException()
 private class InvalidMessagingResponse : RuntimeException()
 
 private const val CONVERSATIONS_PAGE_SIZE = 20
+private const val INITIAL_RECONNECT_BACKOFF_MS = 2_000L
+private const val MAX_RECONNECT_BACKOFF_MS = 30_000L
+private val streamJson = Json { ignoreUnknownKeys = true }

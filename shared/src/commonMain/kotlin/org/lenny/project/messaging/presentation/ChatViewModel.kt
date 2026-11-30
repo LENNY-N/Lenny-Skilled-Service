@@ -4,17 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.messaging.domain.ChatMessage
+import org.lenny.project.messaging.domain.ChatStreamSignal
 import org.lenny.project.messaging.domain.ConversationState
 import org.lenny.project.messaging.domain.MessagingError
 import org.lenny.project.messaging.domain.MessagingRepository
@@ -86,7 +85,7 @@ class ChatViewModel(
     val effects = _effects.receiveAsFlow()
 
     private var currentPage = 0
-    private var pollingJob: Job? = null
+    private var streamJob: Job? = null
 
     init {
         initializeChat()
@@ -106,7 +105,7 @@ class ChatViewModel(
     }
 
     private fun initializeChat() {
-        pollingJob?.cancel()
+        streamJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
@@ -125,7 +124,8 @@ class ChatViewModel(
                         _uiState.update {
                             it.copy(
                                 conversationId = opened.data.id,
-                                conversationState = opened.data.state
+                                conversationState = opened.data.state,
+                                title = opened.data.counterpartName ?: it.title
                             )
                         }
                         opened.data.id
@@ -140,7 +140,10 @@ class ChatViewModel(
             if (args.conversationId != null) {
                 when (val conv = repository.getConversation(conversationId)) {
                     is MessagingResult.Success -> {
-                        _uiState.update { it.copy(conversationState = conv.data.state) }
+                        _uiState.update { it.copy(
+                            conversationState = conv.data.state,
+                            title = conv.data.counterpartName ?: it.title
+                        ) }
                     }
                     is MessagingResult.Failure -> Unit
                 }
@@ -160,7 +163,7 @@ class ChatViewModel(
                     }
                     _effects.send(ChatEffect.ScrollToBottom)
                     markAsRead(conversationId)
-                    startPolling(conversationId)
+                    startChatStream(conversationId)
                 }
                 is MessagingResult.Failure -> {
                     _uiState.update { it.copy(isLoading = false, error = pageResult.error) }
@@ -230,33 +233,50 @@ class ChatViewModel(
         }
     }
 
-    private fun startPolling(conversationId: String) {
-        pollingJob?.cancel()
-        pollingJob = viewModelScope.launch {
-            while (isActive) {
-                delay(POLL_INTERVAL_MS)
-                when (val result = repository.loadMessages(conversationId, page = 0, size = PAGE_SIZE)) {
-                    is MessagingResult.Success -> {
-                        val incoming = result.data.items.sortedBy { it.sentAt }.map(::toUi)
-                        val previousCount = _uiState.value.messages.size
-                        var addedNew = false
-                        _uiState.update { state ->
-                            val byId = state.messages.associateBy { it.id }.toMutableMap()
-                            incoming.forEach { msg ->
-                                if (msg.id !in byId) addedNew = true
-                                byId[msg.id] = msg
-                            }
-                            if (byId.size == previousCount && !addedNew) state
-                            else state.copy(messages = byId.values.toList())
-                        }
-                        if (addedNew) {
-                            _effects.send(ChatEffect.ScrollToBottom)
-                            markAsRead(conversationId)
+    private fun startChatStream(conversationId: String) {
+        streamJob?.cancel()
+        var isInitialConnect = true
+        streamJob = viewModelScope.launch {
+            repository.observeChatStream().collect { signal ->
+                when (signal) {
+                    ChatStreamSignal.Connected -> {
+                        if (isInitialConnect) {
+                            isInitialConnect = false
+                        } else {
+                            syncLatestMessages(conversationId)
                         }
                     }
-                    is MessagingResult.Failure -> Unit
+                    is ChatStreamSignal.MessageCreated -> {
+                        if (signal.conversationId == conversationId) {
+                            syncLatestMessages(conversationId)
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    private suspend fun syncLatestMessages(conversationId: String) {
+        when (val result = repository.loadMessages(conversationId, page = 0, size = PAGE_SIZE)) {
+            is MessagingResult.Success -> {
+                val incoming = result.data.items.sortedBy { it.sentAt }.map(::toUi)
+                val previousCount = _uiState.value.messages.size
+                var addedNew = false
+                _uiState.update { state ->
+                    val byId = state.messages.associateBy { it.id }.toMutableMap()
+                    incoming.forEach { msg ->
+                        if (msg.id !in byId) addedNew = true
+                        byId[msg.id] = msg
+                    }
+                    if (byId.size == previousCount && !addedNew) state
+                    else state.copy(messages = byId.values.toList())
+                }
+                if (addedNew) {
+                    _effects.send(ChatEffect.ScrollToBottom)
+                    markAsRead(conversationId)
+                }
+            }
+            is MessagingResult.Failure -> Unit
         }
     }
 
@@ -278,26 +298,13 @@ class ChatViewModel(
     }
 
     override fun onCleared() {
-        pollingJob?.cancel()
+        streamJob?.cancel()
         super.onCleared()
     }
 }
 
-internal fun formatMessageClockTime(instant: Instant): String {
-    val iso = instant.toString()
-    val tIndex = iso.indexOf('T')
-    if (tIndex == -1 || iso.length < tIndex + 6) return ""
-    val hour24 = iso.substring(tIndex + 1, tIndex + 3).toIntOrNull() ?: return ""
-    val minute = iso.substring(tIndex + 4, tIndex + 6)
-    val period = if (hour24 >= 12) "PM" else "AM"
-    val hour12 = when {
-        hour24 == 0 -> 12
-        hour24 > 12 -> hour24 - 12
-        else -> hour24
-    }
-    return "$hour12:$minute $period"
-}
+internal fun formatMessageClockTime(instant: Instant): String =
+    if (instant == Instant.DISTANT_PAST) "" else formatLocalMessageTime(instant)
 
 private const val PAGE_SIZE = 50
-private const val POLL_INTERVAL_MS = 5_000L
 private const val MAX_MESSAGE_LENGTH = 4_000

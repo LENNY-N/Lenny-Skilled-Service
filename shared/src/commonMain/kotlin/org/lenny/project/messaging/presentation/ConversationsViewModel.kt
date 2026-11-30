@@ -2,6 +2,8 @@ package org.lenny.project.messaging.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.jobs.domain.repository.JobsRepository
+import org.lenny.project.messaging.domain.ChatStreamSignal
 import org.lenny.project.messaging.domain.Conversation
 import org.lenny.project.messaging.domain.ConversationState
 import org.lenny.project.messaging.domain.MessagingError
@@ -24,7 +27,8 @@ data class ConversationItemUi(
     val counterpartName: String?,
     val counterpartPhotoUrl: String?,
     val state: ConversationState,
-    val lastActivityAt: String
+    val lastActivityAt: String,
+    val counterpartPhotoPath: String? = null
 )
 
 data class ConversationsUiState(
@@ -64,8 +68,16 @@ class ConversationsViewModel(
     private val _effects = Channel<ConversationsEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
+    private var loadJob: Job? = null
+
     init {
-        load(isRefresh = false)
+        viewModelScope.launch {
+            repository.observeChatStream().collect { signal ->
+                if (signal is ChatStreamSignal.MessageCreated) {
+                    load(isRefresh = true)
+                }
+            }
+        }
     }
 
     fun onEvent(event: ConversationsUiEvent) {
@@ -87,7 +99,8 @@ class ConversationsViewModel(
     }
 
     private fun load(isRefresh: Boolean) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { state ->
                 if (isRefresh) state.copy(isRefreshing = true, error = null)
                 else state.copy(isLoading = true, error = null)
@@ -119,17 +132,24 @@ class ConversationsViewModel(
 
     private suspend fun mapToUi(conversations: List<Conversation>): List<ConversationItemUi> {
         val currentUserId = sessionManager.currentUser.value?.id.orEmpty()
-        val providerBookings = runCatching { jobsRepository?.getProviderBookings().orEmpty() }.getOrDefault(emptyList())
-        val customerBookings = runCatching { jobsRepository?.getCustomerBookings().orEmpty() }.getOrDefault(emptyList())
-        val providerBookingsById = providerBookings.associateBy { it.id }
-        val customerBookingsById = customerBookings.associateBy { it.id }
+        val providerBookings = if (conversations.any { it.providerId == currentUserId && it.counterpartName.isNullOrBlank() }) {
+            try {
+                jobsRepository?.getProviderBookings().orEmpty()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else emptyList()
+
+        val providerBookingsById = providerBookings.associateBy { it.bookingId ?: it.id }
 
         return conversations.map { conv ->
             val isCustomer = conv.customerId == currentUserId
             val counterpartId = if (isCustomer) conv.providerId else conv.customerId
-            val resolvedName = conv.counterpartName
+            val resolvedName = conv.counterpartName?.takeIf { it.isNotBlank() }
                 ?: if (isCustomer) {
-                    conv.bookingId?.let { customerBookingsById[it]?.title }?.takeIf { it.isNotBlank() }
+                    null
                 } else {
                     conv.bookingId?.let { providerBookingsById[it]?.customerName }?.takeIf { it.isNotBlank() }
                 }
@@ -140,7 +160,8 @@ class ConversationsViewModel(
                 counterpartName = resolvedName,
                 counterpartPhotoUrl = conv.counterpartPhotoUrl,
                 state = conv.state,
-                lastActivityAt = conv.lastActivityAt.toString()
+                lastActivityAt = conv.lastActivityAt.toString(),
+                counterpartPhotoPath = conv.counterpartPhotoPath
             )
         }
     }

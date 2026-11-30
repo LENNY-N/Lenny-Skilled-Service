@@ -53,6 +53,7 @@ fun ConversationsScreen(
     val currentOnOpenChat by rememberUpdatedState(onOpenChat)
 
     LaunchedEffect(viewModel) {
+        viewModel.onEvent(ConversationsUiEvent.Refresh)
         viewModel.effects.collect { effect ->
             when (effect) {
                 is ConversationsEffect.NavigateToChat -> {
@@ -153,7 +154,8 @@ fun ConversationsContent(
                             ConversationCard(
                                 name = item.counterpartName ?: fallbackName,
                                 photoUrl = item.counterpartPhotoUrl,
-                                onClick = { onEvent(ConversationsUiEvent.OpenConversation(item)) }
+                                onClick = { onEvent(ConversationsUiEvent.OpenConversation(item)) },
+                                photoPath = item.counterpartPhotoPath
                             )
                         }
                     }
