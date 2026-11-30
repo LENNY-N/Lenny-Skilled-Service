@@ -1,5 +1,6 @@
 package org.lenny.project.home.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.MaterialTheme
 
 import org.jetbrains.compose.resources.stringResource
@@ -50,9 +51,10 @@ fun ServiceTextField(
             )
         },
         singleLine = !multiline,
-        minLines = if (multiline) 4 else 1,
+        minLines = if (multiline) 6 else 1,
         maxLines = if (multiline) 7 else 1,
         keyboardOptions = KeyboardOptions(
+            capitalization = if (numeric) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
             keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text
         ),
         textStyle = TextStyle(

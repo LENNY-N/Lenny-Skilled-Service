@@ -1,0 +1,7 @@
+<resources>
+    <string name="service_step_issue_details">Issue Details</string>
+    <string name="service_step_address">Address</string>
+    <string name="service_step_additional">Additional</string>
+    <string name="service_step_continue">Continue</string>
+    <string name="service_step_find_providers">Find providers</string>
+</resources>

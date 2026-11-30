@@ -61,6 +61,61 @@ class Service(
     internal suspend fun markAllNotificationsRead(): HttpResponse =
         httpClient.post("${Routes.NOTIFICATIONS}/read-all") { requireSession() }
 
+    internal suspend fun getConversations(page: Int, size: Int): HttpResponse =
+        httpClient.get(Routes.CONVERSATIONS) {
+            requireSession()
+            url {
+                parameters.append("page", page.toString())
+                parameters.append("size", size.toString())
+            }
+        }
+
+    internal suspend fun createOrGetConversation(
+        request: org.lenny.project.messaging.data.CreateConversationRequest
+    ): HttpResponse =
+        httpClient.post(Routes.CONVERSATIONS) {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    internal suspend fun getConversation(conversationId: String): HttpResponse =
+        httpClient.get(Routes.CONVERSATIONS) {
+            requireSession()
+            url { appendPathSegments(conversationId, encodeSlash = true) }
+        }
+
+    internal suspend fun getConversationMessages(
+        conversationId: String,
+        page: Int,
+        size: Int
+    ): HttpResponse =
+        httpClient.get(Routes.CONVERSATIONS) {
+            requireSession()
+            url {
+                appendPathSegments(conversationId, "messages", encodeSlash = true)
+                parameters.append("page", page.toString())
+                parameters.append("size", size.toString())
+            }
+        }
+
+    internal suspend fun sendConversationMessage(
+        conversationId: String,
+        request: org.lenny.project.messaging.data.SendMessageRequest
+    ): HttpResponse =
+        httpClient.post(Routes.CONVERSATIONS) {
+            requireSession()
+            url { appendPathSegments(conversationId, "messages", encodeSlash = true) }
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    internal suspend fun markConversationRead(conversationId: String): HttpResponse =
+        httpClient.post(Routes.CONVERSATIONS) {
+            requireSession()
+            url { appendPathSegments(conversationId, "read", encodeSlash = true) }
+        }
+
     internal suspend fun getProfilePreferences(): HttpResponse = httpClient.get(Routes.PROFILE_PREFERENCES) { requireSession() }
 
     internal suspend fun saveProfilePreferences(request: org.lenny.project.profile.data.ProfilePreferencesDto): HttpResponse =
@@ -409,6 +464,16 @@ class Service(
 
     internal suspend fun startPostingPayment(requestId: String): HttpResponse =
         httpClient.post("${Routes.CUSTOMER_REQUESTS}/$requestId/posting-fee/payments") { requireSession() }
+
+    internal suspend fun submitPostingPayment(
+        requestId: String,
+        bankAccount: String,
+        transactionReference: String
+    ): HttpResponse = httpClient.post("${Routes.CUSTOMER_REQUESTS}/$requestId/posting-fee/payments") {
+        requireSession()
+        contentType(ContentType.Application.Json)
+        setBody(org.lenny.project.jobs.data.dto.SubmitCbePaymentRequest(bankAccount, transactionReference))
+    }
 
     private fun providerCustomerPath(requestId: String, invitationId: String?): String {
         val id = invitationId ?: requestId

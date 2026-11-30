@@ -1,5 +1,7 @@
 package org.lenny.project.home.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +40,7 @@ fun JobField(
         )
 
         OutlinedTextField(
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),

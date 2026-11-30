@@ -1,5 +1,6 @@
 package org.lenny.project.profile.presentation
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -658,6 +659,7 @@ internal fun ProviderProfessionalBioSubScreen(
                     color = text
                 )
                 BasicTextField(
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     value = state.draft.bio,
                     onValueChange = { next ->
                         if (next.length <= 500) onDraftChanged(state.draft.copy(bio = next))

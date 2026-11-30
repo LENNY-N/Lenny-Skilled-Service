@@ -1,5 +1,7 @@
 package org.lenny.project.jobs.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -223,6 +225,7 @@ fun BookingFeedbackSheet(
                 }
 
                 OutlinedTextField(
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     value = state.comment,
                     onValueChange = onCommentChanged,
                     enabled = !state.isSubmitting,

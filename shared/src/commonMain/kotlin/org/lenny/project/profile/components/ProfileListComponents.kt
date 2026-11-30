@@ -1,5 +1,6 @@
 package org.lenny.project.profile.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,7 +96,10 @@ internal fun ProfilePersonalInfoRow(
                 onValueChange = onValueChange,
                 enabled = editable,
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = if (keyboardType == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+                    keyboardType = keyboardType
+                ),
                 textStyle = TextStyle(
                     fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                     fontSize = 13.sp,

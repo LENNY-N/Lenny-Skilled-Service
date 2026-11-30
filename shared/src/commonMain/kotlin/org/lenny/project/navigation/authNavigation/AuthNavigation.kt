@@ -34,6 +34,7 @@ import org.lenny.project.auth.presentation.welcome.WelcomeScreen
 @Composable
 fun AuthNavigation(
     navigateOut: () -> Unit,
+    startInLogin: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -45,7 +46,7 @@ fun AuthNavigation(
     NavHost(
         modifier = Modifier.padding(innerPadding),
         navController = navController,
-        startDestination = RoleSelectionScreenNav,
+        startDestination = if (startInLogin) LoginScreenNav() else RoleSelectionScreenNav,
         enterTransition = {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Start,
@@ -197,7 +198,11 @@ fun AuthNavigation(
 
             LoginScreen(
                 onBack = {
-                    navController.popBackStack()
+                    if (!navController.popBackStack()) {
+                        navController.navigate(RoleSelectionScreenNav) {
+                            popUpTo<LoginScreenNav> { inclusive = true }
+                        }
+                    }
                 },
                 onCreateAccount = {
                     val role = route.role
@@ -206,10 +211,10 @@ fun AuthNavigation(
                         navController.navigate(
                             SignUpScreenNav(role)
                         )
-                    } else {
-                        navController.popBackStack<RoleSelectionScreenNav>(
-                            inclusive = false
-                        )
+                    } else if (!navController.popBackStack<RoleSelectionScreenNav>(inclusive = false)) {
+                        navController.navigate(RoleSelectionScreenNav) {
+                            popUpTo<LoginScreenNav> { inclusive = true }
+                        }
                     }
                 },
                 onForgotPassword = {

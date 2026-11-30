@@ -4,6 +4,7 @@ import org.lenny.project.core.db.LennyDatabase
 import org.lenny.project.home.di.homeModule
 import org.lenny.project.kyc.di.kycModule
 import org.lenny.project.language.di.languageModule
+import org.lenny.project.messaging.di.messagingModule
 import org.lenny.project.theme.di.themeModule
 import org.lenny.project.navigation.session.MainActivityViewModel
 import org.lenny.project.navigation.session.MainSessionStore
@@ -40,6 +41,7 @@ fun initializeKoin(
             kycModule,
             languageModule,
             themeModule,
+            messagingModule,
             sessionStoreModule,
         )
     }

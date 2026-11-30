@@ -299,6 +299,44 @@ fun HomeNavigation(
                 }
             }
 
+            composable<ConversationsRoute> {
+                val model: org.lenny.project.messaging.presentation.ConversationsViewModel = koinViewModel(
+                    key = "conversations-${user?.id}"
+                )
+                org.lenny.project.messaging.presentation.ConversationsScreen(
+                    viewModel = model,
+                    onBack = onBack,
+                    onOpenChat = { conversationId, counterpartName ->
+                        navController.navigate(
+                            ChatRoute(
+                                conversationId = conversationId,
+                                counterpartName = counterpartName
+                            )
+                        ) { launchSingleTop = true }
+                    }
+                )
+            }
+
+            composable<ChatRoute> { entry ->
+                val route = entry.toRoute<ChatRoute>()
+                val launchArgs = org.lenny.project.messaging.presentation.ChatLaunchArgs(
+                    conversationId = route.conversationId,
+                    bookingId = route.bookingId,
+                    requestId = route.requestId,
+                    proposalId = route.proposalId,
+                    counterpartAccountId = route.counterpartAccountId,
+                    counterpartName = route.counterpartName
+                )
+                val model: org.lenny.project.messaging.presentation.ChatViewModel = koinViewModel(
+                    key = "chat-${user?.id}-${route.conversationId ?: route.bookingId ?: route.requestId ?: route.proposalId ?: route.counterpartAccountId}",
+                    parameters = { parametersOf(launchArgs) }
+                )
+                org.lenny.project.messaging.presentation.ChatScreen(
+                    viewModel = model,
+                    onBack = onBack
+                )
+            }
+
             // Customer Setup
 
 
@@ -499,7 +537,8 @@ fun HomeNavigation(
                     viewModel = model,
                     onJobClick = { jobId -> navController.navigate(JobRequestDetails(jobId)) },
                     onBookingClick = { bookingId -> navController.navigate(CustomerBookingDetails(bookingId)) },
-                    onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) }
+                    onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) },
+                    onMessagesClick = { navController.navigate(ConversationsRoute) { launchSingleTop = true } }
                 )
             }
             composable<ProviderJobs> {
@@ -515,7 +554,8 @@ fun HomeNavigation(
                     onJobClick = { navController.navigate(JobRequestDetails(it, isProvider = true)) },
                     onOpenInvitation = { requestId, invitationId ->
                         navController.navigate(JobRequestDetails(requestId, isProvider = true, invitationId = invitationId))
-                    }
+                    },
+                    onMessagesClick = { navController.navigate(ConversationsRoute) { launchSingleTop = true } }
                 )
             }
             composable<ProviderBookingDetails> { entry ->
@@ -732,23 +772,25 @@ fun HomeNavigation(
                 LaunchedEffect(jobDraft, isFindProviderFlow) {
                     model.onEvent(ServiceDetailsUiEvent.InitDraft(jobDraft, isPostJob = !isFindProviderFlow))
                 }
-                LaunchedEffect(model, state.navigation) {
-                    when (val navigation = model.takeNavigation()) {
-                        is ServiceDetailsNavigation.MatchingProviders -> {
-                            jobDraft = navigation.draft
-                            navController.navigate(MatchingProviders)
+                LaunchedEffect(model) {
+                    model.effects.collect { navigation ->
+                        when (navigation) {
+                            is ServiceDetailsNavigation.MatchingProviders -> {
+                                jobDraft = navigation.draft
+                                navController.navigate(MatchingProviders)
+                            }
+                            is ServiceDetailsNavigation.PostJobDetails -> {
+                                jobDraft = navigation.draft
+                                navController.navigate(PostJobDetails)
+                            }
+                            ServiceDetailsNavigation.Back -> {
+                                navController.popBackStack()
+                            }
+                            ServiceDetailsNavigation.ChangeArea -> {
+                                // Area selector
+                            }
+                            null -> Unit
                         }
-                        is ServiceDetailsNavigation.PostJobDetails -> {
-                            jobDraft = navigation.draft
-                            navController.navigate(PostJobDetails)
-                        }
-                        ServiceDetailsNavigation.Back -> {
-                            navController.popBackStack()
-                        }
-                        ServiceDetailsNavigation.ChangeArea -> {
-                            // Area selector
-                        }
-                        null -> Unit
                     }
                 }
                 ServiceDetailsScreen(viewModel = model)
@@ -762,12 +804,14 @@ fun HomeNavigation(
                 LaunchedEffect(jobDraft) {
                     model.onEvent(ServiceDetailsUiEvent.InitDraft(jobDraft, isPostJob = true))
                 }
-                LaunchedEffect(model, state.navigation) {
-                    when (val navigation = model.takeNavigation()) {
-                        is ServiceDetailsNavigation.PostJobDetails ->
-                            posting.onEvent(PostingUiEvent.CreateDraft(navigation.draft))
-                        ServiceDetailsNavigation.Back -> navController.popBackStack()
-                        else -> Unit
+                LaunchedEffect(model) {
+                    model.effects.collect { navigation ->
+                        when (navigation) {
+                            is ServiceDetailsNavigation.PostJobDetails ->
+                                posting.onEvent(PostingUiEvent.CreateDraft(navigation.draft))
+                            ServiceDetailsNavigation.Back -> navController.popBackStack()
+                            else -> Unit
+                        }
                     }
                 }
                 LaunchedEffect(posting) {
@@ -1233,6 +1277,19 @@ data object ProviderHome
 
 @Serializable
 data object NotificationsRoute
+
+@Serializable
+data object ConversationsRoute
+
+@Serializable
+data class ChatRoute(
+    val conversationId: String? = null,
+    val bookingId: String? = null,
+    val requestId: String? = null,
+    val proposalId: String? = null,
+    val counterpartAccountId: String? = null,
+    val counterpartName: String? = null
+)
 
 @Serializable
 data object CustomerJobs

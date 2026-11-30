@@ -1,5 +1,7 @@
 package org.lenny.project.home.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ internal fun ServiceLocationField(
     val addressTooLong = address.trim().length > MAX_SERVICE_ADDRESS_LENGTH
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             value = address,
             onValueChange = onAddressChange,
             label = { Text(stringResource(Res.string.location_manual_address)) },

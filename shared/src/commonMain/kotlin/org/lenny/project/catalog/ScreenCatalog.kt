@@ -979,11 +979,13 @@ private fun ScreenPreviewHost(
                     )
                 )
             }
-            LaunchedEffect(model, state.navigation) {
-                when (model.takeNavigation()) {
-                    is ServiceDetailsNavigation.PostJobDetails -> onNavigateToScreen(CatalogScreen.JOB_POSTED)
-                    ServiceDetailsNavigation.Back -> onBackToCatalog()
-                    else -> Unit
+            LaunchedEffect(model) {
+                model.effects.collect { navigation ->
+                    when (navigation) {
+                        is ServiceDetailsNavigation.PostJobDetails -> onNavigateToScreen(CatalogScreen.JOB_POSTED)
+                        ServiceDetailsNavigation.Back -> onBackToCatalog()
+                        else -> Unit
+                    }
                 }
             }
             PostJobDetailsScreen(viewModel = model)

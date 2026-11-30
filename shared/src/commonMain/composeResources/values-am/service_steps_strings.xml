@@ -1,0 +1,7 @@
+<resources>
+    <string name="service_step_issue_details">የችግሩ ዝርዝሮች</string>
+    <string name="service_step_address">አድራሻ</string>
+    <string name="service_step_additional">ተጨማሪ</string>
+    <string name="service_step_continue">ቀጥል</string>
+    <string name="service_step_find_providers">አገልግሎት ሰጪዎችን ፈልግ</string>
+</resources>

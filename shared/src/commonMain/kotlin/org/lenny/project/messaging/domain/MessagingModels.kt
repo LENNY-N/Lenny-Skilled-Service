@@ -1,0 +1,56 @@
+package org.lenny.project.messaging.domain
+
+import kotlin.time.Instant
+
+enum class ConversationState {
+    ACTIVE,
+    CLOSED
+}
+
+data class Conversation(
+    val id: String,
+    val customerId: String,
+    val providerId: String,
+    val requestId: String? = null,
+    val bookingId: String? = null,
+    val state: ConversationState = ConversationState.ACTIVE,
+    val createdAt: Instant,
+    val lastActivityAt: Instant,
+    val counterpartName: String? = null,
+    val counterpartPhotoUrl: String? = null
+)
+
+data class ChatMessage(
+    val id: String,
+    val conversationId: String,
+    val senderAccountId: String,
+    val body: String,
+    val sentAt: Instant,
+    val readAt: Instant? = null
+)
+
+data class MessagePage(
+    val items: List<ChatMessage>,
+    val page: Int,
+    val hasNext: Boolean
+)
+
+data class OpenConversationParams(
+    val bookingId: String? = null,
+    val counterpartAccountId: String? = null,
+    val proposalId: String? = null,
+    val requestId: String? = null
+)
+
+sealed interface MessagingResult<out T> {
+    data class Success<T>(val data: T) : MessagingResult<T>
+    data class Failure(val error: MessagingError) : MessagingResult<Nothing>
+}
+
+sealed interface MessagingError {
+    data object Unauthenticated : MessagingError
+    data object Forbidden : MessagingError
+    data object NotFound : MessagingError
+    data object Network : MessagingError
+    data class Unknown(val statusCode: Int? = null) : MessagingError
+}

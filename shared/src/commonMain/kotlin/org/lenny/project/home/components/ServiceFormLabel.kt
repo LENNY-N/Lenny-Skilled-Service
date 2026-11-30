@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lenny.project.theme.errorRed
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.text
 
@@ -18,7 +19,8 @@ import org.lenny.project.theme.text
 fun ServiceFormLabel(
     title: String,
     subtitle: String? = null,
-    trailing: String? = null
+    trailing: String? = null,
+    isRequired: Boolean=false
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -27,13 +29,24 @@ fun ServiceFormLabel(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = text
-            )
+            Row() {
+                Text(
+                    text = title,
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = text
+                )
+                if(isRequired){
+                    Text(
+                        "*",
+                        fontSize = 12.sp,
+                        color = errorRed
+                    )
+                }
+            }
+
+
 
             if (trailing != null) {
                 Text(

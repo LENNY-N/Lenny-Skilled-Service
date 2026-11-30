@@ -63,10 +63,12 @@ import org.lenny.project.setup.document.toFileSize
 import org.lenny.project.setup.domain.model.ProviderEvidence
 import org.lenny.project.theme.errorRed
 import org.lenny.project.theme.primary
+import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.tealTint
 import org.lenny.project.theme.text
+import org.lenny.project.utils.TopBar
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -172,25 +174,7 @@ private fun KycScaffold(
     Scaffold(
         containerColor = softSurface,
         topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(surface)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) {
-                        Text("←", fontSize = 18.sp, color = text)
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Column {
-                        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = text)
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(subtitle, fontSize = 13.sp, color = text.copy(alpha = 0.7f))
-                        }
-                    }
-                }
-            }
+            TopBar(title = title, onBack = onBack)
         },
         bottomBar = bottomBar
     ) { padding ->
@@ -202,6 +186,14 @@ private fun KycScaffold(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 14.sp,
+                    color = secondaryText,
+                    lineHeight = 20.sp
+                )
+            }
             content()
         }
     }
@@ -373,13 +365,16 @@ private fun KycDocumentCaptureStep(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(8.dp),
+                modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onBack) {
-                    Text("←", color = Color.White, fontSize = 18.sp)
-                }
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(
+                    text = "‹",
+                    color = Color.White,
+                    fontSize = 32.sp,
+                    modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
             }
 
             Column(
@@ -482,13 +477,16 @@ private fun KycSelfieCaptureStep(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(8.dp),
+                modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onBack) {
-                    Text("←", color = Color.White, fontSize = 18.sp)
-                }
-                Text(stringResource(Res.string.kyc_selfie_title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(
+                    text = "‹",
+                    color = Color.White,
+                    fontSize = 32.sp,
+                    modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+                Text(stringResource(Res.string.kyc_selfie_title), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
             }
 
             Column(
@@ -596,12 +594,23 @@ private fun KycReviewStep(
         docType?.let {
             Surface(color = surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(Res.string.kyc_review_doc_type), color = text.copy(alpha = 0.7f), fontSize = 13.sp)
-                    Text(documentTypeLabel(it), fontWeight = FontWeight.SemiBold, color = text)
+                    Text(
+                        text = stringResource(Res.string.kyc_review_doc_type),
+                        color = secondaryText,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = documentTypeLabel(it),
+                        fontWeight = FontWeight.SemiBold,
+                        color = text,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }

@@ -1,5 +1,6 @@
 package org.lenny.project.setup.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.setup_add_specialization_e_g_sanitary_fixtures_pvc_welding
 import lenny.shared.generated.resources.setup_professional_specializations
@@ -140,6 +141,7 @@ fun SpecializationsInput(
                 unfocusedTextColor = text
             ),
             keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Done
             ),
             keyboardActions = KeyboardActions(

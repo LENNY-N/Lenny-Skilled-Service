@@ -101,11 +101,13 @@ internal class KycRepositoryImpl(
     private fun VerificationResponse.toRecord(): KycVerificationRecord {
         val reason = decisionReason?.takeIf { it.isNotBlank() }
             ?: decisions.maxByOrNull { it.decidedAt }?.reason?.takeIf { it.isNotBlank() }
+        val effectiveSubmittedAt = submittedAt?.takeIf { it.isNotBlank() }
+            ?: submissions.maxByOrNull { it.submittedAt }?.submittedAt?.takeIf { it.isNotBlank() }
         val evidenceCount = submissions.sumOf { it.evidence.size }
         return KycVerificationRecord(
-            status = KycSubmissionStatus.fromBackend(status),
+            status = KycSubmissionStatus.fromBackend(status, effectiveSubmittedAt),
             decisionReason = reason,
-            submittedAt = submittedAt ?: submissions.maxByOrNull { it.submittedAt }?.submittedAt,
+            submittedAt = effectiveSubmittedAt,
             reviewedAt = reviewedAt ?: decisions.maxByOrNull { it.decidedAt }?.decidedAt,
             evidenceCount = evidenceCount
         )

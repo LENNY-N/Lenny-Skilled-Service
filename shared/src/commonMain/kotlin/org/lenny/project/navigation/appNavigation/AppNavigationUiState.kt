@@ -8,7 +8,8 @@ sealed interface AppNavigationUiState {
     data object LoggingOut : AppNavigationUiState
 
     data class Unauthenticated(
-        val showOnboarding: Boolean = false
+        val showOnboarding: Boolean = false,
+        val startInLogin: Boolean = false
     ) : AppNavigationUiState
 
     data class Authenticated(

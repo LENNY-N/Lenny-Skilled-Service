@@ -79,7 +79,7 @@
     <string name="home_constraints_or_special_instructions">ገደቦች ወይም ልዩ መመሪያዎች</string>
     <string name="home_optional">አማራጭ</string>
     <string name="home_available_after_2_00_pm_please_bring_necessary_tools">ከቀኑ 2:00 PM በኋላ እገኛለሁ። አስፈላጊ መሣሪያዎችን ይዘው ይምጡ።</string>
-    <string name="home_photos_attachments">ፎቶዎች / አባሪዎች</string>
+    <string name="home_photos_attachments">ፎቶዎች</string>
     <string name="home_helps_plumbers_bring_proper_fixtures">ባለሙያዎች ተስማሚ እቃዎችን እንዲያመጡ ያግዛል</string>
     <string name="home_value_of_4_uploaded">ከ4 ውስጥ %1$s ተጭኗል</string>
     <string name="home_kitchen_sink_leak_repair">የወጥ ቤት ማጠቢያ ፍሳሽ ጥገና</string>

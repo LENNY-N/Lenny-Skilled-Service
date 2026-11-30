@@ -1,5 +1,6 @@
 package org.lenny.project.setup.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.MaterialTheme
 
 import org.jetbrains.compose.resources.stringResource
@@ -84,7 +85,10 @@ fun TextEntry(
             readOnly = readOnly,
             singleLine = singleLine,
             modifier = Modifier.fillMaxWidth().height(50.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            keyboardOptions = KeyboardOptions(
+                capitalization = if (keyboardType == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+                keyboardType = keyboardType
+            ),
             shape = RoundedCornerShape(8.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = primary,

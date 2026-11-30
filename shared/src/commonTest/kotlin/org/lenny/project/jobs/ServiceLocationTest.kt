@@ -10,7 +10,7 @@ class ServiceLocationTest {
     @Test fun sharedLinksSurviveDraftSubmissionAndOpenWithoutBeingGeocoded() {
         val link = "https://maps.app.goo.gl/ExamplePin123"
         val state = org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiState(
-            categoryId = "repairs", description = "Repair a leaking tap", preferredDate = "Tomorrow",
+            categoryId = "repairs", description = "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", preferredDate = "Tomorrow",
             exactLocation = "Blue gate", mapsLink = link)
         assertTrue(state.hasValidLocation)
         val input = assertNotNull(state.toJobDraft().toServiceRequestInput())
@@ -39,7 +39,7 @@ class ServiceLocationTest {
         val pin = ServiceLocationPin(9.0192, 38.7525)
         val address = "House 12\nBlue gate behind the pharmacy"
         val location = serviceLocationValue(address, pin)
-        val draft = JobDraft(categoryId = "repairs", description = "Repair a leaking tap", exactLocation = location)
+        val draft = JobDraft(categoryId = "repairs", description = "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", exactLocation = location)
         val input = assertNotNull(draft.toServiceRequestInput())
         assertEquals(pin.mapsUrl, input.locationUrl)
         assertEquals(address, input.exactLocation)
@@ -48,7 +48,7 @@ class ServiceLocationTest {
     }
 
     @Test fun supportsLinkOnlyAndEnforcesApiLocationLimits() {
-        val draft = JobDraft(categoryId = "repairs", description = "Repair a leaking tap",
+        val draft = JobDraft(categoryId = "repairs", description = "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.",
             locationUrl = "https://maps.app.goo.gl/Example123")
         val input = assertNotNull(draft.toServiceRequestInput())
         assertEquals("", input.exactLocation)

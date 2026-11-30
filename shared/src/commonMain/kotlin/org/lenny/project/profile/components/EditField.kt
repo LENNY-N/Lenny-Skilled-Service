@@ -1,5 +1,6 @@
 package org.lenny.project.profile.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.foundation.background
@@ -46,7 +47,10 @@ internal fun EditField(
             onValueChange = onChange,
             enabled = editable,
             textStyle = TextStyle(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontSize = 11.sp, lineHeight = 15.sp, color = if (editable) profileText else profileSoftText),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            keyboardOptions = KeyboardOptions(
+                capitalization = if (keyboardType == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+                keyboardType = keyboardType
+            ),
             singleLine = minLines == 1,
             minLines = minLines,
             cursorBrush = androidx.compose.ui.graphics.SolidColor(profilePrimary),

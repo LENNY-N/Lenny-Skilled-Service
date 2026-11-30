@@ -22,6 +22,9 @@ internal data class PostingUiState(
     val fee: PostingFee? = null,
     val checkoutUrl: String? = null,
     val paymentStarted: Boolean = false,
+    val bankAccount: String = "",
+    val bankAccountError: Boolean = false,
+    val verificationStatus: String = "",
     val ftNumber: String = "",
     val ftError: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -37,6 +40,8 @@ internal sealed interface PostingUiEvent {
     data object Refresh : PostingUiEvent
     data object PullRefresh : PostingUiEvent
     data object Pay : PostingUiEvent
+    data class BankAccountChanged(val value: String) : PostingUiEvent
+    data class InitializeBankAccount(val value: String) : PostingUiEvent
     data class FtNumberChanged(val value: String) : PostingUiEvent
     data class SubmitFtNumber(val requestId: String) : PostingUiEvent
 }
@@ -73,6 +78,12 @@ internal class PostingViewModel(
             PostingUiEvent.Refresh -> activeRequestId?.let { refresh(it, isPullRefresh = false) }
             PostingUiEvent.PullRefresh -> activeRequestId?.let { refresh(it, isPullRefresh = true) }
             PostingUiEvent.Pay -> activeRequestId?.let(::pay)
+            is PostingUiEvent.InitializeBankAccount -> if (state.value.bankAccount.isEmpty()) {
+                state.update { it.copy(bankAccount = event.value) }
+            }
+            is PostingUiEvent.BankAccountChanged -> state.update {
+                it.copy(bankAccount = event.value, bankAccountError = false, error = null)
+            }
             is PostingUiEvent.FtNumberChanged -> state.update {
                 it.copy(ftNumber = event.value, ftError = false, error = null)
             }
@@ -127,9 +138,9 @@ internal class PostingViewModel(
             if (fee.status in setOf("FAILED", "EXPIRED", "CANCELLED", "CANCELED")) {
                 savedState.remove<String>("checkoutUrl")
                 savedState.remove<Boolean>("paymentStarted")
-                state.update { it.copy(fee = fee, checkoutUrl = null, paymentStarted = false) }
+                state.update { it.copy(fee = fee, checkoutUrl = null, paymentStarted = false, verificationStatus = fee.status) }
             } else {
-                state.update { it.copy(fee = fee) }
+                state.update { it.copy(fee = fee, verificationStatus = fee.status) }
             }
         }
     }
@@ -152,27 +163,21 @@ internal class PostingViewModel(
     }
 
     private fun submitFtNumber(id: String) {
-        if (state.value.ftNumber.trim().isEmpty()) {
-            state.update { it.copy(ftError = true) }
-            return
-        }
+        if (state.value.verificationStatus in setOf("PENDING", "SUCCESSFUL")) return
+        val account = state.value.bankAccount.trim()
+        val reference = state.value.ftNumber.trim()
+        val accountInvalid = account.isEmpty() || account.length > 32
+        val referenceInvalid = reference.isEmpty() || reference.length > 64
+        state.update { it.copy(bankAccountError = accountInvalid, ftError = referenceInvalid) }
+        if (accountInvalid || referenceInvalid) return
         runAction("submit_ft") {
-            val current = state.value
-            if (current.request?.status == "AWAITING_POSTING_FEE" &&
-                !current.paymentStarted &&
-                current.fee?.status !in setOf("PAID", "PROCESSING", "VERIFIED", "SUCCESSFUL", "PENDING")
-            ) {
-                runCatching { repository.startPostingPayment(id) }
-                    .onSuccess { payment ->
-                        savedState["paymentStarted"] = true
-                        payment.checkoutUrl?.let { savedState["checkoutUrl"] = it }
-                        state.update { it.copy(paymentStarted = true, checkoutUrl = payment.checkoutUrl) }
-                    }
-            } else {
-                savedState["paymentStarted"] = true
-                state.update { it.copy(paymentStarted = true) }
+            val payment = repository.submitPostingPayment(id, account, reference)
+            check(payment.status in setOf("PENDING", "FAILED", "SUCCESSFUL"))
+            state.update { it.copy(verificationStatus = payment.status) }
+            if (payment.status == "SUCCESSFUL" && payment.published) {
+                published = true
+                effect.send(PostingEffect.TransferCompleted)
             }
-            effect.send(PostingEffect.TransferCompleted)
         }
     }
 

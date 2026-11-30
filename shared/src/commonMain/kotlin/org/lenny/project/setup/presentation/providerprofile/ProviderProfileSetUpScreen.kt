@@ -1,5 +1,7 @@
 package org.lenny.project.setup.presentation.providerprofile
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -242,6 +244,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             isRequired = true
         )
         OutlinedTextField(
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             value = profile.bio,
             onValueChange = { onEvent(ProviderSetupUiEvent.BioChanged(it)) },
             modifier = Modifier.fillMaxWidth(),

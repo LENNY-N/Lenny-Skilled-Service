@@ -1,5 +1,6 @@
 package org.lenny.project.proposals
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,6 +81,7 @@ internal fun ProposalSubmissionContent(
                 ProposalSection {
                     ProposalLabel(stringResource(Res.string.provider_expected_duration))
                     OutlinedTextField(
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         value = state.timeline, onValueChange = { onEvent(JobProposalsUiEvent.TimelineChanged(it)) },
                         modifier = Modifier.fillMaxWidth(), enabled = !state.isSubmitting, singleLine = true,
                         placeholder = { Text(stringResource(Res.string.provider_duration_hint), color = secondaryText) },
@@ -93,6 +95,7 @@ internal fun ProposalSubmissionContent(
                             style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         value = state.message, onValueChange = { onEvent(JobProposalsUiEvent.MessageChanged(it)) },
                         modifier = Modifier.fillMaxWidth(), enabled = !state.isSubmitting, minLines = 4,
                         shape = RoundedCornerShape(10.dp)

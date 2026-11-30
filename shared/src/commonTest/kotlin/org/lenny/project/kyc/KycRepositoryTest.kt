@@ -113,5 +113,7 @@ class KycRepositoryTest {
         assertEquals("Document photo is blurry", result.decisionReason)
         assertEquals(KycSubmissionStatus.APPROVED, KycSubmissionStatus.fromBackend("APPROVED"))
         assertEquals(KycSubmissionStatus.APPROVED, KycSubmissionStatus.fromBackend("VERIFIED"))
+        assertEquals(KycSubmissionStatus.NOT_SUBMITTED, KycSubmissionStatus.fromBackend("PENDING", submittedAt = null))
+        assertEquals(KycSubmissionStatus.PENDING, KycSubmissionStatus.fromBackend("PENDING", submittedAt = "2026-11-30T00:00:00Z"))
     }
 }

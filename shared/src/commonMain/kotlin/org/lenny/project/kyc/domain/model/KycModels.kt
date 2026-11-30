@@ -66,12 +66,14 @@ enum class KycSubmissionStatus {
     REJECTED;
 
     companion object {
-        fun fromBackend(status: String?): KycSubmissionStatus = when (status?.trim()?.uppercase()) {
-            "APPROVED", "VERIFIED" -> APPROVED
-            "PENDING", "PENDING_REVIEW" -> PENDING
-            "REJECTED" -> REJECTED
-            else -> NOT_SUBMITTED
-        }
+        fun fromBackend(status: String?, submittedAt: String? = null): KycSubmissionStatus =
+            when (status?.trim()?.uppercase()) {
+                "APPROVED", "VERIFIED" -> APPROVED
+                "PENDING", "PENDING_REVIEW" ->
+                    if (!submittedAt.isNullOrBlank()) PENDING else NOT_SUBMITTED
+                "REJECTED" -> REJECTED
+                else -> NOT_SUBMITTED
+            }
     }
 }
 

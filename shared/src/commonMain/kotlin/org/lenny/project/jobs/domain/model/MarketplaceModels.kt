@@ -1,6 +1,6 @@
 package org.lenny.project.jobs.domain.model
 
-internal const val MIN_SERVICE_DESCRIPTION_LENGTH = 10
+internal const val MIN_SERVICE_DESCRIPTION_LENGTH = 100
 
 data class ServiceRequestInput(
     val categoryId: String,
@@ -19,7 +19,12 @@ data class ServiceRequestInput(
 )
 
 data class PostingFee(val amount: Double, val currency: String, val status: String)
-data class PostingPayment(val checkoutUrl: String?)
+data class PostingPayment(
+    val checkoutUrl: String?,
+    val status: String = "",
+    val published: Boolean = false,
+    val verifiedAt: String? = null
+)
 data class JobProposal(
     val id: String,
     val providerId: String,

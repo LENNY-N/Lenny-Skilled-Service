@@ -153,7 +153,9 @@ internal fun PostingFeeTransferScreen(
     val displayAmount = (amount.roundToLong().takeIf { it > 0 } ?: 200L).toString()
     val displayCurrency = currency.ifBlank { stringResource(Res.string.home_etb) }
 
+    val initialBankAccount = stringResource(Res.string.marketplace_cbe_account_number)
     LaunchedEffect(requestId, viewModel) {
+        viewModel.onEvent(PostingUiEvent.InitializeBankAccount(initialBankAccount))
         viewModel.onEvent(PostingUiEvent.Open(requestId))
     }
     LaunchedEffect(viewModel) {
@@ -207,12 +209,18 @@ internal fun PostingFeeTransferScreen(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = stringResource(Res.string.marketplace_cbe_account_number),
-                        color = secondaryText,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium
+                    OutlinedTextField(
+                        value = state.bankAccount,
+                        onValueChange = { viewModel.onEvent(PostingUiEvent.BankAccountChanged(it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !state.isWorking && state.verificationStatus != "PENDING",
+                        singleLine = true,
+                        isError = state.bankAccountError,
+                        label = { Text(stringResource(Res.string.marketplace_bank_account)) }
                     )
+                    if (state.bankAccountError) {
+                        Text(stringResource(Res.string.marketplace_bank_account_invalid), color = errorRed)
+                    }
                 }
             }
 
@@ -228,6 +236,7 @@ internal fun PostingFeeTransferScreen(
                     onValueChange = { viewModel.onEvent(PostingUiEvent.FtNumberChanged(it)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    enabled = !state.isWorking && state.verificationStatus != "PENDING",
                     isError = state.ftError,
                     placeholder = {
                         Text(
@@ -255,11 +264,22 @@ internal fun PostingFeeTransferScreen(
                 }
             }
 
+            when (state.verificationStatus) {
+                "PENDING" -> Text(stringResource(Res.string.marketplace_payment_pending), color = secondaryText)
+                "FAILED" -> Text(stringResource(Res.string.marketplace_payment_failed), color = errorRed)
+                "SUCCESSFUL" -> Text(stringResource(Res.string.marketplace_payment_paid), color = primary)
+            }
+            if (state.verificationStatus in setOf("PENDING", "SUCCESSFUL")) {
+                TextButton(
+                    onClick = { viewModel.onEvent(PostingUiEvent.Refresh) },
+                    enabled = !state.isWorking
+                ) { Text(stringResource(Res.string.marketplace_refresh_status)) }
+            }
             PostingFeedback(state)
 
             Button(
                 onClick = { viewModel.onEvent(PostingUiEvent.SubmitFtNumber(requestId)) },
-                enabled = !state.isWorking,
+                enabled = !state.isWorking && state.verificationStatus !in setOf("PENDING", "SUCCESSFUL"),
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -267,10 +287,11 @@ internal fun PostingFeeTransferScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Text(
-                    text = stringResource(Res.string.marketplace_done),
-                    fontWeight = FontWeight.SemiBold
-                )
+                if (state.isWorking) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(Res.string.marketplace_verify_payment), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

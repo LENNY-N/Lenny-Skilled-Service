@@ -1,0 +1,17 @@
+<resources>
+    <string name="messages_title">Messages</string>
+    <string name="messages_empty_title">No messages yet</string>
+    <string name="messages_empty_body">Your conversations with customers and service providers will appear here.</string>
+    <string name="messages_chat_empty_title">Start the conversation</string>
+    <string name="messages_chat_empty_body">Send a message below to coordinate job details.</string>
+    <string name="messages_composer_placeholder">Write a message...</string>
+    <string name="messages_send">Send</string>
+    <string name="messages_closed_notice">This conversation is closed.</string>
+    <string name="messages_load_failed">Couldn’t load conversations. Please try again.</string>
+    <string name="messages_chat_load_failed">Couldn’t load messages. Please try again.</string>
+    <string name="messages_send_failed">Couldn’t send message. Please try again.</string>
+    <string name="messages_retry">Retry</string>
+    <string name="messages_load_older">Load older messages</string>
+    <string name="messages_default_counterpart">Service Conversation</string>
+    <string name="messages_open_inbox">Messages</string>
+</resources>

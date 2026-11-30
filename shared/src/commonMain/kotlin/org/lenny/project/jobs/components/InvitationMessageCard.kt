@@ -1,5 +1,7 @@
 package org.lenny.project.jobs.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.jobs_add_anything_you_d_like_the_provider_to_know_before_responding
 import lenny.shared.generated.resources.jobs_e_g_please_bring_standard_1_5_inch_p_trap_fittings
@@ -53,6 +55,7 @@ fun InvitationMessageCard(
             }
 
             OutlinedTextField(
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 value = value,
                 onValueChange = { updated ->
                     if (updated.length <= maxCharacters) {

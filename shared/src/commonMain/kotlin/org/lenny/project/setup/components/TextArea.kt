@@ -1,5 +1,6 @@
 package org.lenny.project.setup.components
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +96,7 @@ fun TextArea(
             minLines = minLines,
             maxLines = maxLines,
             keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
                 keyboardType = KeyboardType.Text
             ),
             shape = RoundedCornerShape(8.dp),

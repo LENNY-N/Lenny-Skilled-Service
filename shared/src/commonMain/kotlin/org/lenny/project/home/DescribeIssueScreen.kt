@@ -1,5 +1,7 @@
 package org.lenny.project.home
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.home_add_photo
 import lenny.shared.generated.resources.home_add_photos_optional
@@ -98,6 +100,7 @@ fun DescribeIssueScreen(
             )
 
             OutlinedTextField(
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 value = description,
                 onValueChange = {
                     if (it.length <= 500) {

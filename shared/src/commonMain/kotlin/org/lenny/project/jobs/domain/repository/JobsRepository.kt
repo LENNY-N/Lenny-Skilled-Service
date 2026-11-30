@@ -70,6 +70,8 @@ interface JobsRepository {
     suspend fun requestPublication(requestId: String): Unit = throw NotImplementedError()
     suspend fun getPostingFee(requestId: String): PostingFee = throw NotImplementedError()
     suspend fun startPostingPayment(requestId: String): PostingPayment = throw NotImplementedError()
+    suspend fun submitPostingPayment(requestId: String, bankAccount: String, transactionReference: String): PostingPayment =
+        throw NotImplementedError()
     suspend fun getProposals(requestId: String): List<JobProposal> = throw NotImplementedError()
     suspend fun submitProposal(requestId: String, proposal: ProposalInput): JobProposal = throw NotImplementedError()
     suspend fun withdrawProposal(proposalId: String, requestId: String? = null): JobProposal = throw NotImplementedError()

@@ -350,7 +350,21 @@ internal class JobsRepositoryImpl(
     override suspend fun startPostingPayment(requestId: String): PostingPayment =
         service.startPostingPayment(requestId).checked().body<PostingPaymentResponse>().let {
             val url = it.checkoutUrl ?: it.nextAction?.url
-            PostingPayment(url?.takeIf { candidate -> candidate.startsWith("https://", ignoreCase = true) })
+            PostingPayment(
+                url?.takeIf { candidate -> candidate.startsWith("https://", ignoreCase = true) },
+                it.status,
+                it.published,
+                it.verifiedAt
+            )
+        }
+
+    override suspend fun submitPostingPayment(
+        requestId: String,
+        bankAccount: String,
+        transactionReference: String
+    ): PostingPayment = service.submitPostingPayment(requestId, bankAccount, transactionReference)
+        .checked().body<PostingPaymentResponse>().let {
+            PostingPayment(null, it.status, it.published, it.verifiedAt)
         }
 
     override suspend fun getProposals(requestId: String): List<JobProposal> =

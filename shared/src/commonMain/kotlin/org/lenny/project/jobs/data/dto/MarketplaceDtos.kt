@@ -47,7 +47,13 @@ internal data class PaymentNextActionResponse(
 )
 
 @Serializable
+internal data class SubmitCbePaymentRequest(val bankAccount: String, val transactionReference: String)
+
+@Serializable
 internal data class PostingPaymentResponse(
+    val status: String = "",
+    val published: Boolean = false,
+    val verifiedAt: String? = null,
     @JsonNames("paymentUrl", "redirectUrl") val checkoutUrl: String? = null,
     val nextAction: PaymentNextActionResponse? = null
 )

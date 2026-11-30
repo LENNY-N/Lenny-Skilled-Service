@@ -1,5 +1,7 @@
 package org.lenny.project.home.presentation.servicedetails
 
+import kotlinx.serialization.Serializable
+import org.lenny.project.jobs.domain.model.MIN_SERVICE_DESCRIPTION_LENGTH
 import org.lenny.project.home.JobDraft
 import org.lenny.project.home.JobPhoto
 import org.lenny.project.home.domain.model.HomeCategory
@@ -13,7 +15,11 @@ sealed interface ServiceDetailsNavigation {
     data object ChangeArea : ServiceDetailsNavigation
 }
 
+@Serializable
+enum class ServiceDetailsStep { DESCRIPTION, ISSUE_DETAILS, ADDRESS, ADDITIONAL }
+
 data class ServiceDetailsUiState(
+    val step: ServiceDetailsStep = ServiceDetailsStep.DESCRIPTION,
     val title: String = "",
     val category: String = "",
     val categoryId: String = "",
@@ -41,9 +47,23 @@ data class ServiceDetailsUiState(
     val showTimePicker: Boolean = false,
     val showAreaPicker: Boolean = false,
     val aiPrefilled: Boolean = false,
-    val navigation: ServiceDetailsNavigation? = null,
     val errorMessage: String? = null
 ) {
+    val hasValidDescription: Boolean
+        get() = title.isNotBlank() && categories.any { it.id == categoryId } &&
+            description.trim().length >= MIN_SERVICE_DESCRIPTION_LENGTH
+
+    val canSubmit: Boolean
+        get() = hasValidDescription && area.isNotBlank() && hasValidLocation
+
+    val canContinue: Boolean
+        get() = when (step) {
+            ServiceDetailsStep.DESCRIPTION -> hasValidDescription
+            ServiceDetailsStep.ISSUE_DETAILS -> area.isNotBlank()
+            ServiceDetailsStep.ADDRESS -> hasValidLocation
+            ServiceDetailsStep.ADDITIONAL -> canSubmit
+        }
+
     val hasValidLocation: Boolean
         get() = (mapsLink.isBlank() || isGoogleMapsLink(mapsLink)) &&
             exactLocation.trim().length <= MAX_SERVICE_ADDRESS_LENGTH &&
@@ -80,6 +100,7 @@ data class ServiceDetailsUiState(
 }
 
 sealed interface ServiceDetailsUiEvent {
+    data object ContinueClicked : ServiceDetailsUiEvent
     data object RetryCategories : ServiceDetailsUiEvent
     data class InitDraft(val draft: JobDraft, val isPostJob: Boolean) : ServiceDetailsUiEvent
     data class TitleChanged(val title: String) : ServiceDetailsUiEvent

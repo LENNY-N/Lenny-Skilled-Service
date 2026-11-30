@@ -1,5 +1,7 @@
 package org.lenny.project.jobs
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -156,6 +158,7 @@ fun CustomerBookingDetailsContent(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(stringResource(Res.string.jobs_cancel_confirm_message))
                             OutlinedTextField(
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                 value = state.cancelReason,
                                 onValueChange = { onEvent(CustomerBookingDetailsUiEvent.UpdateCancelReason(it)) },
                                 label = { Text(stringResource(Res.string.jobs_cancel_reason_label)) },

@@ -60,6 +60,7 @@ class AppNavigationViewModel(
     private var sessionObservation: Job? = null
     private var logoutJob: Job? = null
     private var hasAuthenticatedSession = false
+    private var pendingStartInLogin = false
 
     init {
         observeSession()
@@ -86,7 +87,8 @@ class AppNavigationViewModel(
                             navigationJob?.cancel()
                             appPreferences.observeAccount(null).map { snapshot ->
                                 AppNavigationUiState.Unauthenticated(
-                                    showOnboarding = !hasAuthenticatedSession && !snapshot.onboardingSeen
+                                    showOnboarding = !hasAuthenticatedSession && !snapshot.onboardingSeen,
+                                    startInLogin = pendingStartInLogin
                                 )
                             }
                         }
@@ -96,10 +98,12 @@ class AppNavigationViewModel(
                             if (restored == null) {
                                 appPreferences.observeAccount(null).map { snapshot ->
                                     AppNavigationUiState.Unauthenticated(
-                                        showOnboarding = !hasAuthenticatedSession && !snapshot.onboardingSeen
+                                        showOnboarding = !hasAuthenticatedSession && !snapshot.onboardingSeen,
+                                        startInLogin = pendingStartInLogin
                                     )
                                 }
                             } else {
+                                pendingStartInLogin = false
                                 refreshSetupStatus(restored)
                                 combine(
                                     appPreferences.observeAccount(restored.id),
@@ -298,8 +302,23 @@ class AppNavigationViewModel(
 
     fun onOnboardingFinished() {
         viewModelScope.launch {
+            pendingStartInLogin = false
             appPreferences.setOnboardingSeen(true)
-            _uiState.value = AppNavigationUiState.Unauthenticated(showOnboarding = false)
+            _uiState.value = AppNavigationUiState.Unauthenticated(
+                showOnboarding = false,
+                startInLogin = false
+            )
+        }
+    }
+
+    fun onOnboardingSignIn() {
+        viewModelScope.launch {
+            pendingStartInLogin = true
+            appPreferences.setOnboardingSeen(true)
+            _uiState.value = AppNavigationUiState.Unauthenticated(
+                showOnboarding = false,
+                startInLogin = true
+            )
         }
     }
 
@@ -315,6 +334,7 @@ class AppNavigationViewModel(
 
         logoutJob = viewModelScope.launch {
             try {
+                pendingStartInLogin = false
                 sessionManager.clearSession()
                 _uiState.value = AppNavigationUiState.Unauthenticated(showOnboarding = false)
             } catch (exception: CancellationException) {

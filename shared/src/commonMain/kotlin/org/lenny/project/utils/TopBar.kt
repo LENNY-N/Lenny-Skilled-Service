@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,7 +75,8 @@ fun TopBarInitial(modifier: Modifier) {
 fun TopBar(
     title: String,
     onBack: (() -> Unit)? = null,
-    modifier: Modifier= Modifier
+    modifier: Modifier = Modifier,
+    trailingContent: (@Composable BoxScope.() -> Unit)? = null
 ) {
     Column(modifier = modifier.fillMaxWidth().background(background)) {
         Box(
@@ -100,6 +102,17 @@ fun TopBar(
                         .clickable(onClick = onBack)
                         .padding(horizontal = 20.dp)
                 )
+            }
+
+            if (trailingContent != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    trailingContent()
+                }
             }
         }
         TopBarFadeDivider()

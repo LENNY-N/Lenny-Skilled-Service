@@ -296,6 +296,7 @@ internal data class ProfilePreferencesDto(
 private data class ProfileVerificationDto(
     val subjectUserId: String,
     val status: String,
+    val submittedAt: String? = null,
     val decisionReason: String? = null,
     val decisions: List<ProfileDecisionDto> = emptyList(),
     val submissions: List<ProfileSubmissionDto>
@@ -393,7 +394,16 @@ internal class ProfileAccountRepositoryImpl(
             .map { ProfileEvidence(it.id, it.originalFilename, it.type) }
         val reason = decisionReason?.takeIf { it.isNotBlank() }
             ?: decisions.maxByOrNull { it.decidedAt }?.reason?.takeIf { it.isNotBlank() }
-        return ProfileVerification(status, allEvidence, reason)
+        val effectiveStatus = if (
+            status.trim().uppercase() in setOf("PENDING", "PENDING_REVIEW") &&
+            submittedAt.isNullOrBlank() &&
+            submissions.isEmpty()
+        ) {
+            "NOT_SUBMITTED"
+        } else {
+            status
+        }
+        return ProfileVerification(effectiveStatus, allEvidence, reason)
     }
 
     override suspend fun getCategories(): List<ProviderSetupCategory> {

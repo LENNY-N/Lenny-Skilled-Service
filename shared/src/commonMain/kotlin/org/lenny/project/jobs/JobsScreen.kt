@@ -36,7 +36,8 @@ fun JobsScreen(
     onOpenInvitation: ((requestId: String, invitationId: String) -> Unit)? = null,
     onProviderProfile: (String) -> Unit = {},
     onBookingClick: (String) -> Unit = {},
-    onVerificationClick: () -> Unit = {}
+    onVerificationClick: () -> Unit = {},
+    onMessagesClick: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnBookingClick by rememberUpdatedState(onBookingClick)
@@ -58,7 +59,15 @@ fun JobsScreen(
             }
         }
     }
-    JobsContent(state, role, viewModel::onEvent, modifier, onProviderProfile, onVerificationClick)
+    JobsContent(
+        state = state,
+        role = role,
+        onEvent = viewModel::onEvent,
+        modifier = modifier,
+        onProviderProfile = onProviderProfile,
+        onVerificationClick = onVerificationClick,
+        onMessagesClick = onMessagesClick
+    )
 }
 
 @Composable
@@ -68,7 +77,8 @@ fun JobsContent(
     onEvent: (JobsUiEvent) -> Unit,
     modifier: Modifier = Modifier,
     onProviderProfile: (String) -> Unit = {},
-    onVerificationClick: () -> Unit = {}
+    onVerificationClick: () -> Unit = {},
+    onMessagesClick: (() -> Unit)? = null
 ) {
     val visibleJobs =
         if (role == JobsRole.PROVIDER) state.visibleProviderJobs else state.visibleCustomerJobs
@@ -81,11 +91,20 @@ fun JobsContent(
         modifier = modifier.fillMaxSize(), containerColor = background,
         topBar = {
             TopBar(
-
-                stringResource(if (role == JobsRole.CUSTOMER) Res.string.jobs_card_customer_title else Res.string.jobs_list_title),
-
-                )
-
+                title = stringResource(if (role == JobsRole.CUSTOMER) Res.string.jobs_card_customer_title else Res.string.jobs_list_title),
+                trailingContent = if (onMessagesClick != null) {
+                    {
+                        IconButton(onClick = onMessagesClick) {
+                            Icon(
+                                painter = painterResource(Res.drawable.message_icon),
+                                contentDescription = stringResource(Res.string.messages_open_inbox),
+                                tint = text,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                } else null
+            )
         }
 
     ) {padding->

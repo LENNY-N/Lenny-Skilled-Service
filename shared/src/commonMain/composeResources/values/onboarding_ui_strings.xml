@@ -8,7 +8,7 @@
     <string name="onboarding_find_the_right_professional">Find the right professional</string>
     <string name="onboarding_browse_service_providers_and_compare_ratings_nexperience_availability_and_p">Browse service providers and compare ratings,\nexperience, availability and pricing.</string>
     <string name="onboarding_choose_how_you_hire">Choose how you hire</string>
-    <string name="onboarding_select_a_professional_directly_or_post_a_job_nand_receive_proposals">Select a professional directly or post a job\nand receive proposals.</string>
+    <string name="onboarding_select_a_professional_directly_or_post_a_job_nand_receive_proposals">Select a professional directly or post a job.</string>
     <string name="onboarding_stay_informed">Stay informed</string>
     <string name="onboarding_track_your_bookings_and_receive_updates_nat_every_step">Track your bookings and receive updates\nat every step.</string>
 </resources>

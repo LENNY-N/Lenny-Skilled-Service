@@ -65,11 +65,13 @@ fun AppNavigation(
         is AppNavigationUiState.Unauthenticated -> {
             if (state.showOnboarding) {
                 OnboardingScreen(
-                    onFinished = viewModel::onOnboardingFinished
+                    onFinished = viewModel::onOnboardingFinished,
+                    onSignIn = viewModel::onOnboardingSignIn
                 )
             } else {
                 AuthNavigation(
-                    navigateOut = viewModel::onAuthenticated
+                    navigateOut = viewModel::onAuthenticated,
+                    startInLogin = state.startInLogin
                 )
             }
         }

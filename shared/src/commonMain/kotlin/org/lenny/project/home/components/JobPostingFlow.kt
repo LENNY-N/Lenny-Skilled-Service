@@ -179,20 +179,22 @@ fun JobPostingFlow(
             LaunchedEffect(draft, isPostJobFlow) {
                 model.onEvent(ServiceDetailsUiEvent.InitDraft(draft, isPostJob = isPostJobFlow))
             }
-            LaunchedEffect(model, state.navigation) {
-                when (val nav = model.takeNavigation()) {
-                    is ServiceDetailsNavigation.MatchingProviders -> {
-                        draft = nav.draft
-                        page = JobFlowPage.MATCHING_PROVIDERS
+            LaunchedEffect(model) {
+                model.effects.collect { navigation ->
+                    when (val nav = navigation) {
+                        is ServiceDetailsNavigation.MatchingProviders -> {
+                            draft = nav.draft
+                            page = JobFlowPage.MATCHING_PROVIDERS
+                        }
+                        is ServiceDetailsNavigation.PostJobDetails -> {
+                            draft = nav.draft
+                            showPostedConfirmation = true
+                        }
+                        ServiceDetailsNavigation.Back -> {
+                            page = JobFlowPage.DESCRIBE
+                        }
+                        else -> Unit
                     }
-                    is ServiceDetailsNavigation.PostJobDetails -> {
-                        draft = nav.draft
-                        showPostedConfirmation = true
-                    }
-                    ServiceDetailsNavigation.Back -> {
-                        page = JobFlowPage.DESCRIBE
-                    }
-                    else -> Unit
                 }
             }
             ServiceDetailsScreen(viewModel = model)

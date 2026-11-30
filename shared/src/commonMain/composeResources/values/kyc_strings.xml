@@ -5,7 +5,7 @@
     <string name="kyc_intro_why_title">Why we verify your identity</string>
     <string name="kyc_intro_why_body">Identity verification helps keep the Lenny marketplace safe for both customers and service providers.</string>
     <string name="kyc_intro_docs_title">Accepted identity documents</string>
-    <string name="kyc_intro_docs_body">You can use a National / Government ID, Kebele ID Card, Valid Passport, or Renewed Driver\'s License.</string>
+    <string name="kyc_intro_docs_body">You can use a National / Government ID, Kebele ID Card, Valid Passport, or Renewed Driver's License.</string>
     <string name="kyc_intro_selfie_title">Live selfie check</string>
     <string name="kyc_intro_selfie_body">After capturing your ID, you will take a live selfie. On-device AI checks that your face is centered and clearly visible before capture. Final review is performed by a human administrator.</string>
     <string name="kyc_intro_privacy_title">Privacy &amp; data protection</string>
@@ -21,7 +21,7 @@
     <string name="kyc_doc_kebele_id_desc">Front and back required</string>
     <string name="kyc_doc_passport">Valid Passport</string>
     <string name="kyc_doc_passport_desc">Photo page (front) only</string>
-    <string name="kyc_doc_drivers_license">Renewed Driver\'s License</string>
+    <string name="kyc_doc_drivers_license">Renewed Driver's License</string>
     <string name="kyc_doc_drivers_license_desc">Front and back required</string>
 
     <string name="kyc_capture_front_title">Capture ID Front</string>

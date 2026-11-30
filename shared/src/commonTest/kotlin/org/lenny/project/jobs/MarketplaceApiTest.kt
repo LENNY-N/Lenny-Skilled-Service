@@ -87,7 +87,7 @@ class MarketplaceApiTest {
         withMarketClient(MockEngine { request ->
             if (request.url.encodedPath == "/api/v1/customers/me/bookings/booking-1") {
                 respond("""{"id":"booking-1","requestId":"request-1","proposalId":"proposal-1","providerId":"provider-1",
-                    "status":"CONFIRMED","agreedPrice":500,"description":"Repair a leaking tap","generalArea":"Bole",
+                    "status":"CONFIRMED","agreedPrice":500,"description":"Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.","generalArea":"Bole",
                     "exactLocation":null,"locationUrl":"https://maps.app.goo.gl/Example123",
                     "scheduledStart":"2026-12-05T06:00:00Z"}""", headers = jsonHeaders)
             } else respond("{}", HttpStatusCode.NotFound, jsonHeaders)
@@ -100,7 +100,7 @@ class MarketplaceApiTest {
 
     @Test fun invitationDiagnosticsRedactDedicatedLocationUrl() {
         val link = "https://maps.app.goo.gl/PrivatePin123"
-        val input = ServiceRequestInput("repairs", "Repair a leaking tap", "Bole", "", "2026-12-05", locationUrl = link)
+        val input = ServiceRequestInput("repairs", "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", "Bole", "", "2026-12-05", locationUrl = link)
         val problem = Json.parseToJsonElement("""{"detail":"Rejected location $link"}""").jsonObject
         val log = invitationRejectionLog(400, problem, input, "provider-1")
         assertFalse(log.contains(link))
@@ -124,9 +124,9 @@ class MarketplaceApiTest {
             }
             respond("""{"id":"request-1"}""", headers = jsonHeaders)
         }) { _, repository ->
-            repository.createPosting(ServiceRequestInput("repairs", "Repair a leaking tap", "Bole", "Blue gate",
+            repository.createPosting(ServiceRequestInput("repairs", "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", "Bole", "Blue gate",
                 "2026-12-05", locationUrl = link))
-            repository.createDirectInvitation("provider-1", "repairs", "Repair a leaking tap", "", "Bole",
+            repository.createDirectInvitation("provider-1", "repairs", "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", "", "Bole",
                 "2026-12-05", locationUrl = link).getOrThrow()
             assertEquals(2, calls)
         }
@@ -135,7 +135,7 @@ class MarketplaceApiTest {
     @Test fun providerBookingListAndDetailReadDedicatedLinkWithNullAddress() = runTest {
         val link = "https://maps.app.goo.gl/Example123"
         val booking = """{"id":"booking-1","requestId":"request-1","status":"CONFIRMED",
-            "title":"Tap repair","customerId":"customer-1","description":"Repair a leaking tap",
+            "title":"Tap repair","customerId":"customer-1","description":"Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.",
             "generalArea":"Bole","exactLocation":null,"locationUrl":"$link",
             "scheduledStart":"2026-12-05T06:00:00Z","scheduledEnd":"2026-12-05T08:00:00Z","agreedPrice":500}"""
         withMarketClient(MockEngine { request ->
@@ -178,7 +178,7 @@ class MarketplaceApiTest {
             val escapedLocation = kotlinx.serialization.json.JsonPrimitive(location).toString()
             respond("""{"id":"booking-1","requestId":"request-1","status":"CONFIRMED",
                 "title":"Tap repair","customerId":"customer-1","customerName":"Sara",
-                $phoneField "description":"Repair a leaking tap","generalArea":"Bole","exactLocation":$escapedLocation,
+                $phoneField "description":"Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.","generalArea":"Bole","exactLocation":$escapedLocation,
                 "scheduledStart":"2026-12-05T06:00:00Z","scheduledEnd":"2026-12-05T08:00:00Z","agreedPrice":500} """,
                 headers = jsonHeaders)
         }) { _, repository ->
@@ -214,7 +214,7 @@ class MarketplaceApiTest {
         }
     }
 
-    @Test fun requiresTenCharactersAfterTrimmingTheServiceDescription() {
+    @Test fun requiresOneHundredCharactersAfterTrimmingTheServiceDescription() {
         val draft = JobDraft(
             categoryId = "category",
             area = "Bole, Addis Ababa",
@@ -222,16 +222,16 @@ class MarketplaceApiTest {
         )
         assertNull(draft.copy(description = "   ").toServiceRequestInput())
         var failure: String? = null
-        assertNull(draft.copy(description = "  Pipe leak  ").toServiceRequestInput { failure = it })
-        assertEquals("description is shorter than 10 characters", failure)
-        val input = assertNotNull(draft.copy(description = "  Repair tap  ").toServiceRequestInput())
-        assertEquals("Repair tap", input.description)
+        assertNull(draft.copy(description = "  " + "a".repeat(99) + "  ").toServiceRequestInput { failure = it })
+        assertEquals("description is shorter than 100 characters", failure)
+        val input = assertNotNull(draft.copy(description = "  " + "a".repeat(100) + "  ").toServiceRequestInput())
+        assertEquals("a".repeat(100), input.description)
         assertEquals("Bole", input.generalArea)
     }
 
     @Test fun logsTheBackendRejectionWithoutPrivateRequestValues() {
         val input = ServiceRequestInput(
-            "category-123", "Repair a leaking tap", "Bole", "Private service address", "2026-12-05",
+            "category-123", "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", "Bole", "Private service address", "2026-12-05",
             specialInstructions = "Customer invitation text"
         )
         val log = invitationRejectionLog(
@@ -268,7 +268,7 @@ class MarketplaceApiTest {
             try {
                 val request = ReviewInvitationUiEvent.SubmitInvitation(
                     "provider-1",
-                    JobDraft(categoryId = "category", description = "Repair a leaking tap", area = "Bole",
+                    JobDraft(categoryId = "category", description = "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", area = "Bole",
                         exactLocation = "Private service address")
                 )
                 model.onEvent(ReviewInvitationUiEvent.MessageChanged("Please check the leak"))
@@ -315,7 +315,7 @@ class MarketplaceApiTest {
                     assertEquals("Private service address", payload["exactLocation"]?.jsonPrimitive?.content)
                     if (call == 1) assertFalse("providerId" in payload)
                     else assertEquals("provider-1", payload["providerId"]?.jsonPrimitive?.content)
-                    assertEquals("Repair a leaking tap", payload["description"]?.jsonPrimitive?.content)
+                    assertEquals("Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", payload["description"]?.jsonPrimitive?.content)
                     assertEquals("Tap repair", payload["title"]?.jsonPrimitive?.content)
                     """{"id":"request-1"}"""
                 }
@@ -324,13 +324,13 @@ class MarketplaceApiTest {
         }) { service, repository ->
             service.searchProviders(categoryId = "category", serviceArea = "Bole")
             val id = repository.createPosting(
-                ServiceRequestInput("category", "Repair a leaking tap", "Bole", "Private service address", "2026-12-05", title = "Tap repair")
+                ServiceRequestInput("category", "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", "Bole", "Private service address", "2026-12-05", title = "Tap repair")
             )
             assertEquals("request-1", id)
             assertEquals("request-1", repository.createDirectInvitation(
                 providerId = "provider-1",
                 categoryId = "category",
-                description = "  Repair a leaking tap  ",
+                description = "  Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.  ",
                 exactLocation = "Private service address",
                 generalArea = "Bole",
                 preferredDate = "2026-12-05",
@@ -479,7 +479,7 @@ class MarketplaceApiTest {
                 val model = ReviewInvitationViewModel(repository)
                 try {
                     val draft = JobDraft(categoryId = "category", title = "Tap repair",
-                        description = "Repair a leaking tap", area = "Bole", exactLocation = "Private service address",
+                        description = "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.", area = "Bole", exactLocation = "Private service address",
                         photos = listOf(org.lenny.project.home.JobPhoto(1, "tap.jpg", bytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))))
                     val event = ReviewInvitationUiEvent.SubmitInvitation("provider-1", draft)
                     model.onEvent(event)
@@ -514,7 +514,7 @@ class MarketplaceApiTest {
             }) { _, repository ->
                 val model = org.lenny.project.jobs.presentation.PostingViewModel(repository, androidx.lifecycle.SavedStateHandle())
                 try {
-                    val draft = JobDraft(categoryId = "category", title = "Tap repair", description = "Repair a leaking tap",
+                    val draft = JobDraft(categoryId = "category", title = "Tap repair", description = "Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.",
                         area = "Bole", exactLocation = "Private service address",
                         photos = listOf(org.lenny.project.home.JobPhoto(1, "tap.jpg", bytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))))
                     val event = org.lenny.project.jobs.presentation.PostingUiEvent.CreateDraft(draft)
@@ -535,7 +535,7 @@ class MarketplaceApiTest {
             "contentType":"image/jpeg","sizeBytes":3,"downloadPath":"/api/v1/requests/attachments/photo-1/content",
             "uploadedAt":"2026-11-25T10:00:00Z"}]""" else "[]"
         return """{"id":"request-1","type":"DIRECT_INVITATION","status":"DRAFT","categoryId":"category",
-            "providerId":"provider-1","title":"Tap repair","description":"Repair a leaking tap",
+            "providerId":"provider-1","title":"Tap repair","description":"Repair my leaking kitchen tap. Water drips continuously under the sink and collects inside the cabinet whenever the faucet is used.",
             "exactLocation":"Private service address","generalArea":"Bole","preferredDate":"2026-12-05",
             "published":false,"postingFeeRequired":false,"attachments":$attachments,
             "createdAt":"2026-11-25T10:00:00Z","updatedAt":"2026-11-25T10:00:00Z"}"""
@@ -659,6 +659,40 @@ class MarketplaceApiTest {
 
             val payment = repository.startPostingPayment("request-1")
             assertEquals("https://checkout.example.com/pay-1", payment.checkoutUrl)
+        }
+    }
+
+    @Test fun submitsCbeAccountAndReferenceAndPreservesVerificationResult() = runTest {
+        var status = "PENDING"
+        withMarketClient(MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("/api/v1/customers/me/requests/request-1/posting-fee/payments", request.url.encodedPath)
+            assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
+            val payload = Json.parseToJsonElement((request.body as OutgoingContent.ByteArrayContent)
+                .bytes().decodeToString()).jsonObject
+            assertEquals("1000123456789", payload["bankAccount"]?.jsonPrimitive?.content)
+            assertEquals("FT123ABC", payload["transactionReference"]?.jsonPrimitive?.content)
+            respond("""{"status":"$status","published":${status == "SUCCESSFUL"},"verifiedAt":"2026-11-30T10:00:00Z"}""",
+                headers = jsonHeaders)
+        }) { _, repository ->
+            for (value in listOf("PENDING", "FAILED", "SUCCESSFUL")) {
+                status = value
+                val payment = repository.submitPostingPayment("request-1", "1000123456789", "FT123ABC")
+                assertEquals(value, payment.status)
+                assertEquals(value == "SUCCESSFUL", payment.published)
+                assertEquals("2026-11-30T10:00:00Z", payment.verifiedAt)
+            }
+        }
+    }
+
+    @Test fun cbeVerificationHttpFailureIsNotTreatedAsCompletion() = runTest {
+        withMarketClient(MockEngine {
+            respond("""{"code":"PAYMENT_UNAVAILABLE"}""", HttpStatusCode.ServiceUnavailable, jsonHeaders)
+        }) { _, repository ->
+            val error = assertFailsWith<MarketplaceApiException> {
+                repository.submitPostingPayment("request-1", "1000123456789", "FT123ABC")
+            }
+            assertEquals(503, error.status)
         }
     }
 

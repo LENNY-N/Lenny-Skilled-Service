@@ -69,7 +69,7 @@
     <string name="marketplace_no_proposals">እስካሁን የዋጋ ሀሳብ የለም</string>
     <string name="marketplace_no_provider_matches">ለዚህ ምድብና አካባቢ ተዛማጅ አገልግሎት ሰጪ አልተገኘም።</string>
     <string name="marketplace_edit_search">ምድብ ወይም አካባቢ ቀይር</string>
-    <string name="marketplace_description_required">የአገልግሎት መግለጫ ያስፈልጋል። ቢያንስ %1$d ቁምፊዎችን ያስገቡ።</string>
+    <string name="marketplace_description_required">ቢያንስ %1$d ቁምፊዎችን ያስገቡ።</string>
     <string name="marketplace_invitation_ineligible_title">ግብዣ መላክ አልተቻለም</string>
     <string name="marketplace_invitation_ineligible_body">የደንበኛ መለያዎ በአሁኑ ጊዜ የገበያ ቦታ ጥያቄዎችን ለመፍጠር ብቁ አይደለም።</string>
     <string name="marketplace_invitation_ineligible_confirm">እሺ</string>
@@ -87,4 +87,7 @@
     <string name="marketplace_confirm_booking_subtitle">ከዚህ በታች የተስማሙበትን የዋጋ ሀሳብ ዝርዝር ይመልከቱና ቀጠሮውን ያረጋግጡ።</string>
     <string name="marketplace_requested_schedule_label">የተጠየቀው ቀጠሮ</string>
     <string name="marketplace_booking_terms_notice">ማረጋገጥ ይህን የዋጋ ሀሳብ ይቀበላል፣ ለዚህ ሥራ የቀረቡ ሌሎች የዋጋ ሀሳቦችንም ይዘጋል።</string>
+    <string name="marketplace_bank_account">የባንክ ሂሳብ ቁጥር</string>
+    <string name="marketplace_bank_account_invalid">እስከ 32 ቁምፊዎች ያለው የባንክ ሂሳብ ቁጥር ያስገቡ።</string>
+    <string name="marketplace_verify_payment">ክፍያ ያረጋግጡ</string>
 </resources>

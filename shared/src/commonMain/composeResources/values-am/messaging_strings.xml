@@ -1,0 +1,17 @@
+<resources>
+    <string name="messages_title">መልእክቶች</string>
+    <string name="messages_empty_title">ገና ምንም መልእክቶች የሉም</string>
+    <string name="messages_empty_body">ከደንበኞች እና ከአገልግሎት ሰጪዎች ጋር የሚያደርጓቸው ውይይቶች እዚህ ይታያሉ።</string>
+    <string name="messages_chat_empty_title">ውይይቱን ይጀምሩ</string>
+    <string name="messages_chat_empty_body">የስራውን ዝርዝር ለማስተባበር ከታች መልእክት ይላኩ።</string>
+    <string name="messages_composer_placeholder">መልእክት ይጻፉ...</string>
+    <string name="messages_send">ላክ</string>
+    <string name="messages_closed_notice">ይህ ውይይት ተዘግቷል።</string>
+    <string name="messages_load_failed">ውይይቶችን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
+    <string name="messages_chat_load_failed">መልእክቶችን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
+    <string name="messages_send_failed">መልእክቱን መላክ አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
+    <string name="messages_retry">እንደገና ሞክር</string>
+    <string name="messages_load_older">የቆዩ መልእክቶችን ጫን</string>
+    <string name="messages_default_counterpart">የአገልግሎት ውይይት</string>
+    <string name="messages_open_inbox">መልእክቶች</string>
+</resources>

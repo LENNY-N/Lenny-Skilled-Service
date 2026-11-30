@@ -1,5 +1,7 @@
 package org.lenny.project.setup.presentation.experience
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -175,6 +177,7 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
         OutlinedTextField(
             experience.draft.summary,
             { onEvent(ProviderSetupUiEvent.SummaryChanged(it)) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(Res.string.provider_setup_portfolio), color = primary) },
             minLines = 4,
@@ -210,6 +213,7 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
                 value = experience.qualificationYear,
                 label = stringResource(Res.string.provider_setup_awarded_year_optional),
                 onChange = { onEvent(ProviderSetupUiEvent.QualificationYearChanged(it)) },
+                capitalization = KeyboardCapitalization.None,
                 enabled = editable
             )
             org.lenny.project.setup.presentation.SetupIssues(experience.issues)
@@ -241,6 +245,7 @@ fun ProviderExperienceScreen(viewModel: ProviderSetupViewModel = koinViewModel()
                 value = experience.workImageUrl,
                 label = stringResource(Res.string.provider_setup_work_image_url_optional),
                 onChange = { onEvent(ProviderSetupUiEvent.WorkImageUrlChanged(it)) },
+                capitalization = KeyboardCapitalization.None,
                 enabled = editable
             )
             Hint(stringResource(Res.string.provider_setup_work_image_url_hint))
@@ -385,9 +390,11 @@ private fun ExperienceDialogField(
     label: String,
     onChange: (String) -> Unit,
     enabled: Boolean,
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences
 ) {
     OutlinedTextField(
+        keyboardOptions = KeyboardOptions(capitalization = capitalization),
         value = value,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),

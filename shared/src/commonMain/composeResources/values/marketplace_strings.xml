@@ -69,7 +69,7 @@
     <string name="marketplace_no_proposals">No proposals yet</string>
     <string name="marketplace_no_provider_matches">No providers match this category and service area.</string>
     <string name="marketplace_edit_search">Change category or area</string>
-    <string name="marketplace_description_required">Description required. Enter at least %1$d characters.</string>
+    <string name="marketplace_description_required">Enter at least %1$d characters.</string>
     <string name="marketplace_invitation_ineligible_title">Unable to send invitation</string>
     <string name="marketplace_invitation_ineligible_body">Your customer account is not currently eligible to create marketplace requests.</string>
     <string name="marketplace_invitation_ineligible_confirm">OK</string>
@@ -94,6 +94,9 @@
     <string name="marketplace_cbe_account_number">1000 0000 0000 0</string>
     <string name="marketplace_ft_instruction">Insert the transaction FT number below</string>
     <string name="marketplace_ft_placeholder">e.g. FT24123ABC45</string>
-    <string name="marketplace_ft_required">Please enter the transaction FT number.</string>
+    <string name="marketplace_ft_required">Enter an FT number of up to 64 characters.</string>
     <string name="marketplace_done">Done</string>
+    <string name="marketplace_bank_account">Bank account number</string>
+    <string name="marketplace_bank_account_invalid">Enter a bank account number of up to 32 characters.</string>
+    <string name="marketplace_verify_payment">Verify payment</string>
 </resources>

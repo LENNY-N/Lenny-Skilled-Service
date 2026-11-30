@@ -3,6 +3,7 @@ package org.lenny.project.home.presentation.servicedetails
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.lenny.project.core.db.DistrictDao
@@ -97,11 +98,16 @@ class ServiceDetailsViewModel(
         }
     }
 
-    fun takeNavigation(): ServiceDetailsNavigation? =
-        _uiState.getAndUpdate { it.copy(navigation = null) }.navigation
+    private val navigationEffects = Channel<ServiceDetailsNavigation>(Channel.BUFFERED)
+    val effects = navigationEffects.receiveAsFlow()
 
     fun onEvent(event: ServiceDetailsUiEvent) {
         when (event) {
+            ServiceDetailsUiEvent.ContinueClicked -> _uiState.update { current ->
+                if (current.canContinue && current.step != ServiceDetailsStep.ADDITIONAL) {
+                    current.copy(step = ServiceDetailsStep.entries[current.step.ordinal + 1])
+                } else current
+            }
             ServiceDetailsUiEvent.RetryCategories -> if (!_uiState.value.isLoadingCategories) {
                 viewModelScope.launch { refreshCategories() }
             }
@@ -203,29 +209,38 @@ class ServiceDetailsViewModel(
                 _uiState.update { it.copy(showAreaPicker = true) }
             }
             ServiceDetailsUiEvent.FindProvidersClicked -> {
-                if (!_uiState.value.hasValidLocation) return
+                if (!_uiState.value.canSubmit || _uiState.value.step != ServiceDetailsStep.ADDITIONAL) return
                 val draft = _uiState.value.toJobDraft()
                 _uiState.update {
                     it.copy(
                         budgetMin = draft.budgetMin,
-                        budgetMax = draft.budgetMax,
-                        navigation = ServiceDetailsNavigation.MatchingProviders(draft)
+                        budgetMax = draft.budgetMax
                     )
                 }
+                navigationEffects.trySend(ServiceDetailsNavigation.MatchingProviders(draft))
             }
             ServiceDetailsUiEvent.PostJobClicked -> {
-                if (!_uiState.value.hasValidLocation) return
+                if (!_uiState.value.canSubmit) return
                 val draft = _uiState.value.toJobDraft()
                 _uiState.update {
                     it.copy(
                         budgetMin = draft.budgetMin,
-                        budgetMax = draft.budgetMax,
-                        navigation = ServiceDetailsNavigation.PostJobDetails(draft)
+                        budgetMax = draft.budgetMax
                     )
                 }
+                navigationEffects.trySend(ServiceDetailsNavigation.PostJobDetails(draft))
             }
             ServiceDetailsUiEvent.BackClicked -> {
-                _uiState.update { it.copy(navigation = ServiceDetailsNavigation.Back) }
+                if (_uiState.value.step == ServiceDetailsStep.DESCRIPTION) {
+                    navigationEffects.trySend(ServiceDetailsNavigation.Back)
+                } else {
+                    _uiState.update { current ->
+                        current.copy(
+                            step = ServiceDetailsStep.entries[current.step.ordinal - 1],
+                            showDatePicker = false, showTimePicker = false, showAreaPicker = false
+                        )
+                    }
+                }
             }
         }
     }

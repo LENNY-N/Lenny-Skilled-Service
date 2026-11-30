@@ -1,5 +1,6 @@
 package org.lenny.project.auth
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.auth_by_continuing_you_agree_to_lenny_s_terms_of_service_and
 import lenny.shared.generated.resources.auth_icon
@@ -181,6 +182,7 @@ fun AuthTextField(
                 VisualTransformation.None
             },
             keyboardOptions = KeyboardOptions(
+                capitalization = if (!isPassword && keyboardType == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
                 keyboardType = if (isPassword) {
                     KeyboardType.Password
                 } else {

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package org.lenny.project.home
 
 import androidx.compose.foundation.*
@@ -7,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +29,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.home.components.*
+import org.lenny.project.home.presentation.servicedetails.ServiceDetailsStep
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiEvent
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsUiState
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
@@ -88,6 +92,10 @@ fun ServiceDetailsContent(
     submitting: Boolean = false,
     submissionFeedback: @Composable () -> Unit = {}
 ) {
+    BackHandler(enabled = state.step != ServiceDetailsStep.DESCRIPTION) {
+        onEvent(ServiceDetailsUiEvent.BackClicked)
+    }
+    val scrollState = key(state.step) { rememberScrollState() }
     val openLink = rememberBookingLinkLauncher()
     if (state.showDatePicker) {
         AppDatePickerDialog(
@@ -133,7 +141,12 @@ fun ServiceDetailsContent(
         containerColor = background,
         topBar = {
             TopBar(
-                title = stringResource(Res.string.home_describe_the_issue_2),
+                title = stringResource(when (state.step) {
+                    ServiceDetailsStep.DESCRIPTION -> Res.string.home_describe_the_issue
+                    ServiceDetailsStep.ISSUE_DETAILS -> Res.string.service_step_issue_details
+                    ServiceDetailsStep.ADDRESS -> Res.string.service_step_address
+                    ServiceDetailsStep.ADDITIONAL -> Res.string.service_step_additional
+                }),
                 onBack = { onEvent(ServiceDetailsUiEvent.BackClicked) }
             )
         },
@@ -149,36 +162,21 @@ fun ServiceDetailsContent(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = { onEvent(ServiceDetailsUiEvent.BackClicked) },
-                        modifier = Modifier
-                            .weight(0.27f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, border),
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Text(
-                            stringResource(Res.string.home_back),
-                            fontSize = 12.sp,
-                            color = text
-                        )
-                    }
-
                     JobPrimaryButton(
-                        title = if (state.isPostJob) stringResource(Res.string.home_post_job) else stringResource(Res.string.home_find_providers),
-                        modifier = Modifier.weight(0.73f),
+                        title = stringResource(when {
+                            state.step != ServiceDetailsStep.ADDITIONAL -> Res.string.service_step_continue
+                            state.isPostJob -> Res.string.home_post_job
+                            else -> Res.string.service_step_find_providers
+                        }),
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            if (state.isPostJob) {
-                                onEvent(ServiceDetailsUiEvent.PostJobClicked)
-                            } else {
-                                onEvent(ServiceDetailsUiEvent.FindProvidersClicked)
-                            }
+                            onEvent(when {
+                                state.step != ServiceDetailsStep.ADDITIONAL -> ServiceDetailsUiEvent.ContinueClicked
+                                state.isPostJob -> ServiceDetailsUiEvent.PostJobClicked
+                                else -> ServiceDetailsUiEvent.FindProvidersClicked
+                            })
                         },
-                        enabled = !submitting && state.title.isNotBlank() &&
-                            state.categories.any { it.id == state.categoryId } &&
-                            state.hasValidLocation &&
-                            state.description.trim().length >= MIN_SERVICE_DESCRIPTION_LENGTH
+                        enabled = !submitting && state.canContinue
                     )
                 }
             }
@@ -188,396 +186,410 @@ fun ServiceDetailsContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             submissionFeedback()
-            // Header
-            ServiceFormLabel(
-                title = stringResource(Res.string.home_service_details),
-                subtitle = stringResource(Res.string.home_add_the_details_verified_technicians_need_to_accurately_scope_and_accept_yo)
-            )
+            if (state.step == ServiceDetailsStep.DESCRIPTION) {
+                // Header
+//                ServiceFormLabel(
+//                    title = stringResource(Res.string.home_service_details),
+//                    subtitle = stringResource(Res.string.home_add_the_details_verified_technicians_need_to_accurately_scope_and_accept_yo)
+//                )
 
-            // 1. Classification
-            ServiceFormCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        stringResource(Res.string.home_classification),
-                        modifier = Modifier.weight(1f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = secondaryText
-                    )
-
-                    if (state.aiPrefilled) {
-                        Surface(
-                            color = tealTint,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.ai_icon_2),
-                                    contentDescription = stringResource(Res.string.home_ai_icon)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    stringResource(Res.string.home_ai_prefilled),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    fontSize = 10.sp,
-                                    color = primary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ServiceFormLabel(stringResource(Res.string.home_request_title))
-                    ServiceTextField(
-                        value = state.title,
-                        onValueChange = { onEvent(ServiceDetailsUiEvent.TitleChanged(it)) },
-                        placeholder = stringResource(Res.string.home_kitchen_sink_leak_repair),
-                        hasTrailingIcon = true
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ServiceFormLabel(stringResource(Res.string.home_service_category))
-                    when {
-                        state.isLoadingCategories -> org.lenny.project.utils.components.ShimmerBox(
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        state.categories.isEmpty() -> {
-                            val message = if (state.categoriesLoadFailed) Res.string.customer_home_categories_failed
-                            else Res.string.customer_home_categories_empty
-                            Text(stringResource(message))
-                            TextButton(onClick = { onEvent(ServiceDetailsUiEvent.RetryCategories) }) {
-                                Text(stringResource(Res.string.customer_home_retry))
-                            }
-                        }
-                        else -> {
-                            val language = LocalResourceLocale.current
-                            ServiceDropdown(
-                                value = state.category,
-                                options = state.categories.map { it.name },
-                                optionLabel = { optionName ->
-                                    val matched = state.categories.firstOrNull {
-                                        it.name == optionName || it.englishName == optionName
-                                    }
-                                    if (language == AppLanguage.AMHARIC) {
-                                        matched?.amharicName?.takeIf { it.isNotBlank() }
-                                            ?: localizedOptionLabel(optionName)
-                                    } else {
-                                        matched?.englishName?.takeIf { it.isNotBlank() }
-                                            ?: optionName
-                                    }
-                                },
-                                onChange = { onEvent(ServiceDetailsUiEvent.CategoryChanged(it)) }
-                            )
-                        }
-                    }
-                }
-
-
-
-                if (state.tags.isNotEmpty()) {
-                    ServiceTags(
-                        tags = state.tags,
-                        onRemove = { onEvent(ServiceDetailsUiEvent.TagRemoved(it)) },
-                        onAdd = { onEvent(ServiceDetailsUiEvent.TagAdded(it)) }
-                    )
-                }
-            }
-
-            // 2. Description
-            ServiceFormCard {
-                ServiceFormLabel(
-                    title = stringResource(Res.string.home_describe_the_service),
-                    subtitle = stringResource(Res.string.marketplace_description_required, MIN_SERVICE_DESCRIPTION_LENGTH),
-                    trailing = "${state.description.length}/500"
-                )
-
-                ServiceTextField(
-                    value = state.description,
-                    onValueChange = { onEvent(ServiceDetailsUiEvent.DescriptionChanged(it)) },
-                    multiline = true,
-                    maxCharacters = 500,
-                    placeholder = stringResource(Res.string.home_describe_the_service_you_need)
-                )
-
-                Text(
-                    stringResource(Res.string.home_clear_problem_context_improves_quote_accuracy),
-                    color = primary,
-                    fontSize = 10.sp
-                )
-            }
-
-            // 3. Schedule
-            ServiceFormCard {
-                ServiceFormLabel(stringResource(Res.string.home_when_do_you_need_it))
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ServiceFormLabel(stringResource(Res.string.home_urgency_level))
+                // 1. Classification
+                ServiceFormCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ServiceChoiceButton(
-                            label = stringResource(Res.string.home_normal_flexible),
-                            selected = state.urgency == "Normal",
-                            onClick = { onEvent(ServiceDetailsUiEvent.UrgencyChanged("Normal")) },
-                            modifier = Modifier.weight(1f),
-                            icon = Res.drawable.calendar_icon_2
-                        )
+//                        Text(
+//                            stringResource(Res.string.home_classification),
+//                            modifier = Modifier.weight(1f),
+//                            fontSize = 10.sp,
+//                            fontWeight = FontWeight.SemiBold,
+//                            color = secondaryText
+//                        )
 
-                        ServiceChoiceButton(
-                            label = stringResource(Res.string.home_urgent_24h),
-                            selected = state.urgency == "Urgent",
-                            onClick = { onEvent(ServiceDetailsUiEvent.UrgencyChanged("Urgent")) },
-                            modifier = Modifier.weight(1f),
-                            icon = Res.drawable.electrician_icon
+                        if (state.aiPrefilled) {
+                            Surface(
+                                color = tealTint,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.ai_icon_2),
+                                        contentDescription = stringResource(Res.string.home_ai_icon)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        stringResource(Res.string.home_ai_prefilled),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        fontSize = 10.sp,
+                                        color = primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ServiceFormLabel(stringResource(Res.string.home_request_title), isRequired = true)
+                        ServiceTextField(
+                            value = state.title,
+                            onValueChange = { onEvent(ServiceDetailsUiEvent.TitleChanged(it)) },
+                            placeholder = stringResource(Res.string.home_kitchen_sink_leak_repair),
+                            hasTrailingIcon = true
                         )
                     }
-                }
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ServiceFormLabel(stringResource(Res.string.home_preferred_date))
-                    if (state.urgency == "Urgent") {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            color = tealTint,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, primary.copy(alpha = 0.35f))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.calendar_icon_2),
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = localizedOptionLabel("Today"),
-                                    fontSize = 13.sp,
-                                    color = primary,
-                                    fontWeight = FontWeight.SemiBold
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ServiceFormLabel(stringResource(Res.string.home_service_category), isRequired = true)
+                        when {
+                            state.isLoadingCategories -> org.lenny.project.utils.components.ShimmerBox(
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            state.categories.isEmpty() -> {
+                                val message = if (state.categoriesLoadFailed) Res.string.customer_home_categories_failed
+                                else Res.string.customer_home_categories_empty
+                                Text(stringResource(message))
+                                TextButton(onClick = { onEvent(ServiceDetailsUiEvent.RetryCategories) }) {
+                                    Text(stringResource(Res.string.customer_home_retry))
+                                }
+                            }
+                            else -> {
+                                val language = LocalResourceLocale.current
+                                ServiceDropdown(
+                                    value = state.category,
+                                    options = state.categories.map { it.name },
+                                    optionLabel = { optionName ->
+                                        val matched = state.categories.firstOrNull {
+                                            it.name == optionName || it.englishName == optionName
+                                        }
+                                        if (language == AppLanguage.AMHARIC) {
+                                            matched?.amharicName?.takeIf { it.isNotBlank() }
+                                                ?: localizedOptionLabel(optionName)
+                                        } else {
+                                            matched?.englishName?.takeIf { it.isNotBlank() }
+                                                ?: optionName
+                                        }
+                                    },
+                                    onChange = { onEvent(ServiceDetailsUiEvent.CategoryChanged(it)) }
                                 )
                             }
                         }
-                    } else {
-                        ServiceClickableField(
-                            value = localizedOptionLabel(state.preferredDate.ifBlank { "Select Date" }),
-                            icon = Res.drawable.calendar_icon_2,
-                            onClick = { onEvent(ServiceDetailsUiEvent.SetDatePickerVisible(true)) }
+                    }
+
+
+
+                    if (state.tags.isNotEmpty()) {
+                        ServiceTags(
+                            tags = state.tags,
+                            onRemove = { onEvent(ServiceDetailsUiEvent.TagRemoved(it)) },
+                            onAdd = { onEvent(ServiceDetailsUiEvent.TagAdded(it)) }
                         )
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ServiceFormLabel(stringResource(Res.string.home_preferred_time_window))
-                    ServiceClickableField(
-                        value = state.timeWindow.ifBlank { "Select Time Window" },
-                        icon = Res.drawable.time_icon,
-                        onClick = { onEvent(ServiceDetailsUiEvent.SetTimePickerVisible(true)) }
-                    )
-                }
-            }
-
-            // 4. Budget
-            ServiceFormCard {
-                ServiceFormLabel(
-                    title = stringResource(Res.string.home_expected_budget),
-                    trailing = stringResource(Res.string.home_standard_rates)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        stringResource(Res.string.home_etb),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = text
+                // 2. Description
+                ServiceFormCard {
+                    ServiceFormLabel(
+                        title = stringResource(Res.string.home_describe_the_service),
+                        subtitle = stringResource(Res.string.marketplace_description_required, MIN_SERVICE_DESCRIPTION_LENGTH),
+                        trailing = "${state.description.length}/500"
+                        , isRequired = true
                     )
 
                     ServiceTextField(
-                        value = state.budgetMin,
-                        onValueChange = {
-                            if (it.all(Char::isDigit)) {
-                                onEvent(ServiceDetailsUiEvent.BudgetMinChanged(it))
-                            }
-                        },
-                        numeric = true,
-                        modifier = Modifier.weight(1f),
-                        placeholder = stringResource(Res.string.home_min)
+                        value = state.description,
+                        onValueChange = { onEvent(ServiceDetailsUiEvent.DescriptionChanged(it)) },
+                        multiline = true,
+                        maxCharacters = 500,
+//                        placeholder = stringResource(Res.string.home_describe_the_service_you_need)
                     )
 
                     Text(
-                        "–",
-                        color = secondaryText
-                    )
-
-                    ServiceTextField(
-                        value = state.budgetMax,
-                        onValueChange = {
-                            if (it.all(Char::isDigit)) {
-                                onEvent(ServiceDetailsUiEvent.BudgetMaxChanged(it))
-                            }
-                        },
-                        numeric = true,
-                        modifier = Modifier.weight(1f),
-                        placeholder = stringResource(Res.string.home_max)
-                    )
-                }
-
-                val minVal = state.budgetMin.toLongOrNull()
-                val maxVal = state.budgetMax.toLongOrNull()
-                if (minVal != null && maxVal != null && minVal > maxVal) {
-                    Text(
-                        text = "Range will be formatted as: $maxVal – $minVal ETB (min to max)",
-                        fontSize = 11.sp,
+                        stringResource(Res.string.home_clear_problem_context_improves_quote_accuracy),
                         color = primary,
-                        fontWeight = FontWeight.Medium
+                        fontSize = 10.sp
                     )
                 }
 
-                Text(
-                    stringResource(Res.string.home_this_is_your_expected_budget_the_final_price_can_be_confirmed_directly_with),
-                    fontSize = 10.sp,
-                    color = secondaryText,
-                    lineHeight = 15.sp
-                )
-            }
-
-            // 5. Location
-            ServiceFormCard {
-                ServiceFormLabel(stringResource(Res.string.home_service_area))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    JobIcon(
-                        Res.drawable.main_location_icon,
-                        size = 18
+                // Photos and attachments
+                ServiceFormCard {
+                    ServiceFormLabel(
+                        title = stringResource(Res.string.home_photos_attachments),
+                        subtitle = stringResource(Res.string.home_helps_plumbers_bring_proper_fixtures),
+                        trailing = stringResource(Res.string.home_value_of_4_uploaded, state.photos.size)
                     )
 
-                    Text(
-                        text = localizedServiceArea(state.area),
-                        modifier = Modifier.weight(1f),
-                        fontSize = 12.sp,
-                        color = text
-                    )
-
-                    TextButton(
-                        onClick = { onEvent(ServiceDetailsUiEvent.SetAreaPickerVisible(true)) },
-                        contentPadding = PaddingValues(0.dp)
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
                     ) {
-                        Text(
-                            stringResource(Res.string.auth_change),
-                            fontSize = 11.sp,
-                            color = primary
-                        )
+                        items(
+                            count = state.photos.size,
+                            key = { index -> state.photos[index].id }
+                        ) { index ->
+                            val photo = state.photos[index]
+
+                            JobPhotoTile(
+                                label = photo.label,
+                                painter = photo.drawableResource,
+                                imageBytes = photo.bytes,
+                                onClick = {},
+                                onRemove = { onEvent(ServiceDetailsUiEvent.PhotoRemoved(photo.id)) }
+                            )
+                        }
+
+                        if (state.photos.size < 4) {
+                            item(key = "add_photo") {
+                                JobPhotoTile(
+                                    label = stringResource(Res.string.home_add_photo),
+                                    onClick = onPickPhoto
+                                )
+                            }
+                        }
                     }
                 }
 
-                HorizontalDivider(color = border)
-
-                Text(
-                    stringResource(Res.string.home_general_area_only_specific_street_address_and_compound_details_are_shared_o),
-                    fontSize = 10.sp,
-                    color = secondaryText,
-                    lineHeight = 15.sp
-                )
             }
 
-            ServiceFormCard {
-                ServiceFormLabel(title = stringResource(Res.string.marketplace_private_address))
-                ServiceLocationField(
-                    address = state.exactLocation,
-                    mapsLink = state.mapsLink,
-                    openFailed = state.mapsOpenFailed,
-                    onAddressChange = { onEvent(ServiceDetailsUiEvent.ExactLocationChanged(it)) },
-                    onMapsLinkChange = { onEvent(ServiceDetailsUiEvent.MapsLinkChanged(it)) },
-                    onOpenMaps = {
-                        val url = serviceLocationMapsUrl(state.exactLocation, state.area, false, state.mapsLink)
-                            ?: serviceLocationMapsUrl(state.area, "", false)
-                            ?: "https://www.google.com/maps"
-                        onEvent(ServiceDetailsUiEvent.MapsOpenResult(openLink(url)))
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            if (state.step == ServiceDetailsStep.ISSUE_DETAILS) {
+                // Schedule
+                ServiceFormCard {
+                    ServiceFormLabel(stringResource(Res.string.home_when_do_you_need_it))
 
-            // 6. Special instructions
-            ServiceFormCard {
-                ServiceFormLabel(
-                    title = stringResource(Res.string.home_constraints_or_special_instructions),
-                    trailing = stringResource(Res.string.home_optional)
-                )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ServiceFormLabel(stringResource(Res.string.home_urgency_level))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            ServiceChoiceButton(
+                                label = stringResource(Res.string.home_normal_flexible),
+                                selected = state.urgency == "Normal",
+                                onClick = { onEvent(ServiceDetailsUiEvent.UrgencyChanged("Normal")) },
+                                modifier = Modifier.weight(1f),
+                                icon = Res.drawable.calendar_icon_2
+                            )
 
-                ServiceTextField(
-                    value = state.instructions,
-                    onValueChange = { onEvent(ServiceDetailsUiEvent.InstructionsChanged(it)) },
-                    placeholder = stringResource(Res.string.home_available_after_2_00_pm_please_bring_necessary_tools),
-                    multiline = true,
-                    maxCharacters = 500
-                )
-            }
-
-            // 7. Attachments
-            ServiceFormCard {
-                ServiceFormLabel(
-                    title = stringResource(Res.string.home_photos_attachments),
-                    subtitle = stringResource(Res.string.home_helps_plumbers_bring_proper_fixtures),
-                    trailing = stringResource(Res.string.home_value_of_4_uploaded, state.photos.size)
-                )
-
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    items(
-                        count = state.photos.size,
-                        key = { index -> state.photos[index].id }
-                    ) { index ->
-                        val photo = state.photos[index]
-
-                        JobPhotoTile(
-                            label = photo.label,
-                            painter = photo.drawableResource,
-                            imageBytes = photo.bytes,
-                            onClick = {},
-                            onRemove = { onEvent(ServiceDetailsUiEvent.PhotoRemoved(photo.id)) }
-                        )
-                    }
-
-                    if (state.photos.size < 4) {
-                        item(key = "add_photo") {
-                            JobPhotoTile(
-                                label = stringResource(Res.string.home_add_photo),
-                                onClick = onPickPhoto
+                            ServiceChoiceButton(
+                                label = stringResource(Res.string.home_urgent_24h),
+                                selected = state.urgency == "Urgent",
+                                onClick = { onEvent(ServiceDetailsUiEvent.UrgencyChanged("Urgent")) },
+                                modifier = Modifier.weight(1f),
+                                icon = Res.drawable.electrician_icon
                             )
                         }
                     }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ServiceFormLabel(stringResource(Res.string.home_preferred_date))
+                        if (state.urgency == "Urgent") {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                color = tealTint,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, primary.copy(alpha = 0.35f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.calendar_icon_2),
+                                        contentDescription = null,
+                                        tint = primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = localizedOptionLabel("Today"),
+                                        fontSize = 13.sp,
+                                        color = primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        } else {
+                            ServiceClickableField(
+                                value = localizedOptionLabel(state.preferredDate.ifBlank { "Select Date" }),
+                                icon = Res.drawable.calendar_icon_2,
+                                onClick = { onEvent(ServiceDetailsUiEvent.SetDatePickerVisible(true)) }
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ServiceFormLabel(stringResource(Res.string.home_preferred_time_window))
+                        ServiceClickableField(
+                            value = state.timeWindow.ifBlank { "Select Time Window" },
+                            icon = Res.drawable.time_icon,
+                            onClick = { onEvent(ServiceDetailsUiEvent.SetTimePickerVisible(true)) }
+                        )
+                    }
                 }
+
+                // Budget
+                ServiceFormCard {
+                    ServiceFormLabel(
+                        title = stringResource(Res.string.home_expected_budget),
+                        trailing = stringResource(Res.string.home_standard_rates)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(Res.string.home_etb),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = text
+                        )
+
+                        ServiceTextField(
+                            value = state.budgetMin,
+                            onValueChange = {
+                                if (it.all(Char::isDigit)) {
+                                    onEvent(ServiceDetailsUiEvent.BudgetMinChanged(it))
+                                }
+                            },
+                            numeric = true,
+                            modifier = Modifier.weight(1f),
+                            placeholder = stringResource(Res.string.home_min)
+                        )
+
+                        Text(
+                            "–",
+                            color = secondaryText
+                        )
+
+                        ServiceTextField(
+                            value = state.budgetMax,
+                            onValueChange = {
+                                if (it.all(Char::isDigit)) {
+                                    onEvent(ServiceDetailsUiEvent.BudgetMaxChanged(it))
+                                }
+                            },
+                            numeric = true,
+                            modifier = Modifier.weight(1f),
+                            placeholder = stringResource(Res.string.home_max)
+                        )
+                    }
+
+                    val minVal = state.budgetMin.toLongOrNull()
+                    val maxVal = state.budgetMax.toLongOrNull()
+                    if (minVal != null && maxVal != null && minVal > maxVal) {
+                        Text(
+                            text = "Range will be formatted as: $maxVal – $minVal ETB (min to max)",
+                            fontSize = 11.sp,
+                            color = primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Text(
+                        stringResource(Res.string.home_this_is_your_expected_budget_the_final_price_can_be_confirmed_directly_with),
+                        fontSize = 10.sp,
+                        color = secondaryText,
+                        lineHeight = 15.sp
+                    )
+                }
+
+                // Service area
+                ServiceFormCard {
+                    ServiceFormLabel(stringResource(Res.string.home_service_area))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        JobIcon(
+                            Res.drawable.main_location_icon,
+                            size = 18
+                        )
+
+                        Text(
+                            text = localizedServiceArea(state.area),
+                            modifier = Modifier.weight(1f),
+                            fontSize = 12.sp,
+                            color = text
+                        )
+
+                        TextButton(
+                            onClick = { onEvent(ServiceDetailsUiEvent.SetAreaPickerVisible(true)) },
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Text(
+                                stringResource(Res.string.auth_change),
+                                fontSize = 11.sp,
+                                color = primary
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = border)
+
+                    Text(
+                        stringResource(Res.string.home_general_area_only_specific_street_address_and_compound_details_are_shared_o),
+                        fontSize = 10.sp,
+                        color = secondaryText,
+                        lineHeight = 15.sp
+                    )
+                }
+
+            }
+
+            if (state.step == ServiceDetailsStep.ADDRESS) {
+                ServiceFormCard {
+                    ServiceFormLabel(title = stringResource(Res.string.marketplace_private_address))
+                    ServiceLocationField(
+                        address = state.exactLocation,
+                        mapsLink = state.mapsLink,
+                        openFailed = state.mapsOpenFailed,
+                        onAddressChange = { onEvent(ServiceDetailsUiEvent.ExactLocationChanged(it)) },
+                        onMapsLinkChange = { onEvent(ServiceDetailsUiEvent.MapsLinkChanged(it)) },
+                        onOpenMaps = {
+                            val url = serviceLocationMapsUrl(state.exactLocation, state.area, false, state.mapsLink)
+                                ?: serviceLocationMapsUrl(state.area, "", false)
+                                ?: "https://www.google.com/maps"
+                            onEvent(ServiceDetailsUiEvent.MapsOpenResult(openLink(url)))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+            }
+
+            if (state.step == ServiceDetailsStep.ADDITIONAL) {
+                // Special instructions
+                ServiceFormCard {
+                    ServiceFormLabel(
+                        title = stringResource(Res.string.home_constraints_or_special_instructions),
+                        trailing = stringResource(Res.string.home_optional)
+                    )
+
+                    ServiceTextField(
+                        value = state.instructions,
+                        onValueChange = { onEvent(ServiceDetailsUiEvent.InstructionsChanged(it)) },
+                        placeholder = stringResource(Res.string.home_available_after_2_00_pm_please_bring_necessary_tools),
+                        multiline = true,
+                        maxCharacters = 500
+                    )
+                }
+
             }
 
             Spacer(Modifier.height(16.dp))
