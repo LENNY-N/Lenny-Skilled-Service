@@ -29,7 +29,7 @@ internal fun ProfileScreenSkeleton(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ShimmerCircle(65.dp)
+                ShimmerCircle(130.dp)
                 ShimmerLine(0.45f, 15.dp)
                 ShimmerBox(Modifier.fillMaxWidth().height(46.dp), RoundedCornerShape(7.dp))
             }

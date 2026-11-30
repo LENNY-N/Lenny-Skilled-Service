@@ -71,14 +71,14 @@ internal fun ProfileHero(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(Modifier.size(65.dp), contentAlignment = Alignment.BottomEnd) {
+            Box(Modifier.size(130.dp), contentAlignment = Alignment.BottomEnd) {
                 Box(
                     Modifier.fillMaxSize().clip(CircleShape).background(profileTealTint)
                         .clickable(onClick = onChangePhoto),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isAvatarLoading) {
-                        ShimmerCircle(65.dp)
+                        ShimmerCircle(130.dp)
                     } else if (avatar != null) {
                         Image(
                             painter = avatar,
@@ -90,7 +90,7 @@ internal fun ProfileHero(
                         Text(
                             name.trim().split(Regex("\\s+")).filter(String::isNotBlank).take(2)
                             .joinToString("") { it.first().uppercase() }.ifEmpty { "?" },
-                            fontWeight = FontWeight.Bold, color = profilePrimary, fontSize = 21.sp
+                            fontWeight = FontWeight.Bold, color = profilePrimary, fontSize = 42.sp
                         )
                     }
                 }

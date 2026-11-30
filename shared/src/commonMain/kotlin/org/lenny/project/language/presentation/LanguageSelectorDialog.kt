@@ -43,7 +43,6 @@ fun LanguageSelectorDialog(state: LanguageSelectorUiState, onEvent: (LanguageSel
                     }
                 }
                 if (busy) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(stringResource(if (state.language.isSaving) Res.string.language_saving else Res.string.language_loading))
                 }
                 state.language.error?.let { error ->

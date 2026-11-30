@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonColors
@@ -141,7 +140,6 @@ fun ThemeSelectorDialog(
                     }
                 }
                 if (busy) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(
                         stringResource(
                             if (state.themeState.isSaving) Res.string.theme_saving else Res.string.theme_loading

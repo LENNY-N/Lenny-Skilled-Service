@@ -6,12 +6,10 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -77,7 +75,6 @@ fun AppNavigation(
         }
         is AppNavigationUiState.Authenticated -> {
             Column(Modifier.fillMaxSize()) {
-                if (state.isCheckingSetup) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (state.setupCheckFailed) {
                     Text(stringResource(Res.string.session_setup_check_failed), Modifier.padding(horizontal = 16.dp))
                     TextButton(onClick = viewModel::retrySetupCheck) {

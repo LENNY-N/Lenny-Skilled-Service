@@ -109,7 +109,6 @@ fun NotificationsContent(
                         enabled = state.unreadCount > 0 && !state.isLoading && !state.isUpdating
                     ) { Text(stringResource(Res.string.notifications_mark_all)) }
                 }
-                if (state.isUpdating) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (state.updateFailed) {
                     Text(notificationErrorText(state.updateFailure, isUpdate = true), color = colors.errorRed, modifier = Modifier.padding(vertical = 12.dp))
                 }

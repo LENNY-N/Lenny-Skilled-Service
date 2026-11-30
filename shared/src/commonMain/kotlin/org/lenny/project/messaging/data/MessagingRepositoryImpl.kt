@@ -15,6 +15,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.firstOrNull
+import org.lenny.project.jobs.domain.repository.JobsRepository
+import org.lenny.project.jobs.domain.model.JobsRole
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -36,7 +39,8 @@ internal class MessagingRepositoryImpl(
     private val service: Service,
     private val session: SessionManager,
     private val providers: ProvidersRepository,
-    private val customers: ProviderCustomersRepository
+    private val customers: ProviderCustomersRepository,
+    private val jobs: JobsRepository? = null
 ) : MessagingRepository {
 
     override suspend fun loadConversations(): MessagingResult<List<Conversation>> = request {
@@ -178,15 +182,7 @@ internal class MessagingRepositoryImpl(
                     counterpartPhotoPath = provider.profilePhotoPath
                 )
             } else {
-                val requestId = conversation.requestId ?: return conversation
-                val customer = customers.getProfile(CustomerProfileTarget(requestId))
-                if (customer.id != conversation.customerId) return conversation
-                conversation.copy(
-                    counterpartName = customer.fullName.takeIf { it.isNotBlank() },
-                    counterpartPhotoUrl = customer.profilePhotoUrl,
-                    counterpartPhotoPath = if (customer.hasPhoto)
-                        "/api/v1/providers/me/jobs/$requestId/customer/profile-photo" else null
-                )
+                resolveCustomer(conversation)
             }
         } catch (error: CancellationException) {
             throw error
@@ -194,6 +190,46 @@ internal class MessagingRepositoryImpl(
             // A missing/unavailable profile must not hide a valid conversation.
             conversation
         }
+    }
+
+    private suspend fun resolveCustomer(conversation: Conversation): Conversation {
+        val booking = conversation.bookingId?.takeIf(String::isNotBlank)?.let { id ->
+            optionalLookup { jobs?.getProviderBooking(id) }
+        }?.takeIf { it.customerId == conversation.customerId }
+        val requestId = conversation.requestId?.takeIf(String::isNotBlank)
+            ?: booking?.id?.takeIf(String::isNotBlank)
+        val request = booking ?: optionalLookup {
+            jobs?.observeJobs(JobsRole.PROVIDER, session.currentUser.value?.id.orEmpty())
+                ?.firstOrNull()?.firstOrNull {
+                    it.customerId == conversation.customerId && (requestId == null || it.id == requestId)
+                }
+        }
+        val fallback = conversation.copy(
+            counterpartName = conversation.counterpartName
+                ?: request?.customerName?.trim()?.takeIf(String::isNotBlank)
+        )
+        val resolvedRequestId = requestId ?: request?.id?.takeIf(String::isNotBlank) ?: return fallback
+        val target = CustomerProfileTarget(resolvedRequestId, request?.invitationId)
+        val customer = optionalLookup { customers.getProfile(target) } ?: return fallback
+        if (customer.id != conversation.customerId) return fallback
+        val photoPath = if (customer.hasPhoto) {
+            val invitationId = target.invitationId
+            if (invitationId != null) "/api/v1/providers/me/invitations/$invitationId/customer/profile-photo"
+            else "/api/v1/providers/me/jobs/$resolvedRequestId/customer/profile-photo"
+        } else null
+        return fallback.copy(
+            counterpartName = customer.fullName.trim().takeIf(String::isNotBlank) ?: fallback.counterpartName,
+            counterpartPhotoUrl = customer.profilePhotoUrl,
+            counterpartPhotoPath = photoPath
+        )
+    }
+
+    private suspend fun <T> optionalLookup(block: suspend () -> T): T? = try {
+        block()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
     }
 
     private suspend fun checked(call: suspend () -> HttpResponse): HttpResponse {

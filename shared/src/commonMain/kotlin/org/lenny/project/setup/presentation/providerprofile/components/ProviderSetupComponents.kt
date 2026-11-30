@@ -48,9 +48,6 @@ internal fun ProviderSetupStatus(
     if (state.isInitializing) {
         ProviderSetupShimmerBlock()
     }
-    if (state.verification.isStaging) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-    }
     org.lenny.project.setup.presentation.SetupIssues(when (state.currentStep) {
         org.lenny.project.auth.core.preferences.ProviderSetupStep.PROFILE -> state.profile.issues
         org.lenny.project.auth.core.preferences.ProviderSetupStep.AVAILABILITY -> state.availability.issues
