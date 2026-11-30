@@ -90,7 +90,6 @@ import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.Vision.VNFaceObservation
 import platform.Vision.VNDetectFaceRectanglesRequest
 import platform.Vision.VNImageRequestHandler
-import platform.darwin.DISPATCH_QUEUE_SERIAL
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -280,8 +279,8 @@ private fun IosCameraHost(
             videoGravity = AVLayerVideoGravityResizeAspectFill
         }
     }
-    val sessionQueue = remember { dispatch_queue_create("org.lenny.kyc.session", DISPATCH_QUEUE_SERIAL) }
-    val analysisQueue = remember { dispatch_queue_create("org.lenny.kyc.vision", DISPATCH_QUEUE_SERIAL) }
+    val sessionQueue = remember { dispatch_queue_create("org.lenny.kyc.session", null) }
+    val analysisQueue = remember { dispatch_queue_create("org.lenny.kyc.vision", null) }
 
     var lastHandledTrigger by remember { mutableStateOf(captureTrigger) }
 
