@@ -69,6 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.lenny.project.kyc.domain.model.FacePoseMetrics
 import org.lenny.project.kyc.domain.model.FaceValidationState
 import org.lenny.project.kyc.domain.model.FaceValidationThresholds
 import org.lenny.project.kyc.domain.model.KycCapturedMedia
@@ -434,11 +435,16 @@ private fun evaluateFaces(
         return FaceValidationState.OffCenter
     }
 
+    val pose = FacePoseMetrics(
+        yawDegrees = face.headEulerAngleY,
+        pitchDegrees = face.headEulerAngleX
+    )
+
     if (abs(face.headEulerAngleY) > thresholds.maxYawDegrees ||
         abs(face.headEulerAngleZ) > thresholds.maxRollDegrees ||
         abs(face.headEulerAngleX) > thresholds.maxPitchDegrees
     ) {
-        return FaceValidationState.IncorrectOrientation
+        return FaceValidationState.IncorrectOrientation(pose)
     }
 
     val leftEye = face.leftEyeOpenProbability
@@ -447,10 +453,10 @@ private fun evaluateFaces(
         leftEye < thresholds.minEyeOpenProbability &&
         rightEye < thresholds.minEyeOpenProbability
     ) {
-        return FaceValidationState.IncorrectOrientation
+        return FaceValidationState.IncorrectOrientation(pose)
     }
 
-    return FaceValidationState.Valid
+    return FaceValidationState.Valid(pose)
 }
 
 private fun compressAndOrientImage(

@@ -30,10 +30,11 @@ fun ServiceFormLabel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(modifier = Modifier) {
+            Row(modifier = Modifier.fillMaxWidth(0.5f),
+                horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = title,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = text

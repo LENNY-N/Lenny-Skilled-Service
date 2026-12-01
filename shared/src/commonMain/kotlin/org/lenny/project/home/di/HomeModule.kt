@@ -3,6 +3,7 @@ package org.lenny.project.home.di
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
+import org.lenny.project.home.presentation.describeissue.DescribeIssueViewModel
 import org.koin.dsl.module
 import org.lenny.project.home.presentation.providerhome.ProviderHomeViewModel
 import org.lenny.project.home.presentation.servicedetails.ServiceDetailsViewModel
@@ -27,6 +28,10 @@ import org.lenny.project.jobs.presentation.PostingViewModel
 import org.lenny.project.proposals.presentation.JobProposalsViewModel
 
 val homeModule = module {
+    single<org.lenny.project.home.domain.repository.CategorySuggestionRepository> {
+        org.lenny.project.home.data.repository.CategorySuggestionRepositoryImpl(get(), get(), get())
+    }
+    viewModelOf(::DescribeIssueViewModel)
     viewModel { params ->
         org.lenny.project.notifications.presentation.NotificationsViewModel(
             org.lenny.project.notifications.data.NotificationsRepositoryImpl(get(), get(), params.get<String>())

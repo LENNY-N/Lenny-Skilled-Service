@@ -41,6 +41,12 @@
     <string name="kyc_selfie_valid">በጣም ጥሩ! ለማንሳት ዝግጁ ነው።</string>
     <string name="kyc_selfie_processing">ካሜራ በመዘጋጀት ላይ…</string>
     <string name="kyc_selfie_auto_hint">ለራስ-ሰር ማንሳት ጸጥ ይበሉ ወይም አንሳን ይጫኑ።</string>
+    <string name="kyc_liveness_step_progress">ደረጃ %1$d ከ %2$d</string>
+    <string name="kyc_liveness_turn_left">ጭንቅላትዎን በዝግታ ወደ ግራ ያዙሩ።</string>
+    <string name="kyc_liveness_turn_right">ጭንቅላትዎን በዝግታ ወደ ቀኝ ያዙሩ።</string>
+    <string name="kyc_liveness_look_up">ጭንቅላትዎን ትንሽ ወደ ላይ ያድርጉ።</string>
+    <string name="kyc_liveness_look_down">ጭንቅላትዎን ትንሽ ወደ ታች ያድርጉ።</string>
+    <string name="kyc_liveness_look_straight">አሁን ቀጥ ብለው ወደፊት ይመልከቱ።</string>
 
     <string name="kyc_review_title">ማስረጃዎችን ይገምግሙ</string>
     <string name="kyc_review_subtitle">ከመላክዎ በፊት የተነሱትን ፎቶዎች ያረጋግጡ።</string>

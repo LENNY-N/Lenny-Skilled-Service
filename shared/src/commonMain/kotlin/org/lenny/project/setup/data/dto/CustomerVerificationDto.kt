@@ -13,6 +13,7 @@ internal data class VerificationResponse(
     val id: String,
     val subjectUserId: String,
     val status: String,
+    val rejectionReason: String? = null,
     val decisionReason: String? = null,
     val reviewedAt: String? = null,
     val reviewerAdminId: String? = null,

@@ -134,7 +134,7 @@ class ProviderProfileViewModel(
                 state.update {
                     it.copy(
                         draft = event.draft.copy(
-                            email = original.email, phone = original.phone.orEmpty(),
+                            email = original.email.orEmpty(), phone = original.phone.orEmpty(),
                             serviceCategory = "", projectsServedPerYear = ""
                         ), error = null, fieldErrors = emptyMap()
                     )

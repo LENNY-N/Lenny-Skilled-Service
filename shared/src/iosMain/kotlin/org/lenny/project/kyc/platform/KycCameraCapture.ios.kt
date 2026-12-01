@@ -32,6 +32,7 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import org.lenny.project.kyc.domain.model.FacePoseMetrics
 import org.lenny.project.kyc.domain.model.FaceValidationState
 import org.lenny.project.kyc.domain.model.FaceValidationThresholds
 import org.lenny.project.kyc.domain.model.KycCapturedMedia
@@ -459,15 +460,21 @@ private fun evaluateVisionFaces(
         return FaceValidationState.OffCenter
     }
 
+    val yawRad = face.yaw?.floatValue ?: 0f
+    val rollRad = face.roll?.floatValue ?: 0f
+    val pitchRad = face.pitch?.floatValue ?: 0f
+    val yawDeg = yawRad * 180f / PI.toFloat()
+    val pitchDeg = pitchRad * 180f / PI.toFloat()
+    val pose = FacePoseMetrics(yawDegrees = yawDeg, pitchDegrees = pitchDeg)
+
     val maxYawRad = thresholds.maxYawDegrees * PI.toFloat() / 180f
     val maxRollRad = thresholds.maxRollDegrees * PI.toFloat() / 180f
-    val yaw = face.yaw?.floatValue ?: 0f
-    val roll = face.roll?.floatValue ?: 0f
-    if (abs(yaw) > maxYawRad || abs(roll) > maxRollRad) {
-        return FaceValidationState.IncorrectOrientation
+    val maxPitchRad = thresholds.maxPitchDegrees * PI.toFloat() / 180f
+    if (abs(yawRad) > maxYawRad || abs(rollRad) > maxRollRad || abs(pitchRad) > maxPitchRad) {
+        return FaceValidationState.IncorrectOrientation(pose)
     }
 
-    return FaceValidationState.Valid
+    return FaceValidationState.Valid(pose)
 }
 
 private fun compressIosPhoto(rawData: NSData): KycCapturedMedia? {

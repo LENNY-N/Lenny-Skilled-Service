@@ -768,13 +768,15 @@ class ProviderSetupViewModel(
         }
         val years = form.experienceYears.toIntOrNull()
         val phone = normalizePhone(form.phone, form.phoneProvidedByAuth)
+        val trimmedEmail = form.email.trim()
+        val emailOptional = form.phoneProvidedByAuth
         val allValidCategoryIds = form.categoryOptions.flatMap { listOf(it.id) + it.subcategories.map { sub -> sub.id } }.toSet()
         val issues = buildList {
             fun invalid(field: String, resource: StringResource) { add(SetupIssue(field, resource)) }
             if (form.photo == null && !form.hasUploadedPhoto) invalid("photo", Res.string.setup_photo_required)
             if (form.fullName.isBlank()) invalid("fullName", Res.string.setup_error_name_required)
             if (years == null || years !in 0..80) invalid("experienceYears", Res.string.setup_error_years_invalid)
-            if (!isValidEmail(form.email.trim())) invalid("email", Res.string.setup_error_email_invalid)
+            if ((trimmedEmail.isNotEmpty() || !emailOptional) && !isValidEmail(trimmedEmail)) invalid("email", Res.string.setup_error_email_invalid)
             if (phone == null) invalid("phone", Res.string.setup_error_phone_invalid)
             when {
                 form.bio.trim().length < 20 -> invalid("professionalDescription", Res.string.setup_error_bio_short)
@@ -810,7 +812,7 @@ class ProviderSetupViewModel(
             listOf(form.categoryOptions.firstOrNull { it.id == form.primaryCategoryId }?.name ?: "General")
         }
         val request = ProviderProfessionalProfile(
-            form.fullName.trim(), form.email.trim(), phone, requireNotNull(years), effectiveSkills,
+            form.fullName.trim(), trimmedEmail.takeIf(String::isNotBlank), phone, requireNotNull(years), effectiveSkills,
             coverageText, form.pricingSummary.trim(), form.bio.trim(),
             portfolioSummary = confirmedProfile?.portfolioSummary,
             qualifications = confirmedProfile?.qualifications,

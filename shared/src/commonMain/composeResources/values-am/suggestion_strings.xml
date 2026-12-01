@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="suggestion_loading">አገልግሎት በመፈለግ ላይ…</string>
+    <string name="suggestion_failed">አገልግሎት መጠቆም አልቻልንም። እንደገና ይሞክሩ ወይም ምድብ በራስዎ ይምረጡ።</string>
+    <string name="suggestion_choose_manually">ምድብ በራሴ ልምረጥ</string>
+    <string name="suggestion_description_required">ጥቆማ ለማግኘት ቢያንስ %1$d ቁምፊዎችን ያስገቡ።</string>
+    <string name="suggestion_character_count">%1$d/%2$d</string>
+    <string name="suggestion_unavailable">የአገልግሎት ጥቆማ ለጊዜው አይገኝም። ምድብ በራስዎ መምረጥ ወይም በኋላ እንደገና መሞከር ይችላሉ።</string>
+    <string name="suggestion_no_match">ተስማሚ ምድብ ማግኘት አልቻልንም። ምድብ በራስዎ መምረጥ ወይም ተጨማሪ ዝርዝር ጽፈው እንደገና መሞከር ይችላሉ።</string>
+</resources>

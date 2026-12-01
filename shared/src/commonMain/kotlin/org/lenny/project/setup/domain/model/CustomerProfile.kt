@@ -51,7 +51,7 @@ data class CustomerProfile(
 
 data class CustomerProfileUpdate(
     val fullName: String,
-    val email: String,
+    val email: String? = null,
     val phone: String?,
     val preferredLanguage: String,
     val serviceAreaId: String
@@ -65,7 +65,7 @@ data class OnboardingStatus(
 )
 data class CustomerProfileCreate(
     val fullName: String,
-    val email: String,
+    val email: String? = null,
     val phone: String? = null,
     val preferredLanguage: String,
     val serviceAreaId: String

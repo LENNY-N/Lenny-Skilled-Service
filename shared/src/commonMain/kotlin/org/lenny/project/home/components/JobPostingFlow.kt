@@ -7,7 +7,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.home.presentation.customerhome.CustomerHomeViewModel
 import org.lenny.project.home.presentation.customerhome.CustomerHomeNavigation
 import org.lenny.project.home.CustomerHomeScreen
-import org.lenny.project.home.DescribeIssueScreen
+import org.lenny.project.home.presentation.describeissue.DescribeIssueRoute
 import org.lenny.project.home.JobDraft
 import org.lenny.project.home.JobFlowPage
 import org.lenny.project.home.Proposal
@@ -133,7 +133,7 @@ fun JobPostingFlow(
         }
 
         JobFlowPage.DESCRIBE -> {
-            DescribeIssueScreen(
+            DescribeIssueRoute(
                 description = draft.description,
                 onDescriptionChange = {
                     draft = draft.copy(
@@ -153,20 +153,13 @@ fun JobPostingFlow(
                     page = JobFlowPage.HOME
                 },
 
-                onSuggestService = {
-                    // Mock result for the Screen Catalog.
-                    // Replace with your backend classification response.
-
+                onDetails = { description, category ->
                     draft = draft.copy(
-                        category = "Plumbing",
-                        title = "Kitchen Sink Leak Repair",
-                        tags = listOf(
-                            "Plumbing",
-                            "Leak Repair"
-                        ),
-                        aiPrefilled = true
+                        description = description,
+                        category = category?.name.orEmpty(),
+                        categoryId = category?.id.orEmpty(),
+                        aiPrefilled = category != null
                     )
-
                     page = JobFlowPage.DETAILS
                 }
 

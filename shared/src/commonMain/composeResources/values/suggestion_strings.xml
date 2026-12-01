@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="suggestion_loading">Finding a service…</string>
+    <string name="suggestion_failed">We could not suggest a service. Try again or choose a category yourself.</string>
+    <string name="suggestion_choose_manually">Choose a category myself</string>
+    <string name="suggestion_description_required">Enter at least %1$d characters to get a suggestion.</string>
+    <string name="suggestion_character_count">%1$d/%2$d</string>
+    <string name="suggestion_unavailable">Service suggestions are temporarily unavailable. You can choose a category yourself or try again later.</string>
+    <string name="suggestion_no_match">We couldn’t find a matching category. You can choose a category yourself or add more detail and try again.</string>
+</resources>

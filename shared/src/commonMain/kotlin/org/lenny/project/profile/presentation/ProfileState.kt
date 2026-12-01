@@ -102,5 +102,5 @@ sealed interface ProviderProfileUiEvent {
     data object Discard : ProviderProfileUiEvent
 }
 
-internal fun ProviderProfessionalProfile.draft() = ProviderProfileDraft(fullName, phone.orEmpty(), email, serviceArea,
+internal fun ProviderProfessionalProfile.draft() = ProviderProfileDraft(fullName, phone.orEmpty(), email.orEmpty(), serviceArea,
     skills = skills.joinToString(", "), yearsExperience = experienceYears.toString(), bio = professionalDescription)

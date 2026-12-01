@@ -91,7 +91,7 @@ class ProviderSetupViewModelTest {
     }
 
     @Test
-    fun phoneSignupPreservesAuthPhoneAndRequiresMissingEmail() = runTest {
+    fun phoneSignupPreservesAuthPhoneAndAllowsOptionalEmail() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val repo = ProviderSetupFakeRepository()
         val session = ProviderSetupFakeSession().apply {
@@ -102,15 +102,17 @@ class ProviderSetupViewModelTest {
             advanceUntilIdle()
             fillProfile(model)
             model.onEvent(ProviderSetupUiEvent.PhoneChanged("0999999999"))
+            model.onEvent(ProviderSetupUiEvent.EmailChanged("invalid-email"))
             model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
             assertEquals(0, repo.profileWrites)
             assertTrue(model.uiState.value.profile.issues.any { it.field == "email" })
-            model.onEvent(ProviderSetupUiEvent.EmailChanged("provider@example.com"))
+
+            model.onEvent(ProviderSetupUiEvent.EmailChanged(""))
             model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
             advanceUntilIdle()
             assertEquals(1, repo.profileWrites)
             assertEquals("+251911234567", repo.profile?.phone)
-            assertEquals("provider@example.com", repo.profile?.email)
+            assertNull(repo.profile?.email)
         } finally { model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain() }
     }
 

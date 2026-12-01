@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ProviderProfessionalProfile(
     val fullName: String,
-    val email: String,
+    val email: String?,
     val phone: String?,
     val experienceYears: Int,
     val skills: List<String>,
@@ -43,7 +43,7 @@ data class ProviderProfessionalProfile(
 
     override fun hashCode(): Int {
         var result = fullName.hashCode()
-        result = 31 * result + email.hashCode()
+        result = 31 * result + (email?.hashCode() ?: 0)
         result = 31 * result + (phone?.hashCode() ?: 0)
         result = 31 * result + experienceYears
         result = 31 * result + skills.hashCode()

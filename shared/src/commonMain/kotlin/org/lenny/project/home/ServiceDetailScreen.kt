@@ -299,7 +299,7 @@ fun ServiceDetailsContent(
                     ServiceFormLabel(
                         title = stringResource(Res.string.home_describe_the_service),
                         subtitle = stringResource(Res.string.marketplace_description_required, MIN_SERVICE_DESCRIPTION_LENGTH),
-                        trailing = "${state.description.length}/500"
+                        trailing = stringResource(Res.string.suggestion_character_count, state.description.length, 4000)
                         , isRequired = true
                     )
 
@@ -307,7 +307,7 @@ fun ServiceDetailsContent(
                         value = state.description,
                         onValueChange = { onEvent(ServiceDetailsUiEvent.DescriptionChanged(it)) },
                         multiline = true,
-                        maxCharacters = 500,
+                        maxCharacters = 4000,
 //                        placeholder = stringResource(Res.string.home_describe_the_service_you_need)
                     )
 

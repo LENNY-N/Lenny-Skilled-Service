@@ -46,6 +46,14 @@ class Service(
 ) {
     private val httpClient: HttpClient = httpClient.withSessionBearerAuth(sessionManager, refreshEndpoint)
 
+    internal suspend fun suggestCategory(
+        request: org.lenny.project.home.data.dto.CategorySuggestionRequest
+    ): HttpResponse = httpClient.post(Routes.CATEGORY_SUGGESTIONS) {
+        requireSession()
+        contentType(ContentType.Application.Json)
+        setBody(request)
+    }
+
     internal suspend fun getNotifications(unreadOnly: Boolean, page: Int, size: Int): HttpResponse =
         httpClient.get(Routes.NOTIFICATIONS) {
             requireSession()

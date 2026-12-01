@@ -104,7 +104,8 @@ internal class ProviderSetupRepositoryImpl(
     override suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile {
         val dto = service.saveProviderProfile(profile.toProfileRequest()).requireSuccess().body<ProviderProfileResponse>()
         check(dto.accountId == accountId())
-        if (dto.fullName.isNullOrBlank() || dto.email.isNullOrBlank() ||
+        if (dto.fullName.isNullOrBlank() ||
+            (!profile.email.isNullOrBlank() && dto.email.isNullOrBlank()) ||
             (!profile.phone.isNullOrBlank() && dto.phone.isNullOrBlank())) {
             throw ProviderSetupException(ProviderSetupException.Reason.INVALID_RESPONSE)
         }

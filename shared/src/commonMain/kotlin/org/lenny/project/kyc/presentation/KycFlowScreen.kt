@@ -55,6 +55,7 @@ import org.lenny.project.kyc.domain.model.KycCapturedMedia
 import org.lenny.project.kyc.domain.model.KycDocumentType
 import org.lenny.project.kyc.domain.model.KycStep
 import org.lenny.project.kyc.domain.model.KycSubmissionStatus
+import org.lenny.project.kyc.domain.model.LivenessChallengeStep
 import org.lenny.project.kyc.platform.KycDocumentCameraPreview
 import org.lenny.project.kyc.platform.KycLocalImagePreview
 import org.lenny.project.kyc.platform.KycSelfieCameraPreview
@@ -139,6 +140,7 @@ fun KycFlowContent(
         KycStep.SELFIE -> KycSelfieCaptureStep(
             state = state,
             onValidationChanged = { onEvent(KycUiEvent.FaceValidationUpdated(it)) },
+            onAdvanceLiveness = { onEvent(KycUiEvent.AdvanceLivenessStep) },
             onCaptured = { onEvent(KycUiEvent.MediaCaptured(it)) },
             onError = { onEvent(KycUiEvent.CaptureError(it)) },
             onConfirm = { onEvent(KycUiEvent.ConfirmCapturedMedia) },
@@ -435,6 +437,7 @@ private fun KycDocumentCaptureStep(
 private fun KycSelfieCaptureStep(
     state: KycUiState,
     onValidationChanged: (FaceValidationState) -> Unit,
+    onAdvanceLiveness: () -> Unit,
     onCaptured: (KycCapturedMedia) -> Unit,
     onError: (String) -> Unit,
     onConfirm: () -> Unit,
@@ -443,12 +446,22 @@ private fun KycSelfieCaptureStep(
 ) {
     var captureTrigger by remember { mutableIntStateOf(0) }
     val pendingMedia = state.pendingPreviewMedia
-    val isValid = state.faceValidationState is FaceValidationState.Valid
+    val activeStep = state.activeLivenessStep
+    val poseMatched = state.isCurrentLivenessPoseMatched
+    val readyToCapture = state.isReadyToCaptureSelfie
 
-    // Optional automatic capture after 2 seconds of continuous valid face alignment.
-    LaunchedEffect(isValid, pendingMedia) {
-        if (isValid && pendingMedia == null) {
-            delay(2000L)
+    // Advance after holding each directional liveness pose briefly.
+    LaunchedEffect(poseMatched, state.currentLivenessIndex, pendingMedia) {
+        if (poseMatched && pendingMedia == null && activeStep != LivenessChallengeStep.LOOK_STRAIGHT) {
+            delay(350L)
+            onAdvanceLiveness()
+        }
+    }
+
+    // Automatic capture after holding the final straight-ahead pose.
+    LaunchedEffect(readyToCapture, pendingMedia) {
+        if (readyToCapture && pendingMedia == null) {
+            delay(1200L)
             captureTrigger += 1
         }
     }
@@ -463,7 +476,7 @@ private fun KycSelfieCaptureStep(
                 onError = onError,
                 modifier = Modifier.fillMaxSize()
             )
-            SelfieOvalOverlay(isValid = isValid, modifier = Modifier.fillMaxSize())
+            SelfieOvalOverlay(isValid = poseMatched, modifier = Modifier.fillMaxSize())
         } else {
             KycLocalImagePreview(
                 filePath = pendingMedia.filePath,
@@ -503,8 +516,27 @@ private fun KycSelfieCaptureStep(
                     )
                 }
                 if (pendingMedia == null) {
-                    val feedbackText = faceValidationFeedback(state.faceValidationState)
-                    val badgeColor = if (isValid) Color(0xFF16A34A) else Color(0xFFDC2626)
+                    val isFaceInFrame = state.faceValidationState is FaceValidationState.Valid ||
+                        state.faceValidationState is FaceValidationState.IncorrectOrientation
+                    val feedbackText = if (isFaceInFrame) {
+                        livenessStepPrompt(activeStep, readyToCapture)
+                    } else {
+                        faceValidationFeedback(state.faceValidationState)
+                    }
+                    val badgeColor = if (poseMatched) Color(0xFF16A34A) else Color(0xFFDC2626)
+                    Text(
+                        text = stringResource(
+                            Res.string.kyc_liveness_step_progress,
+                            state.currentLivenessIndex + 1,
+                            state.livenessSteps.size
+                        ),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
                     Text(
                         text = feedbackText,
                         color = Color.White,
@@ -514,7 +546,7 @@ private fun KycSelfieCaptureStep(
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         textAlign = TextAlign.Center
                     )
-                    if (isValid) {
+                    if (readyToCapture) {
                         Text(
                             text = stringResource(Res.string.kyc_selfie_auto_hint),
                             color = Color.White.copy(alpha = 0.9f),
@@ -524,7 +556,7 @@ private fun KycSelfieCaptureStep(
                     }
                     Button(
                         onClick = { captureTrigger += 1 },
-                        enabled = isValid,
+                        enabled = readyToCapture,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -798,14 +830,27 @@ private fun documentTypeDescription(type: KycDocumentType): String = when (type)
 }
 
 @Composable
+private fun livenessStepPrompt(step: LivenessChallengeStep, readyToCapture: Boolean): String = when (step) {
+    LivenessChallengeStep.TURN_LEFT -> stringResource(Res.string.kyc_liveness_turn_left)
+    LivenessChallengeStep.TURN_RIGHT -> stringResource(Res.string.kyc_liveness_turn_right)
+    LivenessChallengeStep.LOOK_UP -> stringResource(Res.string.kyc_liveness_look_up)
+    LivenessChallengeStep.LOOK_DOWN -> stringResource(Res.string.kyc_liveness_look_down)
+    LivenessChallengeStep.LOOK_STRAIGHT -> if (readyToCapture) {
+        stringResource(Res.string.kyc_selfie_valid)
+    } else {
+        stringResource(Res.string.kyc_liveness_look_straight)
+    }
+}
+
+@Composable
 private fun faceValidationFeedback(state: FaceValidationState): String = when (state) {
     FaceValidationState.NoFaceDetected -> stringResource(Res.string.kyc_selfie_no_face)
     FaceValidationState.MultipleFacesDetected -> stringResource(Res.string.kyc_selfie_multiple_faces)
     FaceValidationState.TooFar -> stringResource(Res.string.kyc_selfie_too_far)
     FaceValidationState.TooClose -> stringResource(Res.string.kyc_selfie_too_close)
     FaceValidationState.OffCenter -> stringResource(Res.string.kyc_selfie_off_center)
-    FaceValidationState.IncorrectOrientation -> stringResource(Res.string.kyc_selfie_orientation)
-    FaceValidationState.Valid -> stringResource(Res.string.kyc_selfie_valid)
+    is FaceValidationState.IncorrectOrientation -> stringResource(Res.string.kyc_selfie_orientation)
+    is FaceValidationState.Valid -> stringResource(Res.string.kyc_selfie_valid)
     FaceValidationState.Processing -> stringResource(Res.string.kyc_selfie_processing)
     is FaceValidationState.Error -> state.message ?: stringResource(Res.string.kyc_selfie_processing)
 }

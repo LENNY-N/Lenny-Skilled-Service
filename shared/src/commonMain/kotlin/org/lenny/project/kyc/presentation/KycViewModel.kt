@@ -17,6 +17,7 @@ import org.lenny.project.kyc.domain.model.KycDocumentType
 import org.lenny.project.kyc.domain.model.KycStep
 import org.lenny.project.kyc.domain.model.KycSubmissionStatus
 import org.lenny.project.kyc.domain.model.KycVerificationRecord
+import org.lenny.project.kyc.domain.model.LivenessChallengeStep
 import org.lenny.project.kyc.domain.repository.KycRepository
 import org.lenny.project.kyc.platform.deleteKycMediaFile
 import org.lenny.project.kyc.platform.readKycMediaBytes
@@ -35,12 +36,43 @@ data class KycUiState(
     val pendingPreviewMedia: KycCapturedMedia? = null,
     val faceValidationState: FaceValidationState = FaceValidationState.Processing,
     val faceThresholds: FaceValidationThresholds = FaceValidationThresholds(),
+    val livenessSteps: List<LivenessChallengeStep> = listOf(
+        LivenessChallengeStep.TURN_LEFT,
+        LivenessChallengeStep.TURN_RIGHT,
+        LivenessChallengeStep.LOOK_UP,
+        LivenessChallengeStep.LOOK_DOWN,
+        LivenessChallengeStep.LOOK_STRAIGHT
+    ),
+    val currentLivenessIndex: Int = 0,
     val isSubmitting: Boolean = false,
     val isLoadingStatus: Boolean = false,
     val errorMessage: String? = null,
     val verificationRecord: KycVerificationRecord = KycVerificationRecord(),
     val singleCaptureRetakeTarget: KycStep? = null
-)
+) {
+    val activeLivenessStep: LivenessChallengeStep
+        get() = livenessSteps.getOrElse(currentLivenessIndex) { LivenessChallengeStep.LOOK_STRAIGHT }
+
+    val isCurrentLivenessPoseMatched: Boolean
+        get() {
+            val pose = when (val s = faceValidationState) {
+                is FaceValidationState.Valid -> s.pose
+                is FaceValidationState.IncorrectOrientation -> s.pose
+                else -> return false
+            }
+            return when (activeLivenessStep) {
+                LivenessChallengeStep.TURN_LEFT -> pose.yawDegrees >= faceThresholds.challengeYawDegrees
+                LivenessChallengeStep.TURN_RIGHT -> pose.yawDegrees <= -faceThresholds.challengeYawDegrees
+                LivenessChallengeStep.LOOK_UP -> pose.pitchDegrees >= faceThresholds.challengePitchDegrees
+                LivenessChallengeStep.LOOK_DOWN -> pose.pitchDegrees <= -faceThresholds.challengePitchDegrees
+                LivenessChallengeStep.LOOK_STRAIGHT -> faceValidationState is FaceValidationState.Valid
+            }
+        }
+
+    val isReadyToCaptureSelfie: Boolean
+        get() = activeLivenessStep == LivenessChallengeStep.LOOK_STRAIGHT &&
+            faceValidationState is FaceValidationState.Valid
+}
 
 sealed interface KycUiEvent {
     data class Initialize(val role: ProfileRole, val startAtStatusIfSubmitted: Boolean = false) : KycUiEvent
@@ -53,6 +85,7 @@ sealed interface KycUiEvent {
     data object ConfirmCapturedMedia : KycUiEvent
     data object RetakePendingMedia : KycUiEvent
     data class FaceValidationUpdated(val state: FaceValidationState) : KycUiEvent
+    data object AdvanceLivenessStep : KycUiEvent
     data object RetakeFrontFromReview : KycUiEvent
     data object RetakeBackFromReview : KycUiEvent
     data object RetakeSelfieFromReview : KycUiEvent
@@ -111,7 +144,13 @@ class KycViewModel(
             }
             KycUiEvent.RetakePendingMedia -> {
                 val pending = _uiState.value.pendingPreviewMedia
-                _uiState.update { it.copy(pendingPreviewMedia = null, errorMessage = null) }
+                _uiState.update {
+                    it.copy(
+                        pendingPreviewMedia = null,
+                        currentLivenessIndex = if (it.currentStep == KycStep.SELFIE) 0 else it.currentLivenessIndex,
+                        errorMessage = null
+                    )
+                }
                 if (pending != null) {
                     viewModelScope.launch { deleteKycMediaFile(pending.filePath) }
                 }
@@ -120,6 +159,15 @@ class KycViewModel(
             is KycUiEvent.FaceValidationUpdated -> {
                 if (_uiState.value.faceValidationState != event.state) {
                     _uiState.update { it.copy(faceValidationState = event.state) }
+                }
+            }
+            KycUiEvent.AdvanceLivenessStep -> {
+                _uiState.update { state ->
+                    if (state.currentLivenessIndex < state.livenessSteps.lastIndex && state.isCurrentLivenessPoseMatched) {
+                        state.copy(currentLivenessIndex = state.currentLivenessIndex + 1)
+                    } else {
+                        state
+                    }
                 }
             }
             KycUiEvent.RetakeFrontFromReview -> _uiState.update {
@@ -143,6 +191,7 @@ class KycViewModel(
                     currentStep = KycStep.SELFIE,
                     pendingPreviewMedia = null,
                     faceValidationState = FaceValidationState.Processing,
+                    currentLivenessIndex = 0,
                     singleCaptureRetakeTarget = KycStep.REVIEW,
                     errorMessage = null
                 )

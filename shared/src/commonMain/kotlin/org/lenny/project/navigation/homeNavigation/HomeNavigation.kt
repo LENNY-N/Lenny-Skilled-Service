@@ -1,5 +1,7 @@
 package org.lenny.project.home
 
+import org.lenny.project.home.presentation.describeissue.DescribeIssueRoute
+
 import lenny.shared.generated.resources.navigation_unable_to_select_document
 import lenny.shared.generated.resources.navigation_proposal_not_found
 import lenny.shared.generated.resources.navigation_job_not_found
@@ -706,7 +708,7 @@ fun HomeNavigation(
                     }
                 }
 
-                DescribeIssueScreen(
+                DescribeIssueRoute(
                     description = jobDraft.description,
                     onDescriptionChange = {
                         jobDraft = jobDraft.copy(
@@ -725,7 +727,13 @@ fun HomeNavigation(
                     onBack = {
                         navController.popBackStack()
                     },
-                    onSuggestService = {
+                    onDetails = { description, category ->
+                        jobDraft = jobDraft.copy(
+                            description = description,
+                            category = category?.name.orEmpty(),
+                            categoryId = category?.id.orEmpty(),
+                            aiPrefilled = category != null
+                        )
                         navController.navigate(ServiceDetails)
                     }
                 )

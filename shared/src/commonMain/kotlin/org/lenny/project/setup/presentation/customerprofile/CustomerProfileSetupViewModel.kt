@@ -102,7 +102,7 @@ data class CustomerProfileSetupUiState(
                 !isLoadingDistricts && !districtLoadFailed &&
                 serviceArea != null && districtOptions.any { it.id == serviceArea.id } &&
                 !preferredLanguage.isNullOrBlank() &&
-                isValidEmail(email) &&
+                ((phoneProvidedByAuth && email.isBlank()) || isValidEmail(email.trim())) &&
                 (emailProvidedByAuth ||
                         phoneProvidedByAuth ||
                         !phone.isNullOrBlank())
@@ -405,11 +405,15 @@ class CustomerProfileSetupViewModel(
 
         val form = _uiState.value
         if (form.isInteractionLocked) return
+        val trimmedEmail = form.email.trim()
+        val emailOptional = form.phoneProvidedByAuth
         val issues = buildList {
             fun invalid(field: String, resource: StringResource) { add(SetupIssue(field, resource)) }
             if (form.photo == null && !form.hasUploadedPhoto) invalid("photo", Res.string.setup_photo_required)
             if (form.fullName.isBlank()) invalid("fullName", Res.string.setup_error_name_required)
-            if (!isValidEmail(form.email.trim())) invalid("email", Res.string.setup_error_email_invalid)
+            if ((trimmedEmail.isNotEmpty() || !emailOptional) && !isValidEmail(trimmedEmail)) {
+                invalid("email", Res.string.setup_error_email_invalid)
+            }
             if (!form.emailProvidedByAuth && !form.phoneProvidedByAuth && form.phone.isNullOrBlank()) {
                 invalid("phone", Res.string.setup_error_phone_required)
             }
@@ -434,7 +438,7 @@ class CustomerProfileSetupViewModel(
                 val profile = createdProfile ?: setupRepository.createProfile(
                     CustomerProfileCreate(
                         fullName = form.fullName.trim(),
-                        email = form.email.trim(),
+                        email = trimmedEmail.takeIf(String::isNotBlank),
                         phone = form.phone?.trim()
                             ?.takeIf { it.isNotBlank() }
                             ?.let { number ->
@@ -493,7 +497,7 @@ class CustomerProfileSetupViewModel(
                     sessionManager.updateUser(
                         user.copy(
                             fullName = profile.fullName?.takeIf(String::isNotBlank) ?: form.fullName.trim(),
-                            email = profile.email?.takeIf(String::isNotBlank) ?: form.email.trim(),
+                            email = profile.email?.takeIf(String::isNotBlank) ?: trimmedEmail.takeIf(String::isNotBlank),
                             phone = profile.phone ?: form.phone,
                             profilePhotoBytes = uploadedPhotoBytes ?: user.profilePhotoBytes
                         )

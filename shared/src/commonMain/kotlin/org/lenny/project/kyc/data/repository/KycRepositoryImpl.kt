@@ -47,7 +47,7 @@ internal class KycRepositoryImpl(
         val kycEvidence = buildList {
             add(
                 ProviderEvidence(
-                    type = documentType.name,
+                    type = documentType.backendType,
                     identifier = "identity-front",
                     fileName = "identity-front.jpg",
                     mimeType = "image/jpeg",
@@ -57,7 +57,7 @@ internal class KycRepositoryImpl(
             if (backBytes != null && backBytes.isNotEmpty()) {
                 add(
                     ProviderEvidence(
-                        type = documentType.name,
+                        type = documentType.backendType,
                         identifier = "identity-back",
                         fileName = "identity-back.jpg",
                         mimeType = "image/jpeg",
@@ -99,7 +99,8 @@ internal class KycRepositoryImpl(
     }
 
     private fun VerificationResponse.toRecord(): KycVerificationRecord {
-        val reason = decisionReason?.takeIf { it.isNotBlank() }
+        val reason = rejectionReason?.takeIf { it.isNotBlank() }
+            ?: decisionReason?.takeIf { it.isNotBlank() }
             ?: decisions.maxByOrNull { it.decidedAt }?.reason?.takeIf { it.isNotBlank() }
         val effectiveSubmittedAt = submittedAt?.takeIf { it.isNotBlank() }
             ?: submissions.maxByOrNull { it.submittedAt }?.submittedAt?.takeIf { it.isNotBlank() }

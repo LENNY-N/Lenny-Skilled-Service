@@ -11,8 +11,16 @@ import lenny.shared.generated.resources.home_describe_the_issue_where_it_occurs_
 import lenny.shared.generated.resources.home_describe_what_you_need
 import lenny.shared.generated.resources.home_our_system_matches_the_description_to_relevant_trade_specialties_before_you
 import lenny.shared.generated.resources.home_suggest_service
-import lenny.shared.generated.resources.marketplace_description_required
-import org.lenny.project.jobs.domain.model.MIN_SERVICE_DESCRIPTION_LENGTH
+import org.lenny.project.home.domain.repository.MIN_SUGGESTION_DESCRIPTION_LENGTH
+import org.lenny.project.home.domain.repository.MAX_SUGGESTION_DESCRIPTION_LENGTH
+import lenny.shared.generated.resources.suggestion_loading
+import lenny.shared.generated.resources.suggestion_unavailable
+import lenny.shared.generated.resources.suggestion_no_match
+import org.lenny.project.home.presentation.describeissue.DescribeIssueError
+import lenny.shared.generated.resources.suggestion_failed
+import lenny.shared.generated.resources.suggestion_choose_manually
+import lenny.shared.generated.resources.suggestion_description_required
+import lenny.shared.generated.resources.suggestion_character_count
 import lenny.shared.generated.resources.home_tell_us_about_the_problem_or_service_you_need_and_we_ll_help_identify_the_r
 import lenny.shared.generated.resources.home_what_happens_next
 
@@ -48,7 +56,10 @@ fun DescribeIssueScreen(
     onRemovePhoto: (JobPhoto) -> Unit,
     onBack: () -> Unit,
     onSuggestService: () -> Unit,
-    modifier: Modifier = Modifier
+    onChooseManually: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    error: DescribeIssueError? = null
 ) {
     Scaffold(
         modifier = modifier,
@@ -65,13 +76,13 @@ fun DescribeIssueScreen(
                 shadowElevation = 4.dp
             ) {
                 JobPrimaryButton(
-                    title = stringResource(Res.string.home_suggest_service),
+                    title = stringResource(if (isLoading) Res.string.suggestion_loading else Res.string.home_suggest_service),
                     onClick = onSuggestService,
                     modifier = Modifier.padding(
                         horizontal = 16.dp,
                         vertical = 14.dp
                     ),
-                    enabled = description.trim().length >= MIN_SERVICE_DESCRIPTION_LENGTH
+                    enabled = !isLoading && description.trim().length in MIN_SUGGESTION_DESCRIPTION_LENGTH..MAX_SUGGESTION_DESCRIPTION_LENGTH
                 )
             }
         }
@@ -103,7 +114,7 @@ fun DescribeIssueScreen(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 value = description,
                 onValueChange = {
-                    if (it.length <= 500) {
+                    if (it.length <= MAX_SUGGESTION_DESCRIPTION_LENGTH) {
                         onDescriptionChange(it)
                     }
                 },
@@ -125,12 +136,12 @@ fun DescribeIssueScreen(
                 supportingText = {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            stringResource(Res.string.marketplace_description_required, MIN_SERVICE_DESCRIPTION_LENGTH),
+                            stringResource(Res.string.suggestion_description_required, MIN_SUGGESTION_DESCRIPTION_LENGTH),
                             modifier = Modifier.weight(1f),
                             fontSize = 10.sp,
                             color = secondaryText
                         )
-                        Text("${description.length}/500", fontSize = 10.sp, color = secondaryText)
+                        Text(stringResource(Res.string.suggestion_character_count, description.length, MAX_SUGGESTION_DESCRIPTION_LENGTH), fontSize = 10.sp, color = secondaryText)
                     }
                 },
                 shape = RoundedCornerShape(10.dp),
@@ -141,6 +152,21 @@ fun DescribeIssueScreen(
                     unfocusedContainerColor = surface
                 )
             )
+
+            if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (error != null) {
+                val message = when (error) {
+                    DescribeIssueError.UNAVAILABLE -> Res.string.suggestion_unavailable
+                    DescribeIssueError.NO_SUGGESTION -> Res.string.suggestion_no_match
+                    DescribeIssueError.GENERIC -> Res.string.suggestion_failed
+                }
+                Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+            }
+            onChooseManually?.let { action ->
+                TextButton(onClick = action) {
+                    Text(stringResource(Res.string.suggestion_choose_manually))
+                }
+            }
 
             Spacer(Modifier.height(5.dp))
 

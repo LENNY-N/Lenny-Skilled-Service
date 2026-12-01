@@ -41,6 +41,12 @@
     <string name="kyc_selfie_valid">Perfect! Ready to capture.</string>
     <string name="kyc_selfie_processing">Aligning camera…</string>
     <string name="kyc_selfie_auto_hint">Hold steady for automatic capture or tap Capture.</string>
+    <string name="kyc_liveness_step_progress">Step %1$d of %2$d</string>
+    <string name="kyc_liveness_turn_left">Turn your head slowly to the left.</string>
+    <string name="kyc_liveness_turn_right">Turn your head slowly to the right.</string>
+    <string name="kyc_liveness_look_up">Tilt your head slightly up.</string>
+    <string name="kyc_liveness_look_down">Tilt your head slightly down.</string>
+    <string name="kyc_liveness_look_straight">Now look straight ahead.</string>
 
     <string name="kyc_review_title">Review Evidence</string>
     <string name="kyc_review_subtitle">Confirm your captured photos before submitting for review.</string>

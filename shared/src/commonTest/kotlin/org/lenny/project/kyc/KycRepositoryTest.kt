@@ -68,7 +68,7 @@ class KycRepositoryTest {
                       "id": "sub-1",
                       "submittedAt": "2026-11-30T00:00:00Z",
                       "evidence": [
-                        { "id": "e-1", "identifier": "identity-front", "type": "PASSPORT" },
+                        { "id": "e-1", "identifier": "identity-front", "type": "Valid Passport" },
                         { "id": "e-2", "identifier": "selfie", "type": "SELFIE" }
                       ]
                     }

@@ -213,6 +213,68 @@ class CustomerSetupApiTest {
         }
     }
 
+    @Test
+    fun phoneSignupKeepsEmailOptionalWhileValidatingNonBlankEmail() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val client = client(StandardTestDispatcher(testScheduler)) { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/customers/me/profile" -> {
+                    if (request.method == io.ktor.http.HttpMethod.Get) {
+                        respond("", HttpStatusCode.NotFound, headers = jsonHeaders)
+                    } else {
+                        respond(
+                            """{"accountId":"customer","fullName":"Sara","phone":"+251911234567","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"en","profilePhotoUrl":"/api/v1/me/profile-photo","setupComplete":false,"createdAt":"now","updatedAt":"now"}""",
+                            headers = jsonHeaders
+                        )
+                    }
+                }
+                else -> respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+            }
+        }
+        val session = TestSession(
+            User(
+                id = "customer",
+                email = null,
+                phone = "+251911234567",
+                status = AccountStatus.ACTIVE,
+                roles = setOf(AccountRole.CUSTOMER),
+                fullName = "Sara"
+            )
+        )
+        val preferences = object : CustomerSetupPreferences by TestPreferences() {
+            override suspend fun getDefaults(accountId: String) = CustomerSetupDefaults(
+                serviceArea = ServiceArea("bole", "Bole"),
+                preferredLanguage = "en"
+            )
+        }
+        try {
+            val model = CustomerProfileSetupViewModel(
+                CustomerSetupRepositoryImpl(Service(client, session)),
+                session,
+                preferences
+            )
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.phoneProvidedByAuth)
+            assertFalse(model.uiState.value.emailProvidedByAuth)
+
+            // Reject malformed non-blank email
+            model.onEvent(CustomerProfileSetupUiEvent.EmailChanged("invalid-email"))
+            model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
+            assertTrue(model.uiState.value.issues.any { it.field == "email" })
+
+            // Allow blank email for phone sign-up
+            model.onEvent(CustomerProfileSetupUiEvent.EmailChanged(""))
+            assertFalse(model.uiState.value.issues.any { it.field == "email" })
+
+            // Even without photo, email should not be reported as an issue
+            model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
+            assertFalse(model.uiState.value.issues.any { it.field == "email" })
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun client(
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
         handler: io.ktor.client.engine.mock.MockRequestHandler

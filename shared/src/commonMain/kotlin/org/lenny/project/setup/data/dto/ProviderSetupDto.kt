@@ -10,7 +10,7 @@ import org.lenny.project.setup.domain.model.ProviderQualification
 @Serializable
 internal data class ProviderProfileRequest(
     val fullName: String,
-    val email: String,
+    val email: String?,
     val phone: String?,
     val experienceYears: Int,
     val skills: List<String>,

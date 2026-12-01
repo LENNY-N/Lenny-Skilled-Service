@@ -94,7 +94,7 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
                 stringResource(Res.string.provider_setup_email),
                 profile.email,
                 { onEvent(ProviderSetupUiEvent.EmailChanged(it)) },
-                isRequired = true,
+                isRequired = !profile.phoneProvidedByAuth,
                 enabled = editable,
                 has_leading_icon = true,
                 icon = Res.drawable.email_icon,
