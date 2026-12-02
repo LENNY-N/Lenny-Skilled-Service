@@ -11,7 +11,13 @@ val profileModule = module {
     single<CustomerProfileRepository> { CustomerProfileRepositoryImpl(get(), get(), get(), getOrNull()) }
     single<ProviderProfileRepository> { ProviderProfileRepositoryImpl(get(), get(), get(), getOrNull()) }
     single<ProfileAccountRepository> {
-        ProfileAccountRepositoryImpl(get(), get(), get()) {
+        ProfileAccountRepositoryImpl(
+            service = get(),
+            session = get(),
+            languagePreferences = get(),
+            appPreferences = getOrNull(),
+            customerPreferences = getOrNull()
+        ) {
             getKoin().getOrNull<MainSessionStore>()?.recordLocalPreferenceWrite()
         }
     }

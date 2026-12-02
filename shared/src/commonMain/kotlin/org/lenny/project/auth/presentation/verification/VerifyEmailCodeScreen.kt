@@ -228,15 +228,6 @@ fun VerifyEmailCodeContent(
 
         Spacer(Modifier.height(32.dp))
 
-        if (state.isLoading && !state.showSuccessDialog) {
-            CircularProgressIndicator(
-                modifier = Modifier
-                    .size(24.dp)
-                    .align(Alignment.CenterHorizontally)
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-
         PrimaryButton(
             title = stringResource(
                 when (state.operation) {
@@ -246,7 +237,8 @@ fun VerifyEmailCodeContent(
                 }
             ),
             onClick = { onEvent(VerifyEmailUiEvent.Verify) },
-            enabled = state.canVerify
+            enabled = state.canVerify,
+            isLoading = state.isLoading && !state.showSuccessDialog
         )
 
         Spacer(Modifier.height(18.dp))

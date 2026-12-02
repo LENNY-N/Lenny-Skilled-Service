@@ -34,6 +34,7 @@ fun initializeKoin(
         config?.invoke(this)
         modules(
             platformModule(baseUrl ?: ""),
+            passwordResetModule,
             databaseModule,
             providerSetupModule,
             homeModule,

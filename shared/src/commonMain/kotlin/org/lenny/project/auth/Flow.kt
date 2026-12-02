@@ -16,6 +16,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.SignUpResult
 import org.lenny.project.auth.presentation.login.LoginScreen
+import org.lenny.project.auth.presentation.passwordreset.ForgotPasswordScreen
 import org.lenny.project.auth.presentation.method.AuthMethodScreen
 import org.lenny.project.auth.presentation.method.AuthMode
 import org.lenny.project.auth.presentation.phone.PhoneAuthenticationScreen
@@ -40,6 +41,7 @@ private enum class AuthStep {
     LOGIN,
     EMAIL_SIGN_UP,
     EMAIL_LOGIN,
+    FORGOT_PASSWORD,
     PHONE_NUMBER,
     PROFILE_SETUP,
     CUSTOMER_HOME,
@@ -184,7 +186,7 @@ fun AuthFlowExample(
                     currentStep = AuthStep.EMAIL_SIGN_UP
                 },
                 onForgotPassword = {
-                    // TODO: Forgot password screen
+                    currentStep = AuthStep.FORGOT_PASSWORD
                 },
                 onLoginSuccess = { success ->
                     val isProvider = AccountRole.SERVICE_PROVIDER in success.user.roles
@@ -196,6 +198,12 @@ fun AuthFlowExample(
                     onAuthenticated()
                 }
             )
+        }
+
+        AuthStep.FORGOT_PASSWORD -> {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+                ForgotPasswordScreen(onReturnToLogin = { currentStep = AuthStep.EMAIL_LOGIN })
+            }
         }
 
         AuthStep.PHONE_NUMBER -> {

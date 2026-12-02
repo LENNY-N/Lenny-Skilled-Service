@@ -56,6 +56,7 @@ import platform.AVFoundation.AVCaptureSession
 import platform.AVFoundation.AVCaptureSessionPresetPhoto
 import platform.AVFoundation.AVCaptureVideoDataOutput
 import platform.AVFoundation.AVCaptureVideoDataOutputSampleBufferDelegateProtocol
+import platform.AVFoundation.AVCaptureVideoOrientationPortrait
 import platform.AVFoundation.AVCaptureVideoPreviewLayer
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.AVFoundation.AVMediaTypeVideo
@@ -76,7 +77,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
-import platform.ImageIO.kCGImagePropertyOrientationLeftMirrored
+import platform.ImageIO.kCGImagePropertyOrientationUp
 import platform.UIKit.UIColor
 import platform.UIKit.UIGraphicsBeginImageContextWithOptions
 import platform.UIKit.UIGraphicsEndImageContext
@@ -90,6 +91,7 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.Vision.VNFaceObservation
 import platform.Vision.VNDetectFaceRectanglesRequest
+import platform.Vision.VNDetectFaceRectanglesRequestRevision3
 import platform.Vision.VNImageRequestHandler
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
@@ -330,10 +332,12 @@ private fun IosCameraHost(
                     val pixelBuffer = CMSampleBufferGetImageBuffer(didOutputSampleBuffer) ?: return
                     isAnalyzing = true
                     try {
-                        val request = VNDetectFaceRectanglesRequest()
+                        val request = VNDetectFaceRectanglesRequest().apply {
+                            revision = VNDetectFaceRectanglesRequestRevision3
+                        }
                         val handler = VNImageRequestHandler(
                             cVPixelBuffer = pixelBuffer,
-                            orientation = kCGImagePropertyOrientationLeftMirrored,
+                            orientation = kCGImagePropertyOrientationUp,
                             options = emptyMap<Any?, Any?>()
                         )
                         handler.performRequests(listOf(request), error = null)
@@ -404,6 +408,14 @@ private fun IosCameraHost(
                 }
                 if (session.canAddOutput(videoOutput)) {
                     session.addOutput(videoOutput)
+                    videoOutput.connectionWithMediaType(AVMediaTypeVideo)?.let { conn ->
+                        if (conn.isVideoOrientationSupported()) {
+                            conn.videoOrientation = AVCaptureVideoOrientationPortrait
+                        }
+                        if (conn.isVideoMirroringSupported()) {
+                            conn.videoMirrored = true
+                        }
+                    }
                 }
             }
 

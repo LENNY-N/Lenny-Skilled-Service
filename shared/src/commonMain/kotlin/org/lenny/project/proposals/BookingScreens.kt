@@ -897,7 +897,6 @@ private fun proposalErrorRes(error: ProposalError) = when (error) {
 
 @Composable
 internal fun ProposalFeedback(state: JobProposalsUiState) {
-    if (state.isSubmitting) CircularProgressIndicator()
     state.error?.let {
         Text(
             stringResource(proposalErrorRes(it)),

@@ -178,7 +178,12 @@ class LoginViewModel(
 
             LoginEvent.ForgotPasswordClicked -> _state.update { current ->
                 if (current.isInteractionLocked) current
-                else current.copy(navigation = LoginNavigation.ForgotPassword)
+                else current.copy(
+                    password = "",
+                    failure = null,
+                    showValidationErrors = false,
+                    navigation = LoginNavigation.ForgotPassword
+                )
             }
 
             LoginEvent.Submit -> onSubmit()

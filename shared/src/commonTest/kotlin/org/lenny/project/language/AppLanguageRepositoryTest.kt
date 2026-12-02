@@ -191,5 +191,6 @@ internal class LanguageAccounts : ProfileAccountRepository {
     override suspend fun downloadEvidence(id: String): ByteArray = error("Unused")
     override suspend fun updateProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String): ByteArray = bytes
     override suspend fun getProfilePhoto(): ByteArray? = null
+    override suspend fun switchMarketplaceMode(mode: org.lenny.project.auth.domain.model.AccountRole) {}
     override suspend fun deleteAccount() {}
 }

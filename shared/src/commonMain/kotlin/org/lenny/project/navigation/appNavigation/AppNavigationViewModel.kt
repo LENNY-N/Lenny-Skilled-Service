@@ -200,13 +200,14 @@ class AppNavigationViewModel(
         snapshot: AppPreferencesSnapshot,
         idUploadPending: Boolean
     ): AppNavigationUiState.Authenticated {
-        val role = user.resolveActiveRole(snapshot.selectedRole)
+        val activeUser = sessionManager.currentUser.value?.takeIf { it.id == user.id } ?: user
+        val role = activeUser.resolveActiveRole(snapshot.selectedRole)
             ?: error("No supported account role")
         if (snapshot.selectedRole != role) {
-            appPreferences.saveSelectedRole(user.id, role)
+            appPreferences.saveSelectedRole(activeUser.id, role)
         }
         val destination = when (role) {
-            AccountRole.CUSTOMER -> resolveCustomerDestination(user, snapshot.customerSetupComplete, idUploadPending)
+            AccountRole.CUSTOMER -> resolveCustomerDestination(activeUser, snapshot.customerSetupComplete, idUploadPending)
             AccountRole.SERVICE_PROVIDER -> {
                 val step = snapshot.providerSetupStep ?: providerSetupRepository.getProgress().step
                 when {

@@ -115,7 +115,8 @@ fun AuthMethodItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isGoogle: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    isLoading: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -123,7 +124,7 @@ fun AuthMethodItem(
             .height(54.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(surface)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled && !isLoading, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -146,11 +147,19 @@ fun AuthMethodItem(
             color = text
         )
 
-        Text(
-            text = "›",
-            fontSize = 23.sp,
-            color = secondaryText
-        )
+        if (isLoading) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = primary
+            )
+        } else {
+            Text(
+                text = "›",
+                fontSize = 23.sp,
+                color = secondaryText
+            )
+        }
     }
 }
 

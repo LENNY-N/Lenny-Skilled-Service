@@ -176,7 +176,8 @@ fun ServiceDetailsContent(
                                 else -> ServiceDetailsUiEvent.FindProvidersClicked
                             })
                         },
-                        enabled = !submitting && state.canContinue
+                        enabled = !submitting && state.canContinue,
+                        isLoading = submitting
                     )
                 }
             }

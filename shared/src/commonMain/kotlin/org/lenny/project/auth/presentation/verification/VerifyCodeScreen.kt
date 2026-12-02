@@ -203,15 +203,11 @@ fun VerifyCodeContent(
 
         Spacer(Modifier.height(32.dp))
 
-        if (state.isLoading) {
-            CircularProgressIndicator(Modifier.size(24.dp))
-            Spacer(Modifier.height(12.dp))
-        }
-
         PrimaryButton(
             title = stringResource(if (state.isLoading) Res.string.phone_verifying_code else Res.string.auth_verify),
             onClick = onVerify,
-            enabled = !state.isLocked && !state.isExpired
+            enabled = !state.isLocked && !state.isExpired,
+            isLoading = state.isLoading
         )
 
         Spacer(Modifier.height(18.dp))

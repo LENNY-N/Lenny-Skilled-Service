@@ -82,7 +82,8 @@ fun DescribeIssueScreen(
                         horizontal = 16.dp,
                         vertical = 14.dp
                     ),
-                    enabled = !isLoading && description.trim().length in MIN_SUGGESTION_DESCRIPTION_LENGTH..MAX_SUGGESTION_DESCRIPTION_LENGTH
+                    enabled = !isLoading && description.trim().length in MIN_SUGGESTION_DESCRIPTION_LENGTH..MAX_SUGGESTION_DESCRIPTION_LENGTH,
+                    isLoading = isLoading
                 )
             }
         }
@@ -153,7 +154,6 @@ fun DescribeIssueScreen(
                 )
             )
 
-            if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error != null) {
                 val message = when (error) {
                     DescribeIssueError.UNAVAILABLE -> Res.string.suggestion_unavailable

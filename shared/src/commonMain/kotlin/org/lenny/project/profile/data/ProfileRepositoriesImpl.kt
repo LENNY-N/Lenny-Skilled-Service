@@ -12,12 +12,14 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import org.lenny.project.auth.core.preferences.AppPreferences
 import org.lenny.project.auth.core.preferences.CustomerSetupDefaults
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
 import org.lenny.project.auth.core.preferences.ProviderSetupPreferences
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.ContactVerification
 import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.core.db.DistrictDao
@@ -312,6 +314,8 @@ internal class ProfileAccountRepositoryImpl(
     private val service: Service,
     private val session: SessionManager,
     private val languagePreferences: AppLanguagePreferences? = null,
+    private val appPreferences: AppPreferences? = null,
+    private val customerPreferences: CustomerSetupPreferences? = null,
     private val onLocalPreferenceMutation: (() -> Unit)? = null
 ) : ProfileAccountRepository {
     override suspend fun getPreferences(): ProfilePreferences {
@@ -378,6 +382,20 @@ internal class ProfileAccountRepositoryImpl(
         if (response.status == HttpStatusCode.OK) response.body<ByteArray>() else null
     } catch (_: Exception) {
         null
+    }
+
+    override suspend fun switchMarketplaceMode(mode: AccountRole) {
+        require(mode == AccountRole.CUSTOMER || mode == AccountRole.SERVICE_PROVIDER)
+        service.switchMarketplaceMode(mode.name).checked()
+        val current = session.currentUser.value ?: session.restoreUser() ?: return
+        if (mode !in current.roles) {
+            session.updateUser(current.copy(roles = current.roles + mode))
+        }
+        if (mode == AccountRole.CUSTOMER) {
+            customerPreferences?.setCustomerIdUploadPending(current.id, false)
+            appPreferences?.setSetupComplete(current.id, AccountRole.CUSTOMER, true)
+        }
+        appPreferences?.saveSelectedRole(current.id, mode)
     }
 
     override suspend fun deleteAccount() {

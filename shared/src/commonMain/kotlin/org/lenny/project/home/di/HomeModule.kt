@@ -53,7 +53,7 @@ val homeModule = module {
     single<SubmittedFeedbackStore> { DataStoreSubmittedFeedbackStore(get(named("app_datastore"))) }
     single<JobsRepository> { JobsRepositoryImpl(get(), get(), getOrNull(), get(), get()) }
     viewModelOf(::ReviewInvitationViewModel)
-    viewModelOf(::CustomerBookingDetailsViewModel)
+    viewModel { CustomerBookingDetailsViewModel(get(), get(), getOrNull()) }
     viewModel { params ->
         JobsViewModel(get(), params.get<JobsRole>(), params.get<String>(), params.getOrNull<JobsDetailTarget>(), get(), getOrNull())
     }

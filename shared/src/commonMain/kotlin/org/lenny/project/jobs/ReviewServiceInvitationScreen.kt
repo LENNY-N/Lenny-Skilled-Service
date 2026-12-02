@@ -96,25 +96,19 @@ fun ReviewServiceInvitationScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (uiState.isSubmitting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(36.dp),
-                            color = primary,
-                            strokeWidth = 3.dp
-                        )
-                    } else {
-                        JobPrimaryButton(
-                            title = stringResource(Res.string.jobs_send_invitation),
-                            onClick = {
-                                viewModel.onEvent(
-                                    ReviewInvitationUiEvent.SubmitInvitation(
-                                        providerId = invitation.provider.id,
-                                        draft = invitation.jobDraft
-                                    )
+                    JobPrimaryButton(
+                        title = stringResource(Res.string.jobs_send_invitation),
+                        onClick = {
+                            viewModel.onEvent(
+                                ReviewInvitationUiEvent.SubmitInvitation(
+                                    providerId = invitation.provider.id,
+                                    draft = invitation.jobDraft
                                 )
-                            }
-                        )
-                    }
+                            )
+                        },
+                        enabled = !uiState.isSubmitting,
+                        isLoading = uiState.isSubmitting
+                    )
 
                     val inlineError = when (uiState.error) {
                         InvitationError.INVALID_REQUEST -> Res.string.marketplace_invalid_request

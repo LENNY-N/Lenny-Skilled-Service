@@ -143,7 +143,8 @@ fun LoginScreen(
                 if (state.isSubmitting) Res.string.login_logging_in else Res.string.login_action
             ),
             onClick = { viewModel.onEvent(LoginEvent.Submit) },
-            enabled = !isBusy
+            enabled = !isBusy,
+            isLoading = state.isSubmitting
         )
 
         Spacer(Modifier.height(35.dp))

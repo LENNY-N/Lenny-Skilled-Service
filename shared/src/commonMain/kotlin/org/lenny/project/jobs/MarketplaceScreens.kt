@@ -128,7 +128,15 @@ internal fun PostingFeeScreen(
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             )
                         ) {
-                            Text(stringResource(Res.string.marketplace_pay_fee), fontWeight = FontWeight.SemiBold)
+                            if (state.isWorking) {
+                                CircularProgressIndicator(
+                                    Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            } else {
+                                Text(stringResource(Res.string.marketplace_pay_fee), fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
@@ -299,7 +307,6 @@ internal fun PostingFeeTransferScreen(
 
 @Composable
 internal fun PostingFeedback(state: PostingUiState) {
-    if (state.isWorking) CircularProgressIndicator(Modifier.size(28.dp))
     state.error?.let {
         Text(
             stringResource(when (it) {

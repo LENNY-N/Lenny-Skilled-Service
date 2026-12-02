@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -28,7 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.edit_profile_chevron
@@ -40,6 +45,8 @@ import lenny.shared.generated.resources.edit_profile_help_support
 import lenny.shared.generated.resources.edit_profile_log_out
 import lenny.shared.generated.resources.edit_profile_settings
 import lenny.shared.generated.resources.profile_amharic
+import lenny.shared.generated.resources.profile_browse_as_customer
+import lenny.shared.generated.resources.profile_browse_as_customer_hint
 import lenny.shared.generated.resources.profile_communication_notifications
 import lenny.shared.generated.resources.profile_delete_account_body
 import lenny.shared.generated.resources.profile_delete_account_cancel
@@ -48,6 +55,7 @@ import lenny.shared.generated.resources.profile_delete_account_deleting
 import lenny.shared.generated.resources.profile_delete_account_title
 import lenny.shared.generated.resources.profile_english
 import lenny.shared.generated.resources.profile_language_hint
+import lenny.shared.generated.resources.profile_marketplace_mode_failed
 import lenny.shared.generated.resources.profile_marketplace_notifications
 import lenny.shared.generated.resources.profile_preferences
 import lenny.shared.generated.resources.profile_preferences_hint
@@ -57,6 +65,7 @@ import lenny.shared.generated.resources.theme_setting_hint
 import lenny.shared.generated.resources.theme_setting_title
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.lenny.project.profile.components.ErrorText
 import org.lenny.project.profile.components.SaveButton
 import org.lenny.project.profile.components.Section
 import org.lenny.project.profile.components.SettingsRow
@@ -124,6 +133,17 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Section(stringResource(Res.string.edit_profile_settings)) {
+                if (state.showMarketplaceModeSwitch) {
+                    MarketplaceModeSwitchRow(
+                        checked = state.isCustomerMode,
+                        isSwitching = state.isSwitchingMarketplaceMode,
+                        hasError = state.marketplaceModeError,
+                        enabled = !state.isBusy,
+                        onCheckedChange = {
+                            viewModel.onEvent(SettingsUiEvent.ToggleMarketplaceMode(it))
+                        }
+                    )
+                }
                 SettingsRow(
                     stringResource(Res.string.profile_preferences),
                     stringResource(Res.string.profile_preferences_hint),
@@ -258,15 +278,6 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(Res.string.profile_delete_account_body))
                     state.deleteAccountError?.let { ProfileFieldError(it) }
-                    if (state.isDeletingAccount) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(Modifier.size(20.dp), color = primary)
-                            Text(stringResource(Res.string.profile_delete_account_deleting))
-                        }
-                    }
                 }
             },
             confirmButton = {
@@ -274,8 +285,15 @@ fun SettingsScreen(
                     onClick = { viewModel.onEvent(SettingsUiEvent.DeleteAccount) },
                     enabled = !state.isDeletingAccount
                 ) {
+                    if (state.isDeletingAccount) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = primary)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
-                        text = stringResource(Res.string.profile_delete_account_confirm),
+                        text = stringResource(
+                            if (state.isDeletingAccount) Res.string.profile_delete_account_deleting
+                            else Res.string.profile_delete_account_confirm
+                        ),
                         color = primary
                     )
                 }
@@ -295,5 +313,51 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun MarketplaceModeSwitchRow(
+    checked: Boolean,
+    isSwitching: Boolean,
+    hasError: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val label = stringResource(Res.string.profile_browse_as_customer)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, color = text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(Res.string.profile_browse_as_customer_hint),
+                    color = secondaryText,
+                    fontSize = 9.sp
+                )
+            }
+            if (isSwitching) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = primary, strokeWidth = 2.dp)
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+                modifier = Modifier.semantics { contentDescription = label },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = surface,
+                    checkedTrackColor = primary,
+                    uncheckedThumbColor = surface,
+                    uncheckedTrackColor = border,
+                    uncheckedBorderColor = border
+                )
+            )
+        }
+        if (hasError) {
+            ErrorText(stringResource(Res.string.profile_marketplace_mode_failed))
+        }
     }
 }

@@ -54,4 +54,7 @@
     <string name="profile_photo_save">Save Photo</string>
     <string name="profile_photo_saving">Saving...</string>
     <string name="profile_photo_cancel">Cancel</string>
+    <string name="profile_browse_as_customer">Browse as customer</string>
+    <string name="profile_browse_as_customer_hint">Switch between your provider workspace and hiring providers as a customer</string>
+    <string name="profile_marketplace_mode_failed">Unable to switch marketplace mode. Please try again.</string>
 </resources>

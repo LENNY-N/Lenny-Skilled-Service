@@ -7,7 +7,7 @@
     <string name="signup_email_error">Please enter a valid email address.</string>
     <string name="signup_password_label">Password</string>
     <string name="signup_password_placeholder">Create password</string>
-    <string name="signup_password_requirement">Use 12–128 characters.</string>
+    <string name="signup_password_requirement">Use 12–72 characters with an uppercase letter (A–Z), a lowercase letter (a–z), a number (0–9), and a special character (e.g. !@#). Spaces do not count as special characters.</string>
     <string name="signup_confirm_label">Confirm Password</string>
     <string name="signup_confirm_placeholder">Confirm your password</string>
     <string name="signup_password_mismatch">Passwords must match.</string>

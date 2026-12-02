@@ -443,15 +443,6 @@ private fun ProfilePhotoPreviewDialog(
                     }
                 }
                 error?.let { ProfileFieldError(it) }
-                if (isSaving) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                        Text(stringResource(Res.string.profile_photo_saving))
-                    }
-                }
             }
         },
         confirmButton = {
@@ -459,7 +450,11 @@ private fun ProfilePhotoPreviewDialog(
                 onClick = onConfirm,
                 enabled = !isSaving && imageBitmap != null
             ) {
-                Text(stringResource(Res.string.profile_photo_save))
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(if (isSaving) Res.string.profile_photo_saving else Res.string.profile_photo_save))
             }
         },
         dismissButton = {

@@ -73,8 +73,6 @@ internal fun ProfileFieldError(error: ProfileError) = ErrorText(stringResource(e
 fun ProfileSectionStatus(section: ProfileSection<*>, onRetry: () -> Unit) {
     if (section.isLoading && section.original == null) {
         ShimmerBox(Modifier.fillMaxWidth().height(40.dp), RoundedCornerShape(8.dp))
-    } else if (section.isSaving) {
-        CircularProgressIndicator(Modifier.size(24.dp))
     }
     section.error?.let { ProfileFieldError(it) }
     if (section.original == null && !section.isLoading) {
@@ -178,7 +176,6 @@ internal fun ProfileAccountContent(
         }
         ProfileSectionStatus(state.verification, retry)
     }
-    if (state.isDownloading) CircularProgressIndicator(Modifier.size(24.dp))
 
     when (dialog) {
 
@@ -211,6 +208,10 @@ internal fun ProfileAccountContent(
                         )
                     )
                 }, enabled = !state.isDownloading) {
+                    if (state.isDownloading) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(stringResource(Res.string.profile_download_evidence, evidence.fileName))
                 }
             }

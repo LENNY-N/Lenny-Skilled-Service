@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.language.domain.AppLanguageRepository
 import org.lenny.project.navigation.session.MainSessionStore
 import org.lenny.project.profile.domain.ProfileAccountRepository
@@ -20,9 +21,13 @@ import org.lenny.project.profile.domain.ProfileRequestException
 data class SettingsUiState(
     val preferences: ProfileSection<ProfilePreferences> = ProfileSection(),
     val isDeletingAccount: Boolean = false,
-    val deleteAccountError: ProfileError? = null
+    val deleteAccountError: ProfileError? = null,
+    val showMarketplaceModeSwitch: Boolean = false,
+    val isCustomerMode: Boolean = false,
+    val isSwitchingMarketplaceMode: Boolean = false,
+    val marketplaceModeError: Boolean = false
 ) {
-    val isBusy: Boolean get() = preferences.isSaving || isDeletingAccount
+    val isBusy: Boolean get() = preferences.isSaving || isDeletingAccount || isSwitchingMarketplaceMode
 }
 
 sealed interface SettingsUiEvent {
@@ -32,6 +37,8 @@ sealed interface SettingsUiEvent {
     data object DiscardPreferences : SettingsUiEvent
     data object DeleteAccount : SettingsUiEvent
     data object ClearDeleteAccountError : SettingsUiEvent
+    data class ToggleMarketplaceMode(val browseAsCustomer: Boolean) : SettingsUiEvent
+    data object ClearMarketplaceModeError : SettingsUiEvent
 }
 
 sealed interface SettingsEffect {
@@ -48,7 +55,14 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val accountId = session.currentUser.value?.id
     private val cachedAppPreferences = store?.appPreferencesFlow
-    private val state = MutableStateFlow(SettingsUiState())
+    private val state = MutableStateFlow(
+        SettingsUiState(
+            showMarketplaceModeSwitch = AccountRole.SERVICE_PROVIDER in (session.currentUser.value?.roles ?: emptySet()),
+            isCustomerMode = cachedAppPreferences?.value
+                ?.takeIf { it.accountId == accountId }
+                ?.selectedRole == AccountRole.CUSTOMER
+        )
+    )
     val uiState = state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), state.value)
     private val effectChannel = Channel<SettingsEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
@@ -61,15 +75,29 @@ class SettingsViewModel(
             }
         }
         loadPreferences()
+        viewModelScope.launch {
+            session.currentUser.collect { user ->
+                val isProvider = AccountRole.SERVICE_PROVIDER in (user?.roles ?: emptySet())
+                state.update { it.copy(showMarketplaceModeSwitch = isProvider) }
+            }
+        }
         if (cachedAppPreferences != null) {
             viewModelScope.launch {
                 cachedAppPreferences.collect { prefs ->
                     if (prefs.accountId != accountId) return@collect
-                    val cached = prefs.profilePreferences ?: return@collect
                     state.update { current ->
-                        val section = current.preferences
-                        if (section.isDirty || section.isSaving) current
-                        else current.copy(preferences = ProfileSection(original = cached, draft = cached, isLoading = false))
+                        val updatedMode = if (current.isSwitchingMarketplaceMode) {
+                            current.isCustomerMode
+                        } else {
+                            prefs.selectedRole == AccountRole.CUSTOMER
+                        }
+                        val cached = prefs.profilePreferences
+                        val updatedPrefs = if (cached == null || current.preferences.isDirty || current.preferences.isSaving) {
+                            current.preferences
+                        } else {
+                            ProfileSection(original = cached, draft = cached, isLoading = false)
+                        }
+                        current.copy(preferences = updatedPrefs, isCustomerMode = updatedMode)
                     }
                 }
             }
@@ -105,6 +133,36 @@ class SettingsViewModel(
             }
             SettingsUiEvent.DeleteAccount -> deleteAccount()
             SettingsUiEvent.ClearDeleteAccountError -> state.update { it.copy(deleteAccountError = null) }
+            is SettingsUiEvent.ToggleMarketplaceMode -> toggleMarketplaceMode(event.browseAsCustomer)
+            SettingsUiEvent.ClearMarketplaceModeError -> state.update { it.copy(marketplaceModeError = false) }
+        }
+    }
+
+    private fun toggleMarketplaceMode(browseAsCustomer: Boolean) {
+        val current = state.value
+        if (!current.showMarketplaceModeSwitch || current.isSwitchingMarketplaceMode || current.isDeletingAccount) return
+        val targetMode = if (browseAsCustomer) AccountRole.CUSTOMER else AccountRole.SERVICE_PROVIDER
+        state.update { it.copy(isSwitchingMarketplaceMode = true, marketplaceModeError = false) }
+        viewModelScope.launch {
+            try {
+                repository.switchMarketplaceMode(targetMode)
+                state.update {
+                    it.copy(
+                        isCustomerMode = browseAsCustomer,
+                        isSwitchingMarketplaceMode = false,
+                        marketplaceModeError = false
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state.update {
+                    it.copy(
+                        isSwitchingMarketplaceMode = false,
+                        marketplaceModeError = true
+                    )
+                }
+            }
         }
     }
 

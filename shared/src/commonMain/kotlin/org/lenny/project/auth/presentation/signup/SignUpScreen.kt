@@ -147,7 +147,8 @@ fun SignUpScreen(
                 if (state.isSubmitting) Res.string.signup_creating_account else Res.string.signup_create_account
             ),
             onClick = { viewModel.onSignUpClicked(userRole) },
-            enabled = !isBusy
+            enabled = !isBusy,
+            isLoading = state.isSubmitting
         )
 
         Spacer(Modifier.height(26.dp))

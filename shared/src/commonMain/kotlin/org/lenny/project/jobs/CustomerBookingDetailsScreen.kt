@@ -294,7 +294,7 @@ fun CustomerBookingDetailsContent(
                                 }
                             }
                         }
-                        displayJob.status == JobStatus.COMPLETED -> {
+                        displayJob.status == JobStatus.COMPLETED && state.canRateProvider -> {
                             {
                                 BookingFeedbackActionBar(
                                     actionLabel = stringResource(Res.string.jobs_rate_provider),

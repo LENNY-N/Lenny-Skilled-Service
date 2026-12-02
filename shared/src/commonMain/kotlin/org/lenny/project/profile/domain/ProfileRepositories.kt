@@ -1,6 +1,7 @@
 package org.lenny.project.profile.domain
 
 import org.lenny.project.auth.core.preferences.ServiceArea
+import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
@@ -71,6 +72,7 @@ interface ProfileAccountRepository {
     suspend fun saveAvailability(availability: ProviderWeeklyAvailability): ProviderWeeklyAvailability
     suspend fun updateProfilePhoto(bytes: ByteArray, fileName: String, mimeType: String): ByteArray
     suspend fun getProfilePhoto(): ByteArray?
+    suspend fun switchMarketplaceMode(mode: AccountRole)
     suspend fun deleteAccount()
 }
 

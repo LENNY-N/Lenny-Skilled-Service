@@ -55,4 +55,7 @@
     <string name="profile_photo_save">ፎቶ አስቀምጥ</string>
     <string name="profile_photo_saving">በማስቀመጥ ላይ...</string>
     <string name="profile_photo_cancel">ይቅር</string>
+    <string name="profile_browse_as_customer">እንደ ደንበኛ ያስሱ</string>
+    <string name="profile_browse_as_customer_hint">በአገልግሎት ሰጪ መገለጫዎ እና እንደ ደንበኛ አገልግሎት ሰጪዎችን በመቅጠር መካከል ይቀያይሩ</string>
+    <string name="profile_marketplace_mode_failed">የገበያ ሁኔታውን መቀየር አልተቻለም። እባክዎ እንደገና ይሞክሩ።</string>
 </resources>

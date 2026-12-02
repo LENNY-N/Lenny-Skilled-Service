@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.Provider
 import org.lenny.project.jobs.components.BookingFeedbackUiState
@@ -26,6 +27,7 @@ data class CustomerBookingDetailsUiState(
     val loadFailed: Boolean = false,
     val booking: CustomerBookingDetailsData? = null,
     val feedback: BookingFeedbackUiState = BookingFeedbackUiState(),
+    val canRateProvider: Boolean = true,
     val isActionLoading: Boolean = false,
     val actionFailed: Boolean = false,
     val showCancelDialog: Boolean = false,
@@ -61,7 +63,8 @@ data class CustomerBookingDetailsData(
 
 class CustomerBookingDetailsViewModel(
     private val jobsRepository: JobsRepository,
-    private val providersRepository: ProvidersRepository
+    private val providersRepository: ProvidersRepository,
+    private val sessionManager: SessionManager? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(CustomerBookingDetailsUiState())
     val uiState: StateFlow<CustomerBookingDetailsUiState> = _state.asStateFlow()
@@ -94,7 +97,7 @@ class CustomerBookingDetailsViewModel(
         when (event) {
             CustomerBookingDetailsUiEvent.Refresh -> refreshFromPull()
             CustomerBookingDetailsUiEvent.OpenFeedback -> _state.update {
-                if (it.feedback.isSubmitted) it
+                if (it.feedback.isSubmitted || !it.canRateProvider) it
                 else it.copy(feedback = it.feedback.copy(isSheetOpen = true, errorReason = null))
             }
             CustomerBookingDetailsUiEvent.DismissFeedback -> _state.update {
@@ -164,6 +167,7 @@ class CustomerBookingDetailsViewModel(
 
     private fun submitFeedback() {
         val bookingId = currentBookingId ?: return
+        if (!_state.value.canRateProvider) return
         val current = _state.value.feedback
         if (current.isSubmitting || current.isSubmitted || current.rating !in 1..5) return
         viewModelScope.launch {
@@ -242,12 +246,15 @@ class CustomerBookingDetailsViewModel(
             }
         }
         val alreadyReviewed = jobsRepository.hasSubmittedProviderFeedback(bookingId)
+        val currentUserId = sessionManager?.currentUser?.value?.id
+        val isSelfBooking = !currentUserId.isNullOrBlank() && booking.providerId == currentUserId
         _state.update {
             it.copy(
                 isLoading = false,
                 isRefreshing = false,
                 loadFailed = false,
                 booking = booking.toDetailsData(provider),
+                canRateProvider = !isSelfBooking,
                 feedback = it.feedback.copy(isSubmitted = it.feedback.isSubmitted || alreadyReviewed)
             )
         }

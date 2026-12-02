@@ -96,19 +96,14 @@ fun AuthMethodScreen(
             Spacer(Modifier.height(30.dp))
 
             AuthMethodItem(
-                title = stringResource(Res.string.google_continue),
+                title = stringResource(if (isBusy) Res.string.google_progress else Res.string.google_continue),
                 symbol = Res.drawable.google_icon,
                 isGoogle = true,
                 onClick = onGoogleClick,
-                enabled = !isBusy
+                enabled = !isBusy,
+                isLoading = isBusy
             )
 
-
-            if (isBusy) {
-                Spacer(Modifier.height(12.dp))
-                CircularProgressIndicator(Modifier.size(24.dp))
-                Text(stringResource(Res.string.google_progress))
-            }
             googleError?.let { error ->
                 Text(stringResource(when (error) {
                     GoogleSignInError.NOT_CONFIGURED -> Res.string.google_not_configured

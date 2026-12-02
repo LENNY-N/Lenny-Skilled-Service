@@ -20,6 +20,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import org.lenny.project.auth.UserRole
 import org.lenny.project.auth.presentation.login.LoginScreen
+import org.lenny.project.auth.presentation.passwordreset.ForgotPasswordScreen
 import org.lenny.project.auth.presentation.method.GoogleAuthMethodScreen
 import org.lenny.project.auth.presentation.method.AuthMode
 import org.lenny.project.auth.presentation.phone.PhoneAuthenticationScreen
@@ -218,12 +219,16 @@ fun AuthNavigation(
                     }
                 },
                 onForgotPassword = {
-                    // TODO: Forgot password
+                    navController.navigate(ForgotPasswordScreenNav) { launchSingleTop = true }
                 },
                 onLoginSuccess = {
                     navigateOut()
                 }
             )
+        }
+
+        composable<ForgotPasswordScreenNav> {
+            ForgotPasswordScreen(onReturnToLogin = { navController.popBackStack() })
         }
 
         // Email Sign Up
@@ -333,6 +338,9 @@ private data class AuthMethodScreenNav(
 private data class LoginScreenNav(
     val role: String? = null
 )
+
+@Serializable
+private data object ForgotPasswordScreenNav
 
 @Serializable
 private data class SignUpScreenNav(

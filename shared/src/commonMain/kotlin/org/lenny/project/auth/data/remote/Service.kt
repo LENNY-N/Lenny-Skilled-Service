@@ -8,6 +8,7 @@ import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.lenny.project.setup.data.dto.VerificationSubmissionRequest
@@ -263,6 +264,20 @@ class Service(
 
     // Authentication
 
+    internal suspend fun requestPasswordReset(
+        request: org.lenny.project.auth.data.dto.ForgotPasswordRequest
+    ): HttpResponse = httpClient.post(Routes.PASSWORD_FORGOT) {
+        contentType(ContentType.Application.Json)
+        setBody(request)
+    }
+
+    internal suspend fun resetPassword(
+        request: org.lenny.project.auth.data.dto.ResetPasswordRequest
+    ): HttpResponse = httpClient.post(Routes.PASSWORD_RESET) {
+        contentType(ContentType.Application.Json)
+        setBody(request)
+    }
+
     suspend fun registerCustomer(
         request: SignUpRequest
     ): HttpResponse =
@@ -375,6 +390,13 @@ class Service(
     suspend fun deleteMe(): HttpResponse =
         httpClient.delete(Routes.ME) {
             requireSession()
+        }
+
+    suspend fun switchMarketplaceMode(mode: String): HttpResponse =
+        httpClient.post(Routes.ME_MARKETPLACE_MODE) {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(MarketplaceModeRequest(mode = mode))
         }
 
 // Session refresh
@@ -745,3 +767,8 @@ class Service(
             requireSession()
         }
 }
+
+@Serializable
+private data class MarketplaceModeRequest(
+    val mode: String
+)

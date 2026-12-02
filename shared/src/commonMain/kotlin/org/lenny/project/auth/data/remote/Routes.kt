@@ -32,6 +32,8 @@ object Routes {
     const val AUTH_PHONE_OTP_VERIFY = "api/v1/auth/phone/otp/verify"
     const val AUTH_EMAIL_VERIFY = "api/v1/auth/email/verify"
     const val AUTH_EMAIL_RESEND = "api/v1/auth/email/verification/resend"
+    const val PASSWORD_FORGOT = "api/v1/auth/password/forgot"
+    const val PASSWORD_RESET = "api/v1/auth/password/reset"
     const val LOGIN_PHONE = "api/v1/auth/login/phone"
     const val REGISTER_PHONE_CUSTOMER = "api/v1/auth/register/phone/customers"
     const val REGISTER_PHONE_PROVIDER = "api/v1/auth/register/phone/service-providers"
@@ -44,6 +46,7 @@ object Routes {
 
     const val ME = "api/v1/me"
     const val ME_PROFILE_PHOTO = "api/v1/me/profile-photo"
+    const val ME_MARKETPLACE_MODE = "api/v1/me/marketplace-mode"
 
     const val REFRESH = "api/v1/auth/refresh"
     const val PROVIDER_ONBOARDING =

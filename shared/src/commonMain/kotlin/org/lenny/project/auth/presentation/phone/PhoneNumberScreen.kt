@@ -186,10 +186,6 @@ fun PhoneNumberContent(
             ErrorMessage(phoneAuthErrorMessage(state.error))
             Spacer(Modifier.height(12.dp))
         }
-//        if (state.isLoading) {
-//            CircularProgressIndicator(Modifier.size(24.dp))
-//            Spacer(Modifier.height(12.dp))
-//        }
         if (state.resendSeconds > 0) {
             Text(stringResource(Res.string.phone_retry_seconds, state.resendSeconds), color = secondaryText)
             Spacer(Modifier.height(12.dp))
@@ -198,7 +194,8 @@ fun PhoneNumberContent(
         PrimaryButton(
             title = stringResource(if (state.isLoading) Res.string.phone_sending_code else Res.string.auth_send_code),
             onClick = onSendCode,
-            enabled = !state.isLocked && state.resendSeconds == 0
+            enabled = !state.isLocked && state.resendSeconds == 0,
+            isLoading = state.isLoading
         )
 
         AuthFooter()

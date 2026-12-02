@@ -8,7 +8,7 @@
     <string name="signup_email_error">ትክክለኛ የኢሜይል አድራሻ ያስገቡ።</string>
     <string name="signup_password_label">የይለፍ ቃል</string>
     <string name="signup_password_placeholder">የይለፍ ቃል ይፍጠሩ</string>
-    <string name="signup_password_requirement">ከ12–128 ቁምፊዎች ይጠቀሙ።</string>
+    <string name="signup_password_requirement">ከ12–72 ቁምፊዎች፣ ቢያንስ አንድ አቢይ ፊደል (A–Z)፣ አንድ ንዑስ ፊደል (a–z)፣ አንድ ቁጥር (0–9) እና አንድ ልዩ ምልክት (ለምሳሌ !@#) ይጠቀሙ። ክፍተቶች እንደ ልዩ ምልክት አይቆጠሩም።</string>
     <string name="signup_confirm_label">የይለፍ ቃል ያረጋግጡ</string>
     <string name="signup_confirm_placeholder">የይለፍ ቃልዎን ያረጋግጡ</string>
     <string name="signup_password_mismatch">የይለፍ ቃሎቹ አንድ መሆን አለባቸው።</string>

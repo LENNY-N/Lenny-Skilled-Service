@@ -97,146 +97,171 @@ fun JobRequestDetailsScreen(
             )
         },
         actions = { job ->
-            if (state.isUpdating) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+            if (state.updateFailed) Text(
+                stringResource(Res.string.marketplace_action_failed),
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp
+            )
+            val canPropose = job.acceptsProposals
+            val hasSubmittedProposal = state.hasSubmittedProposal(job.id)
+            val showContinuePublication = role == JobsRole.CUSTOMER && job.kind == JobsTab.POSTED &&
+                job.status in setOf("DRAFT", "AWAITING_POSTING_FEE")
+            val showInviteMore = role == JobsRole.CUSTOMER && job.kind == JobsTab.INVITED &&
+                job.status !in setOf("BOOKED", "CANCELLED", "CANCELED", "COMPLETED", "CLOSED")
+            val showWithdraw = role == JobsRole.CUSTOMER && job.isPendingInvitation
+
+            if (role == JobsRole.CUSTOMER && (canPropose || job.status == "BOOKED")) {
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !state.isUpdating,
+                    onClick = { onProposals(job.id) }
+                ) {
+                    Text(stringResource(Res.string.marketplace_view_proposals), fontWeight = FontWeight.SemiBold)
+                }
+            } else if (role == JobsRole.PROVIDER && hasSubmittedProposal) {
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !state.isUpdating,
+                    onClick = { onReviewProposal(job) }
+                ) {
+                    Icon(painterResource(Res.drawable.document_icon), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.marketplace_review_submitted_proposal), fontWeight = FontWeight.SemiBold)
+                }
+            } else if (role == JobsRole.PROVIDER && canPropose) {
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !state.isUpdating,
+                    onClick = { onSubmitProposal(job) }
+                ) {
+                    Icon(painterResource(Res.drawable.invite_icon), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.marketplace_submit_proposal), fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            if (showContinuePublication) {
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !state.isUpdating,
+                    onClick = { onPostingFee(job.id) }
+                ) {
+                    Text(stringResource(Res.string.marketplace_continue_publication), fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            if (job.isPendingInvitation && role != JobsRole.CUSTOMER) {
+                Button(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !state.isUpdating,
+                    onClick = { viewModel.onEvent(JobsUiEvent.RespondToInvitation(true)) }
+                ) {
+                    if (state.isUpdating) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(stringResource(Res.string.marketplace_accept_invitation), fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(50),
+                    enabled = !state.isUpdating,
+                    onClick = { viewModel.onEvent(JobsUiEvent.RespondToInvitation(false)) }
+                ) {
+                    if (state.isUpdating) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(stringResource(Res.string.marketplace_decline_invitation))
+                }
+            }
+
+            if (showInviteMore && showWithdraw) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, border),
+                        enabled = !state.isUpdating,
+                        onClick = { onInviteMore(job, state.images) }
+                    ) {
+                        Text(
+                            stringResource(Res.string.jobs_invite_more_providers),
+                            textAlign = TextAlign.Center,
+                            fontSize = 13.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, errorRed.copy(alpha = 0.55f)),
+                        enabled = !state.isUpdating,
+                        onClick = { viewModel.onEvent(JobsUiEvent.CancelRequest) }
+                    ) {
+                        if (state.isUpdating) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = errorRed)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            stringResource(Res.string.marketplace_withdraw_invitation),
+                            color = errorRed,
+                            textAlign = TextAlign.Center,
+                            fontSize = 13.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
                 }
             } else {
-                if (state.updateFailed) Text(
-                    stringResource(Res.string.marketplace_action_failed),
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp
-                )
-                val canPropose = job.acceptsProposals
-                val hasSubmittedProposal = state.hasSubmittedProposal(job.id)
-                val showContinuePublication = role == JobsRole.CUSTOMER && job.kind == JobsTab.POSTED &&
-                    job.status in setOf("DRAFT", "AWAITING_POSTING_FEE")
-                val showInviteMore = role == JobsRole.CUSTOMER && job.kind == JobsTab.INVITED &&
-                    job.status !in setOf("BOOKED", "CANCELLED", "CANCELED", "COMPLETED", "CLOSED")
-                val showWithdraw = role == JobsRole.CUSTOMER && job.isPendingInvitation
-
-                if (role == JobsRole.CUSTOMER && (canPropose || job.status == "BOOKED")) {
-                    Button(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        onClick = { onProposals(job.id) }
-                    ) {
-                        Text(stringResource(Res.string.marketplace_view_proposals), fontWeight = FontWeight.SemiBold)
-                    }
-                } else if (role == JobsRole.PROVIDER && hasSubmittedProposal) {
-                    Button(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        onClick = { onReviewProposal(job) }
-                    ) {
-                        Icon(painterResource(Res.drawable.document_icon), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.marketplace_review_submitted_proposal), fontWeight = FontWeight.SemiBold)
-                    }
-                } else if (role == JobsRole.PROVIDER && canPropose) {
-                    Button(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        onClick = { onSubmitProposal(job) }
-                    ) {
-                        Icon(painterResource(Res.drawable.invite_icon), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.marketplace_submit_proposal), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                if (showContinuePublication) {
-                    Button(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        onClick = { onPostingFee(job.id) }
-                    ) {
-                        Text(stringResource(Res.string.marketplace_continue_publication), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                if (job.isPendingInvitation && role != JobsRole.CUSTOMER) {
-                    Button(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        onClick = { viewModel.onEvent(JobsUiEvent.RespondToInvitation(true)) }
-                    ) {
-                        Text(stringResource(Res.string.marketplace_accept_invitation), fontWeight = FontWeight.SemiBold)
-                    }
+                if (showInviteMore) {
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        onClick = { viewModel.onEvent(JobsUiEvent.RespondToInvitation(false)) }
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, border),
+                        enabled = !state.isUpdating,
+                        onClick = { onInviteMore(job, state.images) }
                     ) {
-                        Text(stringResource(Res.string.marketplace_decline_invitation))
+                        Text(stringResource(Res.string.jobs_invite_more_providers))
                     }
                 }
-
-                if (showInviteMore && showWithdraw) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, border),
-                            onClick = { onInviteMore(job, state.images) }
-                        ) {
-                            Text(
-                                stringResource(Res.string.jobs_invite_more_providers),
-                                textAlign = TextAlign.Center,
-                                fontSize = 13.sp,
-                                lineHeight = 16.sp
-                            )
-                        }
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, errorRed.copy(alpha = 0.55f)),
-                            onClick = { viewModel.onEvent(JobsUiEvent.CancelRequest) }
-                        ) {
-                            Text(
-                                stringResource(Res.string.marketplace_withdraw_invitation),
-                                color = errorRed,
-                                textAlign = TextAlign.Center,
-                                fontSize = 13.sp,
-                                lineHeight = 16.sp
-                            )
-                        }
-                    }
-                } else {
-                    if (showInviteMore) {
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, border),
-                            onClick = { onInviteMore(job, state.images) }
-                        ) {
-                            Text(stringResource(Res.string.jobs_invite_more_providers))
-                        }
-                    }
-                    if (showWithdraw) {
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, errorRed.copy(alpha = 0.55f)),
-                            onClick = { viewModel.onEvent(JobsUiEvent.CancelRequest) }
-                        ) {
-                            Text(stringResource(Res.string.marketplace_withdraw_invitation), color = errorRed)
-                        }
-                    }
-                }
-
-                if (role == JobsRole.CUSTOMER && job.canCancelPosting) {
+                if (showWithdraw) {
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, errorRed.copy(alpha = 0.55f)),
-                        onClick = { confirmCancel = true }
+                        enabled = !state.isUpdating,
+                        onClick = { viewModel.onEvent(JobsUiEvent.CancelRequest) }
                     ) {
-                        Text(stringResource(Res.string.request_cancel_title), color = errorRed)
+                        if (state.isUpdating) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = errorRed)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(stringResource(Res.string.marketplace_withdraw_invitation), color = errorRed)
                     }
+                }
+            }
+
+            if (role == JobsRole.CUSTOMER && job.canCancelPosting) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, errorRed.copy(alpha = 0.55f)),
+                    enabled = !state.isUpdating,
+                    onClick = { confirmCancel = true }
+                ) {
+                    if (state.isUpdating) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = errorRed)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(stringResource(Res.string.request_cancel_title), color = errorRed)
                 }
             }
         }
