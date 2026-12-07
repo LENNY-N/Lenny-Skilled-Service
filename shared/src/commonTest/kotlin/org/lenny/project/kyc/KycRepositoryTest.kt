@@ -9,18 +9,14 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
-import org.lenny.project.auth.domain.model.AuthSession
-import org.lenny.project.auth.domain.model.User
 import org.lenny.project.kyc.data.repository.KycRepositoryImpl
 import org.lenny.project.kyc.domain.model.KycDocumentType
 import org.lenny.project.kyc.domain.model.KycSubmissionStatus
 import org.lenny.project.profile.domain.ProfileRole
+import org.lenny.project.setup.TestSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -41,15 +37,7 @@ class KycRepositoryTest {
                 json(Json { ignoreUnknownKeys = true })
             }
         }
-        val sessionManager = object : SessionManager {
-            override val currentUser: StateFlow<User?> = MutableStateFlow(null)
-            override suspend fun restoreSession(): AuthSession? = AuthSession("test-token", "refresh-token")
-            override suspend fun restoreUser(): User? = null
-            override suspend fun saveSession(user: User, session: AuthSession) = Unit
-            override suspend fun getAccessToken(): String = "test-token"
-            override suspend fun clearSession() = Unit
-        }
-        return Service(client, sessionManager)
+        return Service(client, TestSession())
     }
 
     @Test

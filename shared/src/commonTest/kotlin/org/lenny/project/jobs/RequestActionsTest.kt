@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.*
 import org.lenny.project.customers.domain.CustomerProfile
 import org.lenny.project.customers.domain.CustomerProfileTarget
 import org.lenny.project.customers.domain.ProviderCustomersRepository
+import org.lenny.project.home.ProviderReview
 import org.lenny.project.jobs.domain.model.*
 import org.lenny.project.jobs.domain.repository.JobsRepository
 import org.lenny.project.jobs.presentation.*
@@ -75,6 +76,9 @@ class RequestActionsTest {
                 CustomerProfileTarget("req-2", null) -> error("Photo unavailable")
                 else -> error("Unexpected photo target $target")
             }
+
+            override suspend fun getReviews(customerId: String, page: Int, size: Int): Result<List<ProviderReview>> =
+                Result.success(emptyList())
         }
         val model = JobsViewModel(repository, JobsRole.PROVIDER, "provider-1", customersRepository = customers)
         val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
