@@ -3,6 +3,8 @@ package org.lenny.project.auth.data.remote
 object Routes {
     const val CATEGORY_SUGGESTIONS = "api/v1/customers/me/category-suggestions/local"
     const val NOTIFICATIONS = "api/v1/me/notifications"
+    const val PUSH_DEVICE = "api/v1/me/push/device"
+    const val LOGOUT = "api/v1/auth/logout"
     const val CONVERSATIONS = "api/v1/me/conversations"
     const val CHAT_STREAM = "api/v1/me/chat-stream"
     const val PROFILE_PREFERENCES = "api/v1/me/preferences"

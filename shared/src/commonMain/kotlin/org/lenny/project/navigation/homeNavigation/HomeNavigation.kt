@@ -108,12 +108,20 @@ fun HomeNavigation(
     startDestination: HomeStartDestination,
     onLogout: () -> Unit,
     onSetupComplete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pushConversationId: String? = null,
+    onPushChatConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
 
     val currentDestination = backStackEntry?.destination
+    LaunchedEffect(pushConversationId, currentDestination != null) {
+        if (pushConversationId != null && currentDestination != null) {
+            navController.navigate(ChatRoute(conversationId = pushConversationId)) { launchSingleTop = true }
+            onPushChatConsumed()
+        }
+    }
 
     val showCustomerBottomBar =
         currentDestination?.hasRoute<CustomerHome>() == true ||

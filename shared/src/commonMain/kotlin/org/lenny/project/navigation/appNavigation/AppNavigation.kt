@@ -11,6 +11,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -32,9 +33,13 @@ import lenny.shared.generated.resources.navigation_retry
 import lenny.shared.generated.resources.session_setup_check_failed
 import lenny.shared.generated.resources.session_setup_retry
 
+data class PushChatDestination(val accountId: String, val conversationId: String)
+
 @Composable
 fun AppNavigation(
-    viewModel: AppNavigationViewModel = koinViewModel()
+    viewModel: AppNavigationViewModel = koinViewModel(),
+    pushChat: PushChatDestination? = null,
+    onPushChatConsumed: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -86,13 +91,19 @@ fun AppNavigation(
                     HomeStartDestination.PROVIDER_HOME
                 )
 
+                LaunchedEffect(state.accountId, pushChat) {
+                    if (pushChat != null && pushChat.accountId != state.accountId) onPushChatConsumed()
+                }
+
                 key(state.accountId, state.role, isHome)   {
                     print("Start Destination ${state.startDestination}")
                     HomeNavigation(
                         startDestination = state.startDestination,
                         onLogout = viewModel::onLogout,
                         onSetupComplete = viewModel::resolveDestination,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        pushConversationId = pushChat?.takeIf { isHome && it.accountId == state.accountId }?.conversationId,
+                        onPushChatConsumed = onPushChatConsumed,
                     )
                 }
             }

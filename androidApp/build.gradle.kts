@@ -3,8 +3,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
-//    alias(libs.plugins.google.services)
+}
 
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val lennyApiBaseUrl = providers.gradleProperty("lennyApiBaseUrl").orElse("")
@@ -18,6 +20,7 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtimeCompose)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
@@ -26,6 +29,8 @@ dependencies {
     implementation(project.dependencies.platform(libs.android.firebase.bom))
     implementation(libs.android.firebase.auth)
     implementation(libs.android.firebase.analytics)
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:${libs.versions.coroutines.get()}")
     implementation(libs.koin.android)
 
     implementation(libs.androidx.credentials)

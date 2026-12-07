@@ -53,8 +53,6 @@ internal fun HttpClient.withSessionBearerAuth(
                 loadTokens {
                     val snapshot = sessionManager.snapshot() ?: return@loadTokens null
                     tracker.record(snapshot)
-                    println(">>> POSTMAN ACCESS TOKEN: Bearer ${snapshot.session.accessToken}")
-                    println(">>> REFRESH TOKEN: ${snapshot.session.refreshToken}")
                     BearerTokens(
                         accessToken = snapshot.session.accessToken,
                         refreshToken = snapshot.session.refreshToken
@@ -100,7 +98,6 @@ internal fun HttpClient.withSessionBearerAuth(
                     check(result.accessToken.isNotBlank() && result.refreshToken.isNotBlank()) {
                         "Invalid refreshed session tokens"
                     }
-                    println(">>> NEW REFRESHED ACCESS TOKEN: ${result.accessToken}")
                     val session = AuthSession(
                         result.tokenType,
                         result.accessToken,

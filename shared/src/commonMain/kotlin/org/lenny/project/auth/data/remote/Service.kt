@@ -55,6 +55,20 @@ class Service(
         setBody(request)
     }
 
+    suspend fun registerPushDevice(accountId: String, installationId: String, projectId: String): Int =
+        httpClient.put(Routes.PUSH_DEVICE) {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(mapOf("accountId" to accountId, "installationId" to installationId, "projectId" to projectId))
+        }.status.value
+
+    internal suspend fun revokeCurrentSession() {
+        httpClient.post(Routes.LOGOUT) { requireSession() }
+    }
+
+    suspend fun removePushDevice(): Int =
+        httpClient.delete(Routes.PUSH_DEVICE) { requireSession() }.status.value
+
     internal suspend fun getNotifications(unreadOnly: Boolean, page: Int, size: Int): HttpResponse =
         httpClient.get(Routes.NOTIFICATIONS) {
             requireSession()
