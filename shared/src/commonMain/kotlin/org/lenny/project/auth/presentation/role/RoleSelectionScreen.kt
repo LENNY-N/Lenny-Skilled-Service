@@ -72,7 +72,6 @@ fun RoleSelectionScreen(
             .fillMaxSize()
             .background(background)
             .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
             .padding(horizontal = 16.dp),
     ) {
         Box(

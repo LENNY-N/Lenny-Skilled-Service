@@ -234,7 +234,7 @@ class ChatViewModel(
 
         val sequence = ++localMessageSequence
         val localId = "$LOCAL_MESSAGE_PREFIX$sequence"
-        val clientMessageId = "$convId-$sequence-${Random.nextInt(100_000, 999_999)}"
+        val clientMessageId = generateUuidV4()
         val pending = ChatMessageUi(
             id = localId,
             body = body,
@@ -550,6 +550,20 @@ class ChatViewModel(
     }
 }
 
+private fun generateUuidV4(): String {
+    val bytes = Random.nextBytes(16)
+    bytes[6] = ((bytes[6].toInt() and 0x0F) or 0x40).toByte()
+    bytes[8] = ((bytes[8].toInt() and 0x3F) or 0x80).toByte()
+    val hex = "0123456789abcdef"
+    return buildString(36) {
+        bytes.forEachIndexed { index, byte ->
+            if (index == 4 || index == 6||  index == 8 || index == 10) append('-')
+            val value = byte.toInt() and 0xFF
+            append(hex[value ushr 4])
+            append(hex[value and 0x0F])
+        }
+    }
+}
 internal fun formatMessageClockTime(instant: Instant): String =
     if (instant == Instant.DISTANT_PAST) "" else formatLocalMessageTime(instant)
 
