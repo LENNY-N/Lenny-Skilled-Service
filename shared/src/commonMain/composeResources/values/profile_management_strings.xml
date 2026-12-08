@@ -57,4 +57,13 @@
     <string name="profile_browse_as_customer">Browse as customer</string>
     <string name="profile_browse_as_customer_hint">Switch between your provider workspace and hiring providers as a customer</string>
     <string name="profile_marketplace_mode_failed">Unable to switch marketplace mode. Please try again.</string>
+    <string name="profile_blocked_users">Blocked Users</string>
+    <string name="profile_blocked_users_hint">Manage accounts you have blocked</string>
+    <string name="profile_blocked_users_empty">You have not blocked any users.</string>
+    <string name="profile_blocked_users_load_failed">Could not load blocked users.</string>
+    <string name="profile_blocked_users_retry">Retry</string>
+    <string name="profile_blocked_users_unblock">Unblock</string>
+    <string name="profile_blocked_users_unblock_failed">Could not unblock user. Please try again.</string>
+    <string name="profile_blocked_users_reason">Reason: %1$s</string>
+    <string name="profile_blocked_users_close">Close</string>
 </resources>

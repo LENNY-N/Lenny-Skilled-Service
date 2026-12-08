@@ -45,6 +45,15 @@ import lenny.shared.generated.resources.edit_profile_help_support
 import lenny.shared.generated.resources.edit_profile_log_out
 import lenny.shared.generated.resources.edit_profile_settings
 import lenny.shared.generated.resources.profile_amharic
+import lenny.shared.generated.resources.profile_blocked_users
+import lenny.shared.generated.resources.profile_blocked_users_close
+import lenny.shared.generated.resources.profile_blocked_users_empty
+import lenny.shared.generated.resources.profile_blocked_users_hint
+import lenny.shared.generated.resources.profile_blocked_users_load_failed
+import lenny.shared.generated.resources.profile_blocked_users_reason
+import lenny.shared.generated.resources.profile_blocked_users_retry
+import lenny.shared.generated.resources.profile_blocked_users_unblock
+import lenny.shared.generated.resources.profile_blocked_users_unblock_failed
 import lenny.shared.generated.resources.profile_browse_as_customer
 import lenny.shared.generated.resources.profile_browse_as_customer_hint
 import lenny.shared.generated.resources.profile_communication_notifications
@@ -162,6 +171,15 @@ fun SettingsScreen(
                     { themeViewModel.onEvent(ThemeSelectorUiEvent.Open) }
                 )
                 SettingsRow(
+                    stringResource(Res.string.profile_blocked_users),
+                    stringResource(Res.string.profile_blocked_users_hint),
+                    stringResource(Res.string.edit_profile_chevron),
+                    {
+                        viewModel.onEvent(SettingsUiEvent.LoadBlockedUsers)
+                        dialog = "blocked_users"
+                    }
+                )
+                SettingsRow(
                     stringResource(Res.string.edit_profile_help_support),
                     stringResource(Res.string.edit_profile_faqs_contact_assistance),
                     stringResource(Res.string.edit_profile_chevron),
@@ -262,6 +280,85 @@ fun SettingsScreen(
                 }
             }
         }
+
+        "blocked_users" -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            containerColor = surface,
+            titleContentColor = text,
+            textContentColor = secondaryText,
+            title = { Text(stringResource(Res.string.profile_blocked_users)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    when {
+                        state.isLoadingBlockedUsers -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = primary)
+                            }
+                        }
+                        state.blockedUsersError -> {
+                            ErrorText(stringResource(Res.string.profile_blocked_users_load_failed))
+                            TextButton(onClick = { viewModel.onEvent(SettingsUiEvent.LoadBlockedUsers) }) {
+                                Text(stringResource(Res.string.profile_blocked_users_retry), color = primary)
+                            }
+                        }
+                        state.blockedUsers.isEmpty() -> {
+                            Text(stringResource(Res.string.profile_blocked_users_empty))
+                        }
+                        else -> {
+                            state.blockedUsers.forEach { block ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = block.blockedAccountId,
+                                            color = text,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.profile_blocked_users_reason,
+                                                block.reasonCategory.name.lowercase().replace('_', ' ')
+                                            ),
+                                            color = secondaryText,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    val isUnblocking = state.unblockingAccountId == block.blockedAccountId
+                                    TextButton(
+                                        onClick = { viewModel.onEvent(SettingsUiEvent.UnblockUser(block.blockedAccountId)) },
+                                        enabled = state.unblockingAccountId == null
+                                    ) {
+                                        if (isUnblocking) {
+                                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = primary)
+                                        } else {
+                                            Text(stringResource(Res.string.profile_blocked_users_unblock), color = primary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (state.unblockError) {
+                        ErrorText(stringResource(Res.string.profile_blocked_users_unblock_failed))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialog = null }) {
+                    Text(stringResource(Res.string.profile_blocked_users_close), color = primary)
+                }
+            }
+        )
 
         "delete_account" -> AlertDialog(
             onDismissRequest = {

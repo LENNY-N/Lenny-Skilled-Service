@@ -6,6 +6,8 @@ enum class ReportCategory {
     SPAM,
     FRAUD,
     INAPPROPRIATE_CONTENT,
+    NO_SHOW,
+    LATE_ARRIVAL,
     OTHER
 }
 
@@ -13,5 +15,6 @@ enum class ReportEntityType {
     USER,
     REQUEST,
     BOOKING,
-    CONVERSATION
+    CONVERSATION,
+    REVIEW
 }

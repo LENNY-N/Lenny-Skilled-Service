@@ -120,6 +120,8 @@
     <string name="jobs_report_category_spam">Spam</string>
     <string name="jobs_report_category_fraud">Fraud</string>
     <string name="jobs_report_category_inappropriate">Inappropriate content</string>
+    <string name="jobs_report_category_no_show">No-show</string>
+    <string name="jobs_report_category_late_arrival">Late arrival</string>
     <string name="jobs_report_category_other">Other</string>
     <string name="jobs_report_description_label">Description</string>
     <string name="jobs_report_description_placeholder">Describe what happened...</string>

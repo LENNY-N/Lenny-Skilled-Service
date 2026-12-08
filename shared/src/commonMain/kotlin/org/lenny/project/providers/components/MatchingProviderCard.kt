@@ -117,11 +117,11 @@ fun MatchingProviderCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Text(
-                    text = stringResource(Res.string.providers_certified_trades_specialist),
-                    fontSize = 10.sp,
-                    color = secondaryText
-                )
+//                Text(
+//                    text = stringResource(Res.string.providers_certified_trades_specialist),
+//                    fontSize = 10.sp,
+//                    color = secondaryText
+//                )
             }
         }
 
@@ -187,12 +187,12 @@ fun MatchingProviderCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(if (provider.isAvailable) primary else secondaryText)
-                )
+//                Box(
+//                    modifier = Modifier
+//                        .size(7.dp)
+//                        .clip(CircleShape)
+//                        .background(if (provider.isAvailable) primary else secondaryText)
+//                )
                 IconText(
                     icon = if (provider.isAvailable) Res.drawable.yes_calendar_icon else Res.drawable.calendar_icon,
                     text = if (provider.isAvailable) stringResource(Res.string.providers_available_today) else stringResource(Res.string.providers_currently_unavailable),
@@ -209,30 +209,37 @@ fun MatchingProviderCard(
                 )
             }
         }
-
-        Text(
-            text = provider.bio,
-            fontSize = 11.sp,
-            color = secondaryText,
-            lineHeight = 16.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-
+        Row(
+            modifier = Modifier,
+            verticalAlignment = Alignment.Top
+        ) {
+            Text(
+                text = "Bio: ",
+                fontSize = 11.sp,
+                color = secondaryText,
+                lineHeight = 16.sp,
+                maxLines = 2,
+            )
+            Text(
+                text = provider.bio,
+                fontSize = 11.sp,
+                color = secondaryText,
+                lineHeight = 16.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    stringResource(Res.string.providers_starting_rate),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = secondaryText
-                )
+
+//                Text(
+//                    stringResource(Res.string.providers_starting_rate),
+//                    fontSize = 9.sp,
+//                    fontWeight = FontWeight.SemiBold,
+//                    color = secondaryText
+//                )
 
                 Text(
                     if (provider.hourlyRate >= 0) stringResource(Res.string.jobs_etb_value, provider.hourlyRate)
@@ -241,7 +248,7 @@ fun MatchingProviderCard(
                     fontWeight = FontWeight.Bold,
                     color = text
                 )
-            }
+
 
             Text(
                 stringResource(Res.string.providers_base_diagnostic_labor_rate),

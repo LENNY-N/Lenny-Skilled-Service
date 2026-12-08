@@ -46,6 +46,7 @@ import lenny.shared.generated.resources.time_icon
 import lenny.shared.generated.resources.work_icon
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.JobDraft
+import org.lenny.project.home.components.IconText
 import org.lenny.project.theme.lightGrey
 import org.lenny.project.theme.primary
 import org.lenny.project.theme.secondaryText
@@ -102,7 +103,7 @@ fun ActiveServiceRequestCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(lightGrey)
+                        .background(lightGrey, RoundedCornerShape(30))
                         .clickable(onClick = onEdit)
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                         .weight(0.35f),
@@ -116,7 +117,7 @@ fun ActiveServiceRequestCard(
                         tint = primary,
                         modifier = Modifier.size(13.dp)
                     )
-                    Spacer(modifier = Modifier.width(2.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
 
                     Text(
                         stringResource(Res.string.providers_edit_request),
@@ -143,37 +144,30 @@ fun ActiveServiceRequestCard(
 
                 Row(modifier = Modifier.background(Color.Transparent),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(
-                            draft.icon
-                        ),
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(14.dp)
-                    )
+
                     if (draft.category.isNotBlank()) {
-                        Text(
+                        IconText(
+                            icon=draft.icon,
                             text = draft.category,
-                            modifier = Modifier.padding(
-                                horizontal = 9.dp,
-                                vertical = 5.dp
-                            ),
-                            fontSize = 10.sp,
-                            color = text
+                            fontSize = 10,
+                            fontWeight = FontWeight.SemiBold,
+                            textColor = text,
+                            tint = primary
                         )
+
                     }
 
-                    draft.tags.forEach { tag ->
-                        Text(
-                            text = tag,
-                            modifier = Modifier.padding(
-                                horizontal = 9.dp,
-                                vertical = 5.dp
-                            ),
-                            fontSize = 10.sp,
-                            color = text
-                        )
-                    }
+//                    draft.tags.forEach { tag ->
+//                        Text(
+//                            text = tag,
+//                            modifier = Modifier.padding(
+//                                horizontal = 9.dp,
+//                                vertical = 5.dp
+//                            ),
+//                            fontSize = 10.sp,
+//                            color = text
+//                        )
+//                    }
                 }
 
 
@@ -185,20 +179,28 @@ fun ActiveServiceRequestCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Icon(
-                    painter = painterResource(
-                        Res.drawable.time_icon
-                    ),
-                    contentDescription = null,
-                    tint = primary,
-                    modifier = Modifier.size(14.dp)
-                )
-
-                Text(
+                IconText(
+                    icon = Res.drawable.time_icon,
                     text = stringResource(Res.string.providers_urgency_value, localizedOptionLabel(draft.urgency)),
-                    fontSize = 11.sp,
-                    color = text
+                    fontSize = 10,
+                    fontWeight = FontWeight.SemiBold,
+                    textColor = text,
+                    tint = primary
                 )
+//                Icon(
+//                    painter = painterResource(
+//                        Res.drawable.time_icon
+//                    ),
+//                    contentDescription = null,
+//                    tint = primary,
+//                    modifier = Modifier.size(14.dp)
+//                )
+//
+//                Text(
+//                    text = stringResource(Res.string.providers_urgency_value, localizedOptionLabel(draft.urgency)),
+//                    fontSize = 11.sp,
+//                    color = text
+//                )
             }
         }
     }

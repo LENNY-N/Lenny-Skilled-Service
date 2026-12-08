@@ -49,7 +49,9 @@ fun ProviderReviewsSection(
     isLoading: Boolean = false,
     failed: Boolean = false,
     onRetry: (() -> Unit)? = null,
-    footerNote: String = stringResource(Res.string.providers_reviews_can_only_be_submitted_by_verified_customers_who_completed_an_agreem)
+    footerNote: String = stringResource(Res.string.providers_reviews_can_only_be_submitted_by_verified_customers_who_completed_an_agreem),
+    currentAccountId: String? = null,
+    onReportReview: ((ProviderReview) -> Unit)? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -87,9 +89,17 @@ fun ProviderReviewsSection(
             }
 
             reviews.take(2).forEach { review ->
-           ReviewCard(
+                val canReport = onReportReview != null &&
+                    !review.reviewerAccountId.isNullOrBlank() &&
+                    review.reviewerAccountId != currentAccountId
+                ReviewCard(
                     review = review,
-                    location = reviewLocations[review.id]
+                    location = reviewLocations[review.id],
+                    onReportClick = if (canReport) {
+                        { onReportReview(review) }
+                    } else {
+                        null
+                    }
                 )
             }
 
@@ -125,7 +135,9 @@ fun ProviderReviewsSection(
 @Composable
 fun AllReviewsSheet(
     reviews: List<ProviderReview>,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    currentAccountId: String? = null,
+    onReportReview: ((ProviderReview) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -152,7 +164,17 @@ fun AllReviewsSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(reviews, key = { it.id }) { review ->
-                    ReviewCard(review = review)
+                    val canReport = onReportReview != null &&
+                        !review.reviewerAccountId.isNullOrBlank() &&
+                        review.reviewerAccountId != currentAccountId
+                    ReviewCard(
+                        review = review,
+                        onReportClick = if (canReport) {
+                            { onReportReview(review) }
+                        } else {
+                            null
+                        }
+                    )
                 }
             }
         }

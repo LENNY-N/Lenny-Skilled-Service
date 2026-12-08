@@ -1,6 +1,7 @@
 package org.lenny.project.providers.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,7 @@ import coil3.compose.SubcomposeAsyncImage
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.jobs_customer
 import lenny.shared.generated.resources.person_icon
+import lenny.shared.generated.resources.public_provider_report_review
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.home.ProviderReview
@@ -31,7 +33,8 @@ import org.lenny.project.utils.formatIsoDateForDisplay
 fun ReviewCard(
     review: ProviderReview,
     modifier: Modifier = Modifier,
-    location: String? = null
+    location: String? = null,
+    onReportClick: (() -> Unit)? = null
 ) {
     val displayName = review.reviewerName.trim().ifEmpty { stringResource(Res.string.jobs_customer) }
     val displayDate = formatIsoDateForDisplay(review.date) ?: review.date
@@ -118,6 +121,24 @@ fun ReviewCard(
                     lineHeight = 18.sp,
                     color = text
                 )
+            }
+
+            if (onReportClick != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = stringResource(Res.string.public_provider_report_review),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = secondaryText,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onReportClick)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
         }
     }

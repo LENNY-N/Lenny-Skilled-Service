@@ -13,6 +13,9 @@ import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.language.domain.AppLanguageRepository
+import org.lenny.project.messaging.domain.MessagingRepository
+import org.lenny.project.messaging.domain.MessagingResult
+import org.lenny.project.messaging.domain.UserBlock
 import org.lenny.project.navigation.session.MainSessionStore
 import org.lenny.project.profile.domain.ProfileAccountRepository
 import org.lenny.project.profile.domain.ProfilePreferences
@@ -25,7 +28,12 @@ data class SettingsUiState(
     val showMarketplaceModeSwitch: Boolean = false,
     val isCustomerMode: Boolean = false,
     val isSwitchingMarketplaceMode: Boolean = false,
-    val marketplaceModeError: Boolean = false
+    val marketplaceModeError: Boolean = false,
+    val blockedUsers: List<UserBlock> = emptyList(),
+    val isLoadingBlockedUsers: Boolean = false,
+    val blockedUsersError: Boolean = false,
+    val unblockingAccountId: String? = null,
+    val unblockError: Boolean = false
 ) {
     val isBusy: Boolean get() = preferences.isSaving || isDeletingAccount || isSwitchingMarketplaceMode
 }
@@ -39,6 +47,8 @@ sealed interface SettingsUiEvent {
     data object ClearDeleteAccountError : SettingsUiEvent
     data class ToggleMarketplaceMode(val browseAsCustomer: Boolean) : SettingsUiEvent
     data object ClearMarketplaceModeError : SettingsUiEvent
+    data object LoadBlockedUsers : SettingsUiEvent
+    data class UnblockUser(val accountId: String) : SettingsUiEvent
 }
 
 sealed interface SettingsEffect {
@@ -51,7 +61,8 @@ class SettingsViewModel(
     private val repository: ProfileAccountRepository,
     session: SessionManager,
     private val languages: AppLanguageRepository? = null,
-    store: MainSessionStore? = null
+    store: MainSessionStore? = null,
+    private val messagingRepository: MessagingRepository? = null
 ) : ViewModel() {
     private val accountId = session.currentUser.value?.id
     private val cachedAppPreferences = store?.appPreferencesFlow
@@ -135,6 +146,8 @@ class SettingsViewModel(
             SettingsUiEvent.ClearDeleteAccountError -> state.update { it.copy(deleteAccountError = null) }
             is SettingsUiEvent.ToggleMarketplaceMode -> toggleMarketplaceMode(event.browseAsCustomer)
             SettingsUiEvent.ClearMarketplaceModeError -> state.update { it.copy(marketplaceModeError = false) }
+            SettingsUiEvent.LoadBlockedUsers -> loadBlockedUsers()
+            is SettingsUiEvent.UnblockUser -> unblockUser(event.accountId)
         }
     }
 
@@ -233,6 +246,46 @@ class SettingsViewModel(
                     ProfileError.DELETE_FAILED
                 }
                 state.update { it.copy(isDeletingAccount = false, deleteAccountError = error) }
+            }
+        }
+    }
+
+    private fun loadBlockedUsers() {
+        val messaging = messagingRepository ?: return
+        if (state.value.isLoadingBlockedUsers) return
+        state.update { it.copy(isLoadingBlockedUsers = true, blockedUsersError = false, unblockError = false) }
+        viewModelScope.launch {
+            when (val result = messaging.getBlockedUsers()) {
+                is MessagingResult.Success -> state.update {
+                    it.copy(
+                        blockedUsers = result.data,
+                        isLoadingBlockedUsers = false,
+                        blockedUsersError = false
+                    )
+                }
+                is MessagingResult.Failure -> state.update {
+                    it.copy(isLoadingBlockedUsers = false, blockedUsersError = true)
+                }
+            }
+        }
+    }
+
+    private fun unblockUser(accountId: String) {
+        val messaging = messagingRepository ?: return
+        if (state.value.unblockingAccountId != null) return
+        state.update { it.copy(unblockingAccountId = accountId, unblockError = false) }
+        viewModelScope.launch {
+            when (messaging.unblockUser(accountId)) {
+                is MessagingResult.Success -> state.update { current ->
+                    current.copy(
+                        blockedUsers = current.blockedUsers.filterNot { it.blockedAccountId == accountId },
+                        unblockingAccountId = null,
+                        unblockError = false
+                    )
+                }
+                is MessagingResult.Failure -> state.update {
+                    it.copy(unblockingAccountId = null, unblockError = true)
+                }
             }
         }
     }

@@ -223,11 +223,11 @@ fun MatchingProvidersScreen(
                         color = text
                     )
 
-                    Text(
-                        text = stringResource(Res.string.providers_verified_trade_professionals_in_addis_ababa),
-                        fontSize = 11.sp,
-                        color = secondaryText
-                    )
+//                    Text(
+//                        text = stringResource(Res.string.providers_verified_trade_professionals_in_addis_ababa),
+//                        fontSize = 11.sp,
+//                        color = secondaryText
+//                    )
                 }
             }
 
@@ -278,11 +278,11 @@ fun MatchingProvidersScreen(
                         horizontalArrangement =
                             Arrangement.spacedBy(5.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .background(primary, CircleShape)
-                        )
+//                        Box(
+//                            modifier = Modifier
+//                                .size(7.dp)
+//                                .background(primary, CircleShape)
+//                        )
 
                         Text(
                             text = stringResource(Res.string.providers_value_available, uiState.filteredProviders.size),

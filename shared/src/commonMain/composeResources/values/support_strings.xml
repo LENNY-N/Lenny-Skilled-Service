@@ -1,0 +1,82 @@
+<resources>
+    <string name="support_center_title">Support Center</string>
+    <string name="support_new_request">New Request</string>
+    <string name="support_filter_all">All</string>
+    <string name="support_filter_active">Active</string>
+    <string name="support_filter_needs_info">Needs Info</string>
+    <string name="support_filter_resolved">Resolved</string>
+
+    <string name="support_empty_title">No support requests yet</string>
+    <string name="support_empty_subtitle">Need help with your account or a booking? Submit a request and our support team will respond here.</string>
+    <string name="support_empty_filtered_subtitle">No support requests match this filter.</string>
+    <string name="support_create_cta">Create Support Request</string>
+
+    <string name="support_status_open">Open</string>
+    <string name="support_status_in_review">In Review</string>
+    <string name="support_status_needs_info">Info Requested</string>
+    <string name="support_status_resolved">Resolved</string>
+    <string name="support_status_closed">Closed</string>
+
+    <string name="support_type_general">General</string>
+    <string name="support_type_booking">Booking</string>
+    <string name="support_badge_action_needed">Action needed</string>
+    <string name="support_badge_admin_replied">Admin replied</string>
+
+    <string name="support_category_account">Account</string>
+    <string name="support_category_billing">Billing &amp; Payments</string>
+    <string name="support_category_booking">Booking Issue</string>
+    <string name="support_category_conduct">Conduct &amp; Safety</string>
+    <string name="support_category_technical">Technical Issue</string>
+    <string name="support_category_other">Other</string>
+
+    <string name="support_create_title">New Support Request</string>
+    <string name="support_create_type_label">Request Type</string>
+    <string name="support_create_category_label">Category</string>
+    <string name="support_create_booking_label">Related Booking</string>
+    <string name="support_create_booking_placeholder">Select a booking</string>
+    <string name="support_create_booking_empty">No bookings found for your account.</string>
+    <string name="support_create_subject_label">Subject</string>
+    <string name="support_create_subject_placeholder">Brief summary of your issue</string>
+    <string name="support_create_description_label">Description</string>
+    <string name="support_create_description_placeholder">Describe what happened, including any helpful details…</string>
+    <string name="support_create_attachments_label">Supporting Attachments</string>
+    <string name="support_create_attachments_hint">Optional screenshots, photos, or PDF documents (up to 5 files)</string>
+    <string name="support_add_attachment">Add Attachment</string>
+    <string name="support_remove_attachment">Remove attachment</string>
+    <string name="support_submit_button">Submit Request</string>
+    <string name="support_submitting">Submitting…</string>
+
+    <string name="support_validation_subject">Please enter a subject for your request.</string>
+    <string name="support_validation_description">Please provide a description of your issue.</string>
+    <string name="support_validation_booking">Please select the booking this request relates to.</string>
+    <string name="support_attachment_failed">Unable to read the selected file.</string>
+    <string name="support_attachment_limit">You can attach up to 5 files per message.</string>
+
+    <string name="support_detail_title">Support Request</string>
+    <string name="support_detail_status_label">Request Status</string>
+    <string name="support_detail_booking_label">Linked Booking</string>
+    <string name="support_detail_description_label">Description</string>
+    <string name="support_detail_attachments_label">Attachments</string>
+    <string name="support_detail_responses_label">Updates &amp; Responses</string>
+    <string name="support_detail_no_responses">No administrator responses yet. Our team will review your request shortly.</string>
+    <string name="support_detail_sender_admin">Support Team</string>
+    <string name="support_detail_sender_user">You</string>
+    <string name="support_detail_sender_system">System</string>
+
+    <string name="support_detail_needs_info_title">Additional Information Requested</string>
+    <string name="support_detail_needs_info_hint">Please reply with the requested details or supporting files so we can continue.</string>
+    <string name="support_detail_reply_placeholder">Write your response…</string>
+    <string name="support_detail_send_reply">Send Information</string>
+    <string name="support_detail_sending_reply">Sending…</string>
+    <string name="support_detail_reply_empty">Please enter a message or attach a file.</string>
+
+    <string name="support_detail_resolution_title">Resolution</string>
+    <string name="support_detail_resolution_default">This support request has been marked as resolved.</string>
+
+    <string name="support_error_network">Unable to reach support services. Check your connection and try again.</string>
+    <string name="support_error_unauthenticated">Please sign in again to access the Support Center.</string>
+    <string name="support_error_not_found">Support request not found.</string>
+    <string name="support_error_generic">Something went wrong. Please try again.</string>
+    <string name="support_retry">Retry</string>
+    <string name="support_need_help_booking">Need help with this booking? Contact Support</string>
+</resources>

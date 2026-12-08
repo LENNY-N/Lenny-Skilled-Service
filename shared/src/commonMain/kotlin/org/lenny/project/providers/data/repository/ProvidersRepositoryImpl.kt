@@ -129,7 +129,7 @@ internal class ProvidersRepositoryImpl(
             isAvailable = available,
             tags = skills,
             bio = professionalDescription,
-            completedJobs = 0,
+            completedJobs = reliability.completedBookings.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
             responseTime = "< 1 hour",
             experienceYears = experienceYears,
             availableTomorrow = available && availability.any { it.dayOfWeek == org.lenny.project.providers.addisWeekday(1) },
@@ -258,6 +258,7 @@ internal fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderRev
         comment = comment?.trim().orEmpty(),
         date = formattedDate,
         reviewerPhotoUrl = photoUrl,
-        reviewerPhotoPath = protectedPhotoPath
+        reviewerPhotoPath = protectedPhotoPath,
+        reviewerAccountId = customerId?.trim()?.takeIf { it.isNotEmpty() }
     )
 }

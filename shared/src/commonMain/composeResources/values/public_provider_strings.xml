@@ -31,4 +31,6 @@
     <string name="public_provider_close_work">Close</string>
     <string name="public_provider_all_reviews_title">All Reviews</string>
     <string name="public_provider_reviews_retry">Retry loading reviews</string>
+    <string name="public_provider_report_review">Report review</string>
+    <string name="public_provider_blocked_invite_notice">You have blocked this provider. Unblock them in Settings to interact.</string>
 </resources>

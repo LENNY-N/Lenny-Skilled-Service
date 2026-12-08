@@ -122,6 +122,9 @@ import org.lenny.project.setup.presentation.providerprofile.ProviderSetupViewMod
 import org.lenny.project.setup.presentation.providerprofile.components.ProviderSetupNavigation
 import org.lenny.project.setup.presentation.rememberSetupViewModelStoreOwner
 import org.lenny.project.setup.presentation.verification.ProviderVerificationScreen
+import org.lenny.project.support.presentation.CreateSupportRequestScreen
+import org.lenny.project.support.presentation.SupportCenterScreen
+import org.lenny.project.support.presentation.SupportRequestDetailScreen
 
 @Composable
 fun HomeNavigation(
@@ -784,8 +787,39 @@ fun HomeNavigation(
                 SettingsScreen(
                     onBack = onBack,
                     onLogout = onLogout,
-                    onHelp = onProfileActionUnavailable,
+                    onHelp = { navController.navigate(SupportCenterRoute) { launchSingleTop = true } },
                     onSaved = { snackbarHostState.showSnackbar(savedMessage) }
+                )
+            }
+            composable<SupportCenterRoute> {
+                SupportCenterScreen(
+                    onBack = onBack,
+                    onCreateRequest = {
+                        navController.navigate(CreateSupportRequestRoute()) { launchSingleTop = true }
+                    },
+                    onRequestClick = { requestId ->
+                        navController.navigate(SupportRequestDetailRoute(requestId)) { launchSingleTop = true }
+                    }
+                )
+            }
+            composable<CreateSupportRequestRoute> { entry ->
+                val route = entry.toRoute<CreateSupportRequestRoute>()
+                CreateSupportRequestScreen(
+                    bookingId = route.bookingId,
+                    onBack = onBack,
+                    onRequestCreated = { requestId ->
+                        navController.navigate(SupportRequestDetailRoute(requestId)) {
+                            popUpTo<CreateSupportRequestRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable<SupportRequestDetailRoute> { entry ->
+                val route = entry.toRoute<SupportRequestDetailRoute>()
+                SupportRequestDetailScreen(
+                    requestId = route.requestId,
+                    onBack = onBack
                 )
             }
             composable<DescribeIssue> {
@@ -1023,7 +1057,16 @@ fun HomeNavigation(
                         ratingCounts = profile.ratingCounts,
                         showAllReviews = profile.showAllReviews,
                         onOpenAllReviews = { onProfileEvent(ProviderDetailsUiEvent.OpenAllReviews) },
-                        onDismissAllReviews = { onProfileEvent(ProviderDetailsUiEvent.DismissAllReviews) }
+                        onDismissAllReviews = { onProfileEvent(ProviderDetailsUiEvent.DismissAllReviews) },
+                        currentAccountId = profile.currentAccountId,
+                        isCounterpartBlocked = profile.isCounterpartBlocked,
+                        reportState = profile.report,
+                        onReportReview = { onProfileEvent(ProviderDetailsUiEvent.OpenReportReview(it)) },
+                        onReportCategorySelected = { onProfileEvent(ProviderDetailsUiEvent.SelectReportCategory(it)) },
+                        onReportDescriptionChanged = { onProfileEvent(ProviderDetailsUiEvent.UpdateReportDescription(it)) },
+                        onSubmitReport = { onProfileEvent(ProviderDetailsUiEvent.SubmitReport) },
+                        onDismissReport = { onProfileEvent(ProviderDetailsUiEvent.DismissReport) },
+                        onDismissReportConfirmation = { onProfileEvent(ProviderDetailsUiEvent.DismissReportConfirmation) }
                     )
                 }
             }
@@ -1474,6 +1517,15 @@ data object ProviderEditProfile
 data object ProfileSettings
 
 @Serializable
+data object SupportCenterRoute
+
+@Serializable
+data class CreateSupportRequestRoute(val bookingId: String? = null)
+
+@Serializable
+data class SupportRequestDetailRoute(val requestId: String)
+
+@Serializable
 data object DescribeIssue
 
 @Serializable
@@ -1612,8 +1664,7 @@ private fun navigateFromNotification(
             if (entityId != null) PostingFeeRoute(requestId = entityId) else if (isProviderMode) ProviderJobs else CustomerJobs
         }
         NotificationCategory.SUPPORT_CASE -> {
-            onSupportUnavailable()
-            null
+            if (entityId != null) SupportRequestDetailRoute(requestId = entityId) else SupportCenterRoute
         }
         NotificationCategory.GENERAL -> when {
             entityId != null && "BOOKING" in entityType ->

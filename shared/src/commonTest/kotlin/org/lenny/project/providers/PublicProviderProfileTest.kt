@@ -37,6 +37,7 @@ class PublicProviderProfileTest {
               "available":true,
               "verificationApproved":true,
               "ratingCount":0,
+              "reliability":{"completedBookings":12,"eligibleConcludedBookings":15},
               "profileUpdatedAt":"2026-11-24T09:00:00Z",
               "profilePhotoAvailable":true,
               "profilePhotoUrl":"/api/v1/providers/provider-1/profile-photo",
@@ -59,7 +60,9 @@ class PublicProviderProfileTest {
                     "previousWork":[{"title":"Kitchen repair","description":"Replaced pipes.","imageUrl":"https://example.test/work.jpg"}]
                 }"""
             } else if (request.url.encodedPath == "/api/v1/providers/provider-2") {
-                providerJson.replace("\"name\":\"Real Provider Name\",", "").replace("\"districtName\":\"Bole\",", "")
+                providerJson.replace("\"name\":\"Real Provider Name\",", "")
+                    .replace("\"districtName\":\"Bole\",", "")
+                    .replace("\"reliability\":{\"completedBookings\":12,\"eligibleConcludedBookings\":15},", "")
             } else {
                 assertEquals("plumbing", request.url.parameters["categoryId"])
                 """{"items":[$providerJson],"page":0,"size":20,"totalItems":1,"totalPages":1,"hasNext":false}"""
@@ -80,6 +83,7 @@ class PublicProviderProfileTest {
             assertEquals("Residential plumbing", match.portfolioSummary)
             assertEquals("https://example.test/api/v1/providers/provider-1/profile-photo", match.profilePhotoUrl)
             assertEquals(0.0f, match.rating)
+            assertEquals(12, match.completedJobs)
             val photoPath = assertNotNull(match.profilePhotoPath)
             assertEquals("/api/v1/providers/provider-1/profile-photo", photoPath)
             assertContentEquals(byteArrayOf(1, 2, 3), repository.getProfilePhoto(photoPath))
@@ -87,12 +91,14 @@ class PublicProviderProfileTest {
             assertFailsWith<IllegalArgumentException> { repository.getProfilePhoto("/https://outside.example/profile.jpg") }
 
             val published = repository.getProvider("provider-1").getOrThrow()
+            assertEquals(12, published.completedJobs)
             assertEquals("Trade certificate", published.qualifications.single().title)
             assertEquals(2021, published.qualifications.single().awardedYear)
             assertEquals("Kitchen repair", published.previousWork.single().title)
             assertEquals("https://example.test/work.jpg", published.previousWork.single().imageUrl)
             assertEquals("/work.jpg", published.previousWork.single().protectedPhotoPath)
             val details = repository.getProvider("provider-2").getOrThrow()
+            assertEquals(0, details.completedJobs)
             assertFalse(details.hasPublicName)
             assertNull(details.publicDistrict)
             assertEquals(match.profilePhotoUrl, details.profilePhotoUrl)

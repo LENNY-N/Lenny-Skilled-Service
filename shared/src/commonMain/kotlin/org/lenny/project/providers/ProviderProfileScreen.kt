@@ -41,15 +41,20 @@ import lenny.shared.generated.resources.location_icon
 import lenny.shared.generated.resources.message_icon
 import lenny.shared.generated.resources.money_icon
 import lenny.shared.generated.resources.price_icon
+import lenny.shared.generated.resources.public_provider_blocked_invite_notice
 import lenny.shared.generated.resources.sink_work_image
 import lenny.shared.generated.resources.time_icon
 import lenny.shared.generated.resources.verified_inline_status
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.home.JobDraft
 import org.lenny.project.home.Provider
+import org.lenny.project.home.ProviderReview
 import org.lenny.project.home.components.JobHeader
 import org.lenny.project.home.components.JobPrimaryButton
 import org.lenny.project.home.components.JobSection
+import org.lenny.project.jobs.components.BookingReportUiState
+import org.lenny.project.jobs.components.ReportIssueSheet
+import org.lenny.project.jobs.domain.model.ReportCategory
 import org.lenny.project.providers.components.AllReviewsSheet
 import org.lenny.project.providers.components.ProviderAboutCard
 import org.lenny.project.providers.components.ProviderAvailabilityCard
@@ -102,7 +107,16 @@ internal fun ProviderProfileContent(
     showAllReviews: Boolean = false,
     onOpenAllReviews: (() -> Unit)? = null,
     onDismissAllReviews: () -> Unit = {},
-    isInvited: Boolean = false
+    isInvited: Boolean = false,
+    currentAccountId: String? = null,
+    isCounterpartBlocked: Boolean = false,
+    reportState: BookingReportUiState = BookingReportUiState(),
+    onReportReview: ((ProviderReview) -> Unit)? = null,
+    onReportCategorySelected: (ReportCategory) -> Unit = {},
+    onReportDescriptionChanged: (String) -> Unit = {},
+    onSubmitReport: () -> Unit = {},
+    onDismissReport: () -> Unit = {},
+    onDismissReportConfirmation: () -> Unit = {}
 ) {
     val work = provider.previousWork.mapIndexed { index, sample ->
         ProviderWorkItem(
@@ -117,9 +131,19 @@ internal fun ProviderProfileContent(
     if (showAllReviews) {
         AllReviewsSheet(
             reviews = provider.reviews,
-            onDismiss = onDismissAllReviews
+            onDismiss = onDismissAllReviews,
+            currentAccountId = currentAccountId,
+            onReportReview = onReportReview
         )
     }
+    ReportIssueSheet(
+        state = reportState,
+        onCategorySelected = onReportCategorySelected,
+        onDescriptionChanged = onReportDescriptionChanged,
+        onSubmit = onSubmitReport,
+        onDismiss = onDismissReport,
+        onDismissConfirmation = onDismissReportConfirmation
+    )
 
     Scaffold(
         containerColor = background,
@@ -133,12 +157,22 @@ internal fun ProviderProfileContent(
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isCounterpartBlocked) {
+                        Text(
+                            text = stringResource(Res.string.public_provider_blocked_invite_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondaryText
+                        )
+                    }
                     JobPrimaryButton(
                         title = stringResource(
                             if (isInvited) Res.string.providers_already_invited else Res.string.providers_invite_to_job
                         ),
-                        enabled = !isInvited,
+                        enabled = !isInvited && !isCounterpartBlocked,
                         onClick = { onInvite(provider) }
                     )
                 }
@@ -331,7 +365,9 @@ internal fun ProviderProfileContent(
                     ratingCounts = ratingCounts,
                     isLoading = reviewsLoading,
                     failed = reviewsFailed,
-                    onRetry = onRetryReviews
+                    onRetry = onRetryReviews,
+                    currentAccountId = currentAccountId,
+                    onReportReview = onReportReview
                 )
             }
 

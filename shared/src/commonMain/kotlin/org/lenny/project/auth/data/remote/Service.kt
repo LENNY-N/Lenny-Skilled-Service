@@ -816,6 +816,91 @@ class Service(
         httpClient.post("${Routes.PROVIDER_INVITATIONS}/$invitationId/decline") {
             requireSession()
         }
+
+    // Support Center
+    internal suspend fun getSupportRequests(page: Int = 0, size: Int = 50): HttpResponse =
+        httpClient.get(Routes.SUPPORT_REQUESTS) {
+            requireSession()
+            url.parameters.append("page", page.toString())
+            url.parameters.append("size", size.toString())
+        }
+
+    internal suspend fun getSupportRequestDetail(requestId: String): HttpResponse {
+        require(requestId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.get(Routes.SUPPORT_REQUESTS) {
+            requireSession()
+            url.appendPathSegments(requestId)
+        }
+    }
+
+    internal suspend fun createSupportRequest(
+        type: String,
+        category: String,
+        subject: String,
+        description: String,
+        bookingId: String?,
+        attachments: List<org.lenny.project.support.domain.SupportAttachmentDraft>
+    ): HttpResponse = httpClient.post(Routes.SUPPORT_REQUESTS) {
+        requireSession()
+        setBody(
+            MultiPartFormDataContent(
+                formData {
+                    append("type", type)
+                    append("category", category)
+                    append("subject", subject)
+                    append("description", description)
+                    if (!bookingId.isNullOrBlank()) {
+                        append("bookingId", bookingId)
+                    }
+                    attachments.forEachIndexed { index, attachment ->
+                        append(
+                            key = "attachments",
+                            value = attachment.bytes,
+                            headers = Headers.build {
+                                append(HttpHeaders.ContentType, attachment.mimeType)
+                                append(
+                                    HttpHeaders.ContentDisposition,
+                                    "form-data; name=\"attachments\"; filename=\"${attachment.fileName.ifBlank { "attachment_$index" }}\""
+                                )
+                            }
+                        )
+                    }
+                }
+            )
+        )
+    }
+
+    internal suspend fun submitSupportAdditionalInfo(
+        requestId: String,
+        message: String,
+        attachments: List<org.lenny.project.support.domain.SupportAttachmentDraft>
+    ): HttpResponse {
+        require(requestId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.post(Routes.SUPPORT_REQUESTS) {
+            requireSession()
+            url.appendPathSegments(requestId, "messages")
+            setBody(
+                MultiPartFormDataContent(
+                    formData {
+                        append("message", message)
+                        attachments.forEachIndexed { index, attachment ->
+                            append(
+                                key = "attachments",
+                                value = attachment.bytes,
+                                headers = Headers.build {
+                                    append(HttpHeaders.ContentType, attachment.mimeType)
+                                    append(
+                                        HttpHeaders.ContentDisposition,
+                                        "form-data; name=\"attachments\"; filename=\"${attachment.fileName.ifBlank { "attachment_$index" }}\""
+                                    )
+                                }
+                            )
+                        }
+                    }
+                )
+            )
+        }
+    }
 }
 
 @Serializable

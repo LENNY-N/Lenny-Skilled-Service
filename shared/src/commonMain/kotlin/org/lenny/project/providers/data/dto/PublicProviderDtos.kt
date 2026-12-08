@@ -14,6 +14,11 @@ internal data class PublicAvailabilityRangeResponse(
 )
 
 @Serializable
+internal data class ProviderReliabilitySignalsResponse(
+    val completedBookings: Long = 0
+)
+
+@Serializable
 internal data class PublicProviderResponse(
     val providerId: String,
     val professionalDescription: String,
@@ -37,7 +42,8 @@ internal data class PublicProviderResponse(
     val districtName: String? = null,
     val locationName: String? = null,
     val qualifications: List<ProviderQualificationDto>? = null,
-    val previousWork: List<ProviderWorkSampleDto>? = null
+    val previousWork: List<ProviderWorkSampleDto>? = null,
+    val reliability: ProviderReliabilitySignalsResponse = ProviderReliabilitySignalsResponse()
 )
 
 @Serializable

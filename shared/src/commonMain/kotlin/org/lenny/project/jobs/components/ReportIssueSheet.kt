@@ -38,6 +38,8 @@ import lenny.shared.generated.resources.jobs_report_category_fraud
 import lenny.shared.generated.resources.jobs_report_category_harassment
 import lenny.shared.generated.resources.jobs_report_category_inappropriate
 import lenny.shared.generated.resources.jobs_report_category_label
+import lenny.shared.generated.resources.jobs_report_category_late_arrival
+import lenny.shared.generated.resources.jobs_report_category_no_show
 import lenny.shared.generated.resources.jobs_report_category_other
 import lenny.shared.generated.resources.jobs_report_category_safety
 import lenny.shared.generated.resources.jobs_report_category_spam
@@ -235,5 +237,7 @@ private fun ReportCategory.label(): String = when (this) {
     ReportCategory.SPAM -> stringResource(Res.string.jobs_report_category_spam)
     ReportCategory.FRAUD -> stringResource(Res.string.jobs_report_category_fraud)
     ReportCategory.INAPPROPRIATE_CONTENT -> stringResource(Res.string.jobs_report_category_inappropriate)
+    ReportCategory.NO_SHOW -> stringResource(Res.string.jobs_report_category_no_show)
+    ReportCategory.LATE_ARRIVAL -> stringResource(Res.string.jobs_report_category_late_arrival)
     ReportCategory.OTHER -> stringResource(Res.string.jobs_report_category_other)
 }

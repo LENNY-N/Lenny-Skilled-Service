@@ -123,7 +123,8 @@ data class ProviderReview(
     val comment: String,
     val date: String,
     val reviewerPhotoUrl: String? = null,
-    val reviewerPhotoPath: String? = null
+    val reviewerPhotoPath: String? = null,
+    val reviewerAccountId: String? = null
 )
 
 
