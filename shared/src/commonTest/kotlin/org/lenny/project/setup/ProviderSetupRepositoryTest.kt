@@ -302,6 +302,11 @@ internal class ProviderSetupMemoryAppPreferences : AppPreferences {
     override suspend fun getProviderSetupStep(accountId: String) = steps[accountId]
     override suspend fun saveProviderSetupStep(accountId: String, step: ProviderSetupStep) { steps[accountId] = step; revision.value++ }
     override suspend fun clearProviderSetupStep(accountId: String) { steps.remove(accountId); revision.value++ }
+    override suspend fun completeProviderSetup(accountId: String) {
+        steps.remove(accountId)
+        setupComplete[accountId to AccountRole.SERVICE_PROVIDER] = true
+        revision.value++
+    }
     override suspend fun isSetupComplete(accountId: String, role: AccountRole) = setupComplete[accountId to role] == true
     override suspend fun setSetupComplete(accountId: String, role: AccountRole, complete: Boolean) { setupComplete[accountId to role] = complete; revision.value++ }
     override fun observeAccount(accountId: String?) = revision.map {

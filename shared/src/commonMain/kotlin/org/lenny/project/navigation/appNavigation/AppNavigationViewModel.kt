@@ -336,6 +336,7 @@ class AppNavigationViewModel(
         logoutJob = viewModelScope.launch {
             try {
                 pendingStartInLogin = false
+                revokeServerSession()
                 sessionManager.clearSession()
                 _uiState.value = AppNavigationUiState.Unauthenticated(showOnboarding = false)
             } catch (exception: CancellationException) {
@@ -346,6 +347,17 @@ class AppNavigationViewModel(
                     retryLogout = true
                 )
             }
+        }
+    }
+
+    private suspend fun revokeServerSession() {
+        if (sessionManager.currentUser.value == null) return
+        try {
+            withTimeoutOrNull(3_000) { service.revokeCurrentSession() }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            // Allow local sign-out when the network is unavailable.
         }
     }
 

@@ -18,5 +18,8 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 
+# Local Android Firebase configuration
+/androidApp/google-services.json
+
 # Local OAuth build configuration
 iosApp/Configuration/Google.local.xcconfig

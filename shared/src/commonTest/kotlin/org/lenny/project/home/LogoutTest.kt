@@ -31,13 +31,25 @@ class LogoutTest {
     @Test
     fun bothRolesClearTokensAndCurrentUserOnceWhilePreservingPreferences() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var logoutRequests = 0
         val client = HttpClient(MockEngine(MockEngineConfig().apply {
             dispatcher = StandardTestDispatcher(testScheduler)
             addHandler { request ->
-            assertEquals("/api/v1/customers/me/onboarding", request.url.encodedPath)
-            respond("""{"role":"CUSTOMER","accountStatus":"ACTIVE","setupStatus":"COMPLETE","setupComplete":true,"marketplaceEligible":true,"contactVerification":{},"requirements":{"fullNameProvided":true,"serviceAreaSelected":true,"preferredLanguageSelected":true,"requiredContactVerified":true},"verificationStatus":"NOT_SUBMITTED"}""",
-                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
-        } })) { install(ContentNegotiation) { json() } }
+                when (request.url.encodedPath) {
+                    "/api/v1/auth/logout" -> {
+                        assertEquals(HttpMethod.Post, request.method)
+                        assertEquals("Bearer access", request.headers[HttpHeaders.Authorization])
+                        logoutRequests++
+                        respond("", HttpStatusCode.NoContent)
+                    }
+                    "/api/v1/customers/me/onboarding" -> respond(
+                        """{"role":"CUSTOMER","accountStatus":"ACTIVE","setupStatus":"COMPLETE","setupComplete":true,"marketplaceEligible":true,"contactVerification":{},"requirements":{"fullNameProvided":true,"serviceAreaSelected":true,"preferredLanguageSelected":true,"requiredContactVerified":true},"verificationStatus":"NOT_SUBMITTED"}""",
+                        HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                    else -> error("Unexpected path: ${request.url.encodedPath}")
+                }
+            }
+        })) { install(ContentNegotiation) { json() } }
         try {
             for (role in listOf(AccountRole.CUSTOMER, AccountRole.SERVICE_PROVIDER)) {
                 val storage = LogoutTokenStorage().apply { gate = CompletableDeferred() }
@@ -73,6 +85,7 @@ class LogoutTest {
                     assertEquals(1, auth.restores)
                 } finally { model.viewModelScope.cancel(); advanceUntilIdle() }
             }
+            assertEquals(2, logoutRequests)
         } finally { client.close(); Dispatchers.resetMain() }
     }
 

@@ -13,6 +13,7 @@ import org.lenny.project.auth.AuthFlowExample
 import org.lenny.project.catalog.ScreenCatalogScreen
 import org.lenny.project.catalog.ScreenCategory
 import org.lenny.project.navigation.appNavigation.AppNavigation
+import org.lenny.project.navigation.appNavigation.PushChatDestination
 import org.lenny.project.language.presentation.AppLanguageEnvironment
 import org.lenny.project.theme.presentation.AppThemeEnvironment
 
@@ -23,7 +24,7 @@ private fun AppPreview() {
 }
 
 @Composable
-fun App() {
+fun App(pushChat: PushChatDestination? = null, onPushChatConsumed: () -> Unit = {}) {
 //
     var showCatalog by remember { mutableStateOf(true) }
     AppLanguageEnvironment {
@@ -38,7 +39,7 @@ fun App() {
 //            )
 //        } else {
             AppThemeEnvironment {
-                AppNavigation()
+                AppNavigation(pushChat = pushChat, onPushChatConsumed = onPushChatConsumed)
             }
 //        }
 

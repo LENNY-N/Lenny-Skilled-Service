@@ -15,6 +15,7 @@ import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.customers.data.ProviderCustomersRepositoryImpl
 import org.lenny.project.customers.domain.*
 import org.lenny.project.customers.presentation.*
+import org.lenny.project.home.ProviderReview
 import org.lenny.project.jobs.domain.model.MarketplaceApiException
 import org.lenny.project.setup.TestSession
 import kotlin.test.*
@@ -84,6 +85,9 @@ class ProviderCustomerProfileTest {
                 if (photoCalls == 1) error("Photo unavailable")
                 return byteArrayOf(1, 2)
             }
+
+            override suspend fun getReviews(customerId: String, page: Int, size: Int): Result<List<ProviderReview>> =
+                Result.success(emptyList())
         }
         withModel(repository) { model ->
             model.onEvent(CustomerProfileUiEvent.Load(CustomerProfileTarget("request-1")))
@@ -109,6 +113,9 @@ class ProviderCustomerProfileTest {
                 return CustomerProfile("customer", "Sara", "Bole")
             }
             override suspend fun getPhoto(target: CustomerProfileTarget): ByteArray { photoCalls++; return byteArrayOf(1) }
+
+            override suspend fun getReviews(customerId: String, page: Int, size: Int): Result<List<ProviderReview>> =
+                Result.success(emptyList())
         }
         withModel(repository) { model ->
             model.onEvent(CustomerProfileUiEvent.Load(CustomerProfileTarget("request-1")))
@@ -130,6 +137,9 @@ class ProviderCustomerProfileTest {
                 target.requestId, target.requestId, "Bole", hasPhoto = true)
             override suspend fun getPhoto(target: CustomerProfileTarget): ByteArray =
                 if (target.requestId == "old") withContext(NonCancellable) { oldPhoto.await() } else byteArrayOf(2)
+
+            override suspend fun getReviews(customerId: String, page: Int, size: Int): Result<List<ProviderReview>> =
+                Result.success(emptyList())
         }
         withModel(repository) { model ->
             model.onEvent(CustomerProfileUiEvent.Load(CustomerProfileTarget("old")))

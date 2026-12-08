@@ -92,7 +92,10 @@ class SessionLifecycleTest {
             assertEquals(1, refreshCalls)
             assertEquals(6, retried)
             assertEquals("new-refresh", session.restoreSession()?.refreshToken)
-        } finally { client.close() }
+        } finally {
+            allRejected.complete(Unit)
+            client.close()
+        }
     }
 
     @Test fun publicLoginNeverReceivesTokensOrTriggersRefresh() = runTest {
@@ -191,11 +194,16 @@ class SessionLifecycleTest {
             started.await()
             val remaining = async { service.getMe() }
             runCurrent()
-            cancelled.cancelAndJoin()
+            cancelled.cancel()
             finish.complete(Unit)
+            cancelled.join()
+            assertTrue(cancelled.isCancelled)
             assertEquals(HttpStatusCode.OK, remaining.await().status)
             assertEquals(1, refreshCalls)
-        } finally { client.close() }
+        } finally {
+            finish.complete(Unit)
+            client.close()
+        }
     }
 
     @Test fun localPreferencesRouteWithoutNetworkDelayAndUpdateReactively() = runTest {
@@ -345,7 +353,10 @@ class SessionLifecycleTest {
                     assertEquals(1, apiCalls)
                     assertEquals(if (newLogin) "other-account" else null, session.currentUser.value?.id)
                     assertEquals(if (newLogin) "old-access" else null, session.restoreSession()?.accessToken)
-                } finally { client.close() }
+                } finally {
+                    finish.complete(Unit)
+                    client.close()
+                }
             }
         }
     }
