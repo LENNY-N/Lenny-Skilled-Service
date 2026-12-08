@@ -24,6 +24,7 @@ import lenny.shared.generated.resources.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.PlatformFile
+import org.lenny.project.utils.compressImageIfNeeded
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
@@ -461,15 +462,21 @@ class CustomerProfileSetupViewModel(
                 var uploadedPhotoBytes: ByteArray? = null
                 val photo = form.photo
                 if (photo != null) {
-                    val photoBytes = photo.readBytes()
+                    val rawBytes = photo.readBytes()
                     val photoExt = photo.name.substringAfterLast('.', "").lowercase().ifBlank { "jpg" }
-                    val photoMime = if (photoExt == "png") "image/png" else "image/jpeg"
+                    val rawMime = when (photoExt) {
+                        "png" -> "image/png"
+                        "heic", "heif" -> "image/heic"
+                        "webp" -> "image/webp"
+                        else -> "image/jpeg"
+                    }
+                    val compressed = compressImageIfNeeded(rawBytes, "profile-photo.$photoExt", rawMime)
                     setupRepository.uploadProfilePhoto(
-                        bytes = photoBytes,
-                        fileName = "profile-photo.$photoExt",
-                        mimeType = photoMime
+                        bytes = compressed.bytes,
+                        fileName = compressed.fileName,
+                        mimeType = compressed.mimeType
                     )
-                    uploadedPhotoBytes = photoBytes
+                    uploadedPhotoBytes = compressed.bytes
                 }
 
                 preferences.setCustomerIdUploadPending(
@@ -677,7 +684,7 @@ class CustomerProfileSetupViewModel(
 
         val maxSize = 5L * 1024 * 1024
 
-        if (size <= 0 || size > maxSize) {
+        if (size <= 0 || (extension == "pdf" && size > maxSize)) {
             _uiState.update {
                 it.copy(
                     selectedDocument = null,

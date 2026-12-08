@@ -20,6 +20,7 @@ import org.lenny.project.home.domain.repository.CustomerHomeRepository
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.repository.JobsRepository
 import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.providers.domain.repository.ProviderNotFoundException
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 
 class CustomerHomeViewModel(
@@ -85,6 +86,9 @@ class CustomerHomeViewModel(
             CustomerHomeUiEvent.PostJobClicked -> navigate(CustomerHomeNavigation.PostJob)
             CustomerHomeUiEvent.FindProviderClicked -> navigate(CustomerHomeNavigation.FindProvider)
             CustomerHomeUiEvent.SeeAllJobsClicked -> navigate(CustomerHomeNavigation.OpenAllJobs)
+            CustomerHomeUiEvent.ToggleCategoriesExpanded -> {
+                _state.update { it.copy(isCategoriesExpanded = !it.isCategoriesExpanded) }
+            }
             is CustomerHomeUiEvent.JobClicked -> {
                 if (!event.job.id.isNullOrBlank()) {
                     navigate(CustomerHomeNavigation.OpenJob(event.job))
@@ -190,8 +194,10 @@ class CustomerHomeViewModel(
             try {
                 val activeBookings = jobsRepo.getCustomerBookings()
                     .filter { it.isActiveForCustomerHome }
-                val providers = resolveProviders(activeBookings)
-                val cards = activeBookings.map { booking -> booking.toCustomerJob(providers[booking.providerId]) }
+                val (providers, missingProviderIds) = resolveProviders(activeBookings)
+                val cards = activeBookings
+                    .filterNot { it.providerId in missingProviderIds }
+                    .map { booking -> booking.toCustomerJob(providers[booking.providerId]) }
                 _state.update { it.copy(bookedJobs = cards) }
             } catch (e: CancellationException) {
                 throw e
@@ -203,22 +209,34 @@ class CustomerHomeViewModel(
         }
     }
 
-    private suspend fun resolveProviders(bookings: List<CustomerBooking>): Map<String, Provider> {
-        val repo = providersRepository ?: return emptyMap()
+    private suspend fun resolveProviders(bookings: List<CustomerBooking>): Pair<Map<String, Provider>, Set<String>> {
+        val repo = providersRepository ?: return emptyMap<String, Provider>() to emptySet()
         val ids = bookings.mapNotNull { it.providerId.takeIf(String::isNotBlank) }.distinct()
-        if (ids.isEmpty()) return emptyMap()
+        if (ids.isEmpty()) return emptyMap<String, Provider>() to emptySet()
         return coroutineScope {
-            ids.map { id ->
+            val results = ids.map { id ->
                 id to async {
                     try {
-                        repo.getProvider(id).getOrNull()
+                        repo.getProvider(id)
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
-                        null
+                    } catch (e: Exception) {
+                        Result.failure(e)
                     }
                 }
-            }.mapNotNull { (id, deferred) -> deferred.await()?.let { id to it } }.toMap()
+            }.map { (id, deferred) -> id to deferred.await() }
+
+            val resolved = mutableMapOf<String, Provider>()
+            val missing = mutableSetOf<String>()
+            for ((id, result) in results) {
+                val provider = result.getOrNull()
+                if (provider != null) {
+                    resolved[id] = provider
+                } else if (result.exceptionOrNull() is ProviderNotFoundException) {
+                    missing += id
+                }
+            }
+            resolved to missing
         }
     }
 

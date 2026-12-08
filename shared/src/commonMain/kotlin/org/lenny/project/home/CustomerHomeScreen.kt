@@ -38,7 +38,8 @@ fun CustomerHomeScreen(
     viewModel: CustomerHomeViewModel = koinViewModel(),
     languageViewModel: LanguageSelectorViewModel = koinViewModel(),
     onNotificationsClick: () -> Unit = {},
-    hasUnreadNotifications: Boolean = false
+    hasUnreadNotifications: Boolean = false,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
@@ -48,6 +49,7 @@ fun CustomerHomeScreen(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = background,
+            bottomBar = bottomBar,
             topBar = {
                 HomeTopAppBar(
                     title = stringResource(Res.string.customer_home_title),
@@ -233,12 +235,27 @@ fun CustomerHomeScreen(
                 }
 
                 item {
+                    Spacer(Modifier.height(5.dp))
+                    JobSection(
+                        title = stringResource(Res.string.customer_home_categories_title),
+                        right = if (state.categories.size > 6) {
+                            stringResource(
+                                if (state.isCategoriesExpanded) Res.string.customer_home_see_less
+                                else Res.string.customer_home_see_all
+                            )
+                        } else null,
+                        onRightClick = { onEvent(CustomerHomeUiEvent.ToggleCategoriesExpanded) }
+                    )
+                }
+
+                item {
                     CustomerHomeCategories(
                         categories = state.categories,
                         isLoading = state.isLoadingCategories,
                         loadFailed = state.categoriesLoadFailed,
                         onCategoryClick = { onEvent(CustomerHomeUiEvent.CategoryClicked(it)) },
-                        onRetry = { onEvent(CustomerHomeUiEvent.RetryCategories) }
+                        onRetry = { onEvent(CustomerHomeUiEvent.RetryCategories) },
+                        expanded = state.isCategoriesExpanded
                     )
                 }
             }

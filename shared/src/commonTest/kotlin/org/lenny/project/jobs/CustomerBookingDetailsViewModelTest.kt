@@ -12,9 +12,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.lenny.project.home.JobStatus
 import org.lenny.project.home.Provider
+import org.lenny.project.jobs.components.ReportErrorReason
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.ReportCategory
+import org.lenny.project.jobs.domain.model.ReportEntityType
 import org.lenny.project.jobs.domain.repository.JobsRepository
 import org.lenny.project.jobs.presentation.CustomerBookingDetailsUiEvent
 import org.lenny.project.jobs.presentation.CustomerBookingDetailsViewModel
@@ -54,7 +57,8 @@ class CustomerBookingDetailsViewModelTest {
         val providersRepo = object : ProvidersRepository {
             override suspend fun searchProviders(
                 categoryId: String?, serviceArea: String?, available: Boolean?,
-                minRating: Double?, minExperience: Int?, page: Int, size: Int
+                minRating: Double?, minExperience: Int?, budgetMax: Double?, sort: String?,
+                page: Int, size: Int
             ) = Result.success(emptyList<Provider>())
 
             override suspend fun getProvider(providerId: String): Result<Provider> = Result.success(
@@ -142,7 +146,8 @@ class CustomerBookingDetailsViewModelTest {
         val providersRepo = object : ProvidersRepository {
             override suspend fun searchProviders(
                 categoryId: String?, serviceArea: String?, available: Boolean?,
-                minRating: Double?, minExperience: Int?, page: Int, size: Int
+                minRating: Double?, minExperience: Int?, budgetMax: Double?, sort: String?,
+                page: Int, size: Int
             ) = Result.success(emptyList<Provider>())
 
             override suspend fun getProvider(providerId: String) = Result.success(
@@ -193,6 +198,99 @@ class CustomerBookingDetailsViewModelTest {
         } finally {
             firstModel.viewModelScope.cancel()
             reloadedModel.viewModelScope.cancel()
+            advanceUntilIdle()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun submitsReportAndHandlesValidationAndFailure() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var shouldFail = true
+        var lastAccountId: String? = null
+        var lastCategory: ReportCategory? = null
+        var lastDescription: String? = null
+        var lastEntityType: ReportEntityType? = null
+        var lastEntityId: String? = null
+        val jobsRepo = object : JobsRepository {
+            override fun observeJobs(role: JobsRole, accountId: String) = emptyFlow<List<JobRequest>>()
+            override suspend fun getCustomerBooking(bookingId: String) = CustomerBooking(
+                id = bookingId,
+                requestId = "req-1",
+                proposalId = "prop-1",
+                providerId = "prov-1",
+                status = "IN_PROGRESS",
+                agreedPrice = 1500.0,
+                scheduledStart = "2026-12-05T06:00:00Z"
+            )
+            override suspend fun submitReport(
+                reportedAccountId: String,
+                category: ReportCategory,
+                description: String,
+                relatedEntityType: ReportEntityType?,
+                relatedEntityId: String?
+            ): Result<Unit> {
+                lastAccountId = reportedAccountId
+                lastCategory = category
+                lastDescription = description
+                lastEntityType = relatedEntityType
+                lastEntityId = relatedEntityId
+                return if (shouldFail) Result.failure(IllegalStateException("Network error"))
+                else Result.success(Unit)
+            }
+        }
+        val providersRepo = object : ProvidersRepository {
+            override suspend fun searchProviders(
+                categoryId: String?, serviceArea: String?, available: Boolean?,
+                minRating: Double?, minExperience: Int?, budgetMax: Double?, sort: String?,
+                page: Int, size: Int
+            ) = Result.success(emptyList<Provider>())
+
+            override suspend fun getProvider(providerId: String) = Result.success(
+                Provider(
+                    id = providerId,
+                    name = "Abebe",
+                    trade = "Plumber",
+                    rating = 4.8f,
+                    reviewCount = 20,
+                    distanceKm = 2.1f,
+                    area = "Bole",
+                    hourlyRate = 500
+                )
+            )
+        }
+        val model = CustomerBookingDetailsViewModel(jobsRepo, providersRepo)
+        try {
+            model.load("booking-1")
+            advanceUntilIdle()
+
+            model.onEvent(CustomerBookingDetailsUiEvent.OpenReport)
+            assertTrue(model.uiState.value.report.isSheetOpen)
+
+            model.onEvent(CustomerBookingDetailsUiEvent.SubmitReport)
+            assertEquals(ReportErrorReason.VALIDATION, model.uiState.value.report.errorReason)
+
+            model.onEvent(CustomerBookingDetailsUiEvent.SelectReportCategory(ReportCategory.SAFETY))
+            model.onEvent(CustomerBookingDetailsUiEvent.UpdateReportDescription("Unsafe behavior"))
+            model.onEvent(CustomerBookingDetailsUiEvent.SubmitReport)
+            advanceUntilIdle()
+            assertEquals(ReportErrorReason.GENERIC, model.uiState.value.report.errorReason)
+            assertTrue(model.uiState.value.report.isSheetOpen)
+
+            shouldFail = false
+            model.onEvent(CustomerBookingDetailsUiEvent.SubmitReport)
+            advanceUntilIdle()
+            assertFalse(model.uiState.value.report.isSheetOpen)
+            assertTrue(model.uiState.value.report.showSubmittedConfirmation)
+            assertEquals("prov-1", lastAccountId)
+            assertEquals(ReportCategory.SAFETY, lastCategory)
+            assertEquals("Unsafe behavior", lastDescription)
+            assertEquals(ReportEntityType.BOOKING, lastEntityType)
+            assertEquals("booking-1", lastEntityId)
+
+            model.onEvent(CustomerBookingDetailsUiEvent.DismissReportConfirmation)
+            assertFalse(model.uiState.value.report.showSubmittedConfirmation)
+        } finally {
+            model.viewModelScope.cancel()
             advanceUntilIdle()
             Dispatchers.resetMain()
         }

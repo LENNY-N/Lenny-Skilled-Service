@@ -23,6 +23,7 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.launch
+import org.lenny.project.utils.compressImageIfNeeded
 import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -58,14 +59,22 @@ fun ServiceDetailsScreen(
     ) { file ->
         file?.let {
             coroutineScope.launch {
-                val bytes = it.readBytes()
+                val rawBytes = it.readBytes()
+                val ext = it.name.substringAfterLast('.', "").lowercase()
+                val rawMime = when (ext) {
+                    "png" -> "image/png"
+                    "heic", "heif" -> "image/heic"
+                    "webp" -> "image/webp"
+                    else -> "image/jpeg"
+                }
+                val compressed = compressImageIfNeeded(rawBytes, it.name, rawMime)
                 val nextId = (state.photos.maxOfOrNull { p -> p.id } ?: 0) + 1
                 viewModel.onEvent(
                     ServiceDetailsUiEvent.PhotoAdded(
                         JobPhoto(
                             id = nextId,
-                            label = it.name,
-                            bytes = bytes
+                            label = compressed.fileName,
+                            bytes = compressed.bytes
                         )
                     )
                 )

@@ -45,7 +45,13 @@ internal data class JobProposalsUiState(
     val end: String = ""
 )
 
-internal enum class ProposalError { INVALID_PROPOSAL, INVALID_WINDOW, CONFLICT, SUBMISSION_FAILED }
+internal enum class ProposalError {
+    INVALID_PROPOSAL,
+    INVALID_WINDOW,
+    CONFLICT,
+    PROVIDER_NOT_ELIGIBLE,
+    SUBMISSION_FAILED
+}
 
 internal sealed interface JobProposalsUiEvent {
     data class Load(val requestId: String, val role: JobsRole, val invitationId: String? = null) : JobProposalsUiEvent
@@ -59,6 +65,7 @@ internal sealed interface JobProposalsUiEvent {
     data object Submit : JobProposalsUiEvent
     data object Withdraw : JobProposalsUiEvent
     data class Book(val proposalId: String) : JobProposalsUiEvent
+    data object DismissEligibilityDialog : JobProposalsUiEvent
 }
 
 internal sealed interface JobProposalsEffect {
@@ -96,6 +103,9 @@ internal class JobProposalsViewModel(
             JobProposalsUiEvent.Submit -> submit()
             JobProposalsUiEvent.Withdraw -> withdraw()
             is JobProposalsUiEvent.Book -> book(event.proposalId)
+            JobProposalsUiEvent.DismissEligibilityDialog -> state.update {
+                if (it.error == ProposalError.PROVIDER_NOT_ELIGIBLE) it.copy(error = null) else it
+            }
         }
     }
 
@@ -294,9 +304,13 @@ internal class JobProposalsViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                val reason = if ((error as? MarketplaceApiException)?.status == 409) {
-                    ProposalError.CONFLICT
-                } else ProposalError.SUBMISSION_FAILED
+                val apiError = error as? MarketplaceApiException
+                val reason = when {
+                    apiError?.status in setOf(403, 409) &&
+                        apiError?.code == "PROVIDER_NOT_MARKETPLACE_ELIGIBLE" -> ProposalError.PROVIDER_NOT_ELIGIBLE
+                    apiError?.status == 409 -> ProposalError.CONFLICT
+                    else -> ProposalError.SUBMISSION_FAILED
+                }
                 if (reason == ProposalError.CONFLICT) {
                     onConflict?.invoke()
                 }

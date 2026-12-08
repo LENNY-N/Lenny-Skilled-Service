@@ -12,14 +12,19 @@ import kotlinx.coroutines.ensureActive
 import org.lenny.project.customers.domain.CustomerProfileTarget
 import org.lenny.project.customers.domain.ProviderCustomersRepository
 import org.lenny.project.customers.presentation.CustomerProfileUiState
+import org.lenny.project.jobs.components.BookingReportUiState
 import org.lenny.project.jobs.components.FeedbackErrorReason
+import org.lenny.project.jobs.components.MAX_REPORT_DESCRIPTION_LENGTH
+import org.lenny.project.jobs.components.ReportErrorReason
 import org.lenny.project.jobs.components.toFeedbackErrorReason
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsFeed
 import org.lenny.project.jobs.domain.model.JobsRole
+import org.lenny.project.jobs.domain.model.ReportEntityType
 import org.lenny.project.jobs.domain.model.canCancelPosting
+import org.lenny.project.providers.domain.repository.ProviderNotFoundException
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.jobs.domain.model.isPendingInvitation
 import org.lenny.project.jobs.domain.model.JobsTab
@@ -64,10 +69,26 @@ class JobsViewModel(
                 catch (_: Exception) { bookingsFailed = true; emptyList() } else emptyList()
                 val profiles = mutableMapOf<String, org.lenny.project.home.Provider>()
                 val failures = mutableSetOf<String>()
-                (jobs + bookings).mapNotNull { it.providerId }.distinct().forEach { id ->
-                    val result = providersRepository?.getProvider(id)
-                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    result?.getOrNull()?.let { profiles[id] = it } ?: failures.add(id)
+                val missing = mutableSetOf<String>()
+                if (role == JobsRole.CUSTOMER) {
+                    (jobs + bookings).mapNotNull { it.providerId }.distinct().forEach { id ->
+                        val result = providersRepository?.getProvider(id)
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        val provider = result?.getOrNull()
+                        if (provider != null) {
+                            profiles[id] = provider
+                        } else if (result?.exceptionOrNull() is ProviderNotFoundException) {
+                            missing.add(id)
+                        } else {
+                            failures.add(id)
+                        }
+                    }
+                } else {
+                    (jobs + bookings).mapNotNull { it.providerId }.distinct().forEach { id ->
+                        val result = providersRepository?.getProvider(id)
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        result?.getOrNull()?.let { profiles[id] = it } ?: failures.add(id)
+                    }
                 }
                 val submitted = if (role == JobsRole.PROVIDER) repository.getSubmittedProposals() else emptyMap()
                 val submittedIds = if (role == JobsRole.PROVIDER) {
@@ -93,6 +114,7 @@ class JobsViewModel(
                 JobsUiState(jobs = jobs, bookings = bookings, bookingsFailed = bookingsFailed,
                     verificationRequirement = feed.verificationRequirement,
                     isLoading = false, providers = profiles, providerFailures = failures,
+                    missingProviders = missing,
                     submittedProposals = submitted, submittedRequestIds = submittedIds).also {
                     lastLoadedState = it
                 }
@@ -114,7 +136,8 @@ class JobsViewModel(
             updateFailed = update.updateFailed,
             images = update.images,
             customers = update.customers,
-            customerFeedback = update.customerFeedback
+            customerFeedback = update.customerFeedback,
+            report = update.report
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), JobsUiState())
 
@@ -171,6 +194,61 @@ class JobsViewModel(
                 it.copy(customerFeedback = it.customerFeedback.copy(comment = event.comment, errorReason = null))
             }
             is JobsUiEvent.SubmitCustomerFeedback -> submitCustomerFeedback(event.bookingId)
+            JobsUiEvent.OpenReport -> updateState.update {
+                it.copy(report = it.report.copy(isSheetOpen = true, errorReason = null))
+            }
+            JobsUiEvent.DismissReport -> updateState.update {
+                if (it.report.isSubmitting) it
+                else it.copy(report = it.report.copy(isSheetOpen = false, errorReason = null))
+            }
+            is JobsUiEvent.SelectReportCategory -> updateState.update {
+                it.copy(report = it.report.copy(selectedCategory = event.category, errorReason = null))
+            }
+            is JobsUiEvent.UpdateReportDescription -> updateState.update {
+                it.copy(report = it.report.copy(description = event.description, errorReason = null))
+            }
+            is JobsUiEvent.SubmitReport -> submitReport(event.bookingId, event.reportedAccountId)
+            JobsUiEvent.DismissReportConfirmation -> updateState.update {
+                it.copy(report = it.report.copy(showSubmittedConfirmation = false))
+            }
+        }
+    }
+
+    private fun submitReport(bookingId: String, reportedAccountId: String) {
+        val current = updateState.value.report
+        if (current.isSubmitting) return
+        val trimmedDescription = current.description.trim()
+        if (trimmedDescription.isEmpty() || trimmedDescription.length > MAX_REPORT_DESCRIPTION_LENGTH) {
+            updateState.update { it.copy(report = it.report.copy(errorReason = ReportErrorReason.VALIDATION)) }
+            return
+        }
+        if (reportedAccountId.isBlank()) {
+            updateState.update { it.copy(report = it.report.copy(errorReason = ReportErrorReason.GENERIC)) }
+            return
+        }
+        viewModelScope.launch {
+            updateState.update { it.copy(report = it.report.copy(isSubmitting = true, errorReason = null)) }
+            val result = repository.submitReport(
+                reportedAccountId = reportedAccountId,
+                category = current.selectedCategory,
+                description = trimmedDescription,
+                relatedEntityType = ReportEntityType.BOOKING,
+                relatedEntityId = bookingId
+            )
+            if (result.isSuccess) {
+                updateState.update {
+                    it.copy(report = BookingReportUiState(showSubmittedConfirmation = true))
+                }
+            } else {
+                updateState.update {
+                    it.copy(
+                        report = it.report.copy(
+                            isSubmitting = false,
+                            errorReason = ReportErrorReason.GENERIC
+                        )
+                    )
+                }
+            }
         }
     }
 

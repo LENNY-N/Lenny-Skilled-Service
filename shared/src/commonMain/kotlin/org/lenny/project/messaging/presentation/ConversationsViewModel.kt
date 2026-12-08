@@ -28,7 +28,8 @@ data class ConversationItemUi(
     val counterpartPhotoUrl: String?,
     val state: ConversationState,
     val lastActivityAt: String,
-    val counterpartPhotoPath: String? = null
+    val counterpartPhotoPath: String? = null,
+    val isBlocked: Boolean = false
 )
 
 data class ConversationsUiState(
@@ -73,8 +74,12 @@ class ConversationsViewModel(
     init {
         viewModelScope.launch {
             repository.observeChatStream().collect { signal ->
-                if (signal is ChatStreamSignal.MessageCreated) {
-                    load(isRefresh = true)
+                when (signal) {
+                    is ChatStreamSignal.MessageCreated,
+                    is ChatStreamSignal.ConversationClosed,
+                    is ChatStreamSignal.UserBlocked,
+                    is ChatStreamSignal.UserUnblocked -> load(isRefresh = true)
+                    ChatStreamSignal.Connected -> Unit
                 }
             }
         }
@@ -161,7 +166,8 @@ class ConversationsViewModel(
                 counterpartPhotoUrl = conv.counterpartPhotoUrl,
                 state = conv.state,
                 lastActivityAt = conv.lastActivityAt.toString(),
-                counterpartPhotoPath = conv.counterpartPhotoPath
+                counterpartPhotoPath = conv.counterpartPhotoPath,
+                isBlocked = conv.isBlocked
             )
         }
     }

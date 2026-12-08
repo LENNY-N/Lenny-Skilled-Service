@@ -129,6 +129,32 @@ class Service(
             url { appendPathSegments(conversationId, "read", encodeSlash = true) }
         }
 
+    internal suspend fun closeConversation(conversationId: String): HttpResponse =
+        httpClient.post(Routes.CONVERSATIONS) {
+            requireSession()
+            url { appendPathSegments(conversationId, "close", encodeSlash = true) }
+        }
+
+    internal suspend fun createBlock(
+        request: org.lenny.project.messaging.data.BlockUserRequest
+    ): HttpResponse =
+        httpClient.post(Routes.BLOCKS) {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+
+    internal suspend fun getBlocks(): HttpResponse =
+        httpClient.get(Routes.BLOCKS) {
+            requireSession()
+        }
+
+    internal suspend fun deleteBlock(blockedAccountId: String): HttpResponse =
+        httpClient.delete(Routes.BLOCKS) {
+            requireSession()
+            url { appendPathSegments(blockedAccountId, encodeSlash = true) }
+        }
+
     internal suspend fun connectChatStream(
         accessToken: String,
         block: suspend DefaultClientWebSocketSession.() -> Unit
@@ -650,6 +676,14 @@ class Service(
         }
     }
 
+    internal suspend fun createReport(
+        request: org.lenny.project.jobs.data.dto.CreateReportRequest
+    ): HttpResponse = httpClient.post("api/v1/me/reports") {
+        requireSession()
+        contentType(ContentType.Application.Json)
+        setBody(request)
+    }
+
     internal suspend fun getCustomerProposal(proposalId: String): HttpResponse {
         require(proposalId.matches(Regex("[A-Za-z0-9-]+")))
         return httpClient.get("api/v1/customers/me/proposals/$proposalId") { requireSession() }
@@ -710,6 +744,7 @@ class Service(
         startTime: String? = null,
         endTime: String? = null,
         pricingText: String? = null,
+        budgetMax: Double? = null,
         sort: String? = null,
         page: Int = 0,
         size: Int = 20
@@ -723,6 +758,7 @@ class Service(
         startTime?.let { url.parameters.append("startTime", it) }
         endTime?.let { url.parameters.append("endTime", it) }
         pricingText?.let { url.parameters.append("pricingText", it) }
+        budgetMax?.let { url.parameters.append("budgetMax", it.toString()) }
         sort?.let { url.parameters.append("sort", it) }
         url.parameters.append("page", page.toString())
         url.parameters.append("size", size.toString())

@@ -14,6 +14,8 @@
     <string name="customer_home_booked_jobs_failed">የተያዙ ሥራዎችን መጫን አልተቻለም።</string>
     <string name="customer_home_current_jobs_empty">እስካሁን የተያዘ ሥራ የለም። ሂደቱን እዚህ ለመከታተል አገልግሎት ሰጪ ይያዙ።</string>
     <string name="customer_home_see_all">ሁሉንም ይመልከቱ</string>
+    <string name="customer_home_see_less">ያነሰ ይመልከቱ</string>
+    <string name="customer_home_categories_title">ምድቦች</string>
     <string name="customer_home_help_title">በምን እንርዳዎ?</string>
     <string name="customer_home_find_provider">አገልግሎት ሰጪ ያግኙ</string>
     <string name="customer_home_find_description">በአካባቢዎ ያሉ የተረጋገጡ ባለሙያዎችን ያስሱ።</string>

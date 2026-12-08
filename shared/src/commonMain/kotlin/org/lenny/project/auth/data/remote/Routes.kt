@@ -5,6 +5,7 @@ object Routes {
     const val NOTIFICATIONS = "api/v1/me/notifications"
     const val CONVERSATIONS = "api/v1/me/conversations"
     const val CHAT_STREAM = "api/v1/me/chat-stream"
+    const val BLOCKS = "api/v1/me/blocks"
     const val PROFILE_PREFERENCES = "api/v1/me/preferences"
     const val CUSTOMER_VERIFICATION = "api/v1/customers/me/verification"
     const val PROVIDER_VERIFICATION = "api/v1/providers/me/verification"

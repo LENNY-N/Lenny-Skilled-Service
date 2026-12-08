@@ -63,6 +63,7 @@ internal fun ProposalSubmissionScreen(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == JobProposalsEffect.Submitted) handleSubmitted() }
     }
+    ProposalEligibilityDialog(state) { viewModel.onEvent(JobProposalsUiEvent.DismissEligibilityDialog) }
     ProposalSubmissionContent(state, viewModel::onEvent, onBack)
 }
 
@@ -82,6 +83,7 @@ internal fun ReviewSubmittedProposalScreen(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { if (it == JobProposalsEffect.Withdrawn) handleWithdrawn() }
     }
+    ProposalEligibilityDialog(state) { viewModel.onEvent(JobProposalsUiEvent.DismissEligibilityDialog) }
     ReviewProposalContent(state, viewModel::onEvent, onBack)
 }
 
@@ -892,12 +894,30 @@ private fun proposalErrorRes(error: ProposalError) = when (error) {
     ProposalError.INVALID_PROPOSAL -> Res.string.marketplace_invalid_proposal
     ProposalError.INVALID_WINDOW -> Res.string.marketplace_invalid_window
     ProposalError.CONFLICT -> Res.string.marketplace_booking_conflict
+    ProposalError.PROVIDER_NOT_ELIGIBLE -> Res.string.marketplace_proposal_ineligible_body
     ProposalError.SUBMISSION_FAILED -> Res.string.marketplace_action_failed
+}
+
+@Composable
+internal fun ProposalEligibilityDialog(state: JobProposalsUiState, onDismiss: () -> Unit) {
+    if (state.error == ProposalError.PROVIDER_NOT_ELIGIBLE) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.marketplace_proposal_ineligible_title)) },
+            text = { Text(stringResource(Res.string.marketplace_proposal_ineligible_body)) },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(Res.string.marketplace_invitation_ineligible_confirm))
+                }
+            }
+        )
+    }
 }
 
 @Composable
 internal fun ProposalFeedback(state: JobProposalsUiState) {
     state.error?.let {
+        if (it == ProposalError.PROVIDER_NOT_ELIGIBLE) return
         Text(
             stringResource(proposalErrorRes(it)),
             color = MaterialTheme.colorScheme.error

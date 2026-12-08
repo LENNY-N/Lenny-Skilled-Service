@@ -7,5 +7,5 @@
     <string name="profile_photo_camera">Take Photo</string>
     <string name="profile_photo_remove">Remove Photo</string>
     <string name="profile_photo_skip">Skip for Now</string>
-    <string name="profile_photo_format">PNG, JPG up to 5 MB. Good lighting and a clear, friendly face are recommended.</string>
+    <string name="profile_photo_format">PNG or JPG (automatically compressed if large). Good lighting and a clear, friendly face are recommended.</string>
 </resources>

@@ -167,10 +167,13 @@ fun MatchingProvidersScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(jobDraft) {
-        viewModel.onEvent(MatchingProvidersUiEvent.Load(
-            jobDraft?.categoryId?.ifBlank { null },
-            jobDraft?.area?.substringBefore(',')?.trim()?.ifBlank { null }
-        ))
+        viewModel.onEvent(
+            MatchingProvidersUiEvent.Load(
+                categoryId = jobDraft?.categoryId?.ifBlank { null },
+                serviceArea = jobDraft?.area?.substringBefore(',')?.trim()?.ifBlank { null },
+                budgetMax = jobDraft?.budgetMax?.trim()?.toDoubleOrNull()?.takeIf { it > 0.0 }
+            )
+        )
     }
 
     var showFilter by remember {
@@ -178,6 +181,7 @@ fun MatchingProvidersScreen(
     }
 
     val sortOptions = listOf(
+        "Recommended",
         "Rating: High to Low",
         "Rating: Low to High",
         "Price: Low to High"

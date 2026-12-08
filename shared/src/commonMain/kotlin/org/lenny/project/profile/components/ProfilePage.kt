@@ -47,7 +47,9 @@ internal fun ProfilePage(
                 stringResource(Res.string.edit_profile_profile),
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
-                color = profileText, fontSize = 16.sp, fontWeight = FontWeight.Bold
+                color = profileText,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold
             )
             if (onSettingsClick != null) {
                 IconButton(

@@ -4,6 +4,7 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
+import org.lenny.project.utils.compressImageIfNeeded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -224,7 +225,7 @@ class ProfileAccountController(
         state.update { it.copy(verification = it.verification.copy(isSaving = true, error = null)) }
         scope.launch {
             try {
-                require(event.file.size() in 1..5L * 1024 * 1024 && event.type.trim().length in 2..100)
+                require(event.type.trim().length in 2..100)
                 val extension = event.file.name.substringAfterLast('.', "").lowercase()
                 val mimeType = when (extension) {
                     "pdf" -> "application/pdf"
@@ -232,10 +233,21 @@ class ProfileAccountController(
                     "jpg", "jpeg" -> "image/jpeg"
                     else -> throw IllegalArgumentException("Unsupported document")
                 }
-                val bytes = event.file.readBytes()
+                if (mimeType == "application/pdf") {
+                    require(event.file.size() in 1..5L * 1024 * 1024)
+                } else {
+                    require(event.file.size() > 0)
+                }
+                val rawBytes = event.file.readBytes()
+                val rawFileName = event.file.name.ifBlank { "${event.type.lowercase().replace(' ', '-')}.$extension" }
+                val (bytes, fileName, finalMimeType) = if (mimeType == "application/pdf") {
+                    Triple(rawBytes, rawFileName, mimeType)
+                } else {
+                    val compressed = compressImageIfNeeded(rawBytes, rawFileName, mimeType)
+                    Triple(compressed.bytes, compressed.fileName, compressed.mimeType)
+                }
                 require(bytes.size in 1..5 * 1024 * 1024)
-                val fileName = event.file.name.ifBlank { "${event.type.lowercase().replace(' ', '-')}.$extension" }
-                val saved = repository.submitEvidence(role, event.type, fileName, mimeType, bytes)
+                val saved = repository.submitEvidence(role, event.type, fileName, finalMimeType, bytes)
                 state.update { it.copy(verification = ProfileSection(saved, saved, isLoading = false)) }
                 effectChannel.send(ProfileAccountEffect.Saved)
             } catch (e: CancellationException) { throw e
@@ -261,16 +273,19 @@ class ProfileAccountController(
         state.update { it.copy(photo = it.photo.copy(isSaving = true, error = null)) }
         scope.launch {
             try {
-                require(file.size() in 1..5L * 1024 * 1024)
+                require(file.size() > 0)
                 val extension = file.name.substringAfterLast('.', "").lowercase()
                 val mimeType = when (extension) {
                     "png" -> "image/png"
                     "jpg", "jpeg" -> "image/jpeg"
+                    "heic", "heif" -> "image/heic"
+                    "webp" -> "image/webp"
                     else -> throw IllegalArgumentException("Unsupported image format")
                 }
-                val bytes = file.readBytes()
-                require(bytes.size in 1..5 * 1024 * 1024)
-                val photoBytes = repository.updateProfilePhoto(bytes, file.name, mimeType)
+                val rawBytes = file.readBytes()
+                val compressed = compressImageIfNeeded(rawBytes, file.name, mimeType)
+                require(compressed.bytes.size in 1..5 * 1024 * 1024)
+                val photoBytes = repository.updateProfilePhoto(compressed.bytes, compressed.fileName, compressed.mimeType)
                 state.update { it.copy(photo = ProfileSection(original = photoBytes, draft = photoBytes, isLoading = false)) }
                 effectChannel.send(ProfileAccountEffect.PhotoUpdated(photoBytes))
                 effectChannel.send(ProfileAccountEffect.Saved)

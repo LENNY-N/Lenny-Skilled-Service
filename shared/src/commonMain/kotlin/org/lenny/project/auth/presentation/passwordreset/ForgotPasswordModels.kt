@@ -4,7 +4,7 @@ import org.lenny.project.auth.domain.model.PasswordResetError
 import org.lenny.project.auth.domain.validation.isValidPasswordResetEmail
 import org.lenny.project.auth.domain.validation.isValidResetPassword
 
-enum class PasswordResetStep { EMAIL, RESET, SUCCESS }
+enum class PasswordResetStep { EMAIL, OTP, RESET, SUCCESS }
 enum class PasswordResetOperation { IDLE, SENDING, RESETTING }
 
 data class ForgotPasswordUiState(
@@ -23,7 +23,7 @@ data class ForgotPasswordUiState(
     val codeValid: Boolean get() = code.matches(Regex("[0-9]{6}"))
     val passwordValid: Boolean get() = isValidResetPassword(password)
     val confirmationValid: Boolean get() = confirmation == password && confirmation.isNotEmpty()
-    val canResend: Boolean get() = step == PasswordResetStep.RESET && !isLoading && resendSeconds == 0
+    val canResend: Boolean get() = step == PasswordResetStep.OTP && !isLoading && resendSeconds == 0
 }
 
 sealed interface ForgotPasswordUiEvent {
@@ -33,6 +33,7 @@ sealed interface ForgotPasswordUiEvent {
     data class ConfirmationChanged(val value: String) : ForgotPasswordUiEvent
     data object SendCode : ForgotPasswordUiEvent
     data object ResendCode : ForgotPasswordUiEvent
+    data object ContinueWithCode : ForgotPasswordUiEvent
     data object ResetPassword : ForgotPasswordUiEvent
     data object ChangeEmail : ForgotPasswordUiEvent
     data object Back : ForgotPasswordUiEvent

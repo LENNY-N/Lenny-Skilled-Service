@@ -107,7 +107,8 @@ fun ProviderHomeScreen(
     onRefreshJobs: () -> Unit = onRetryJobs,
     onNotificationsClick: () -> Unit = {},
     hasUnreadNotifications: Boolean = false,
-    onVerificationClick: () -> Unit = {}
+    onVerificationClick: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
@@ -117,6 +118,7 @@ fun ProviderHomeScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = background,
+        bottomBar = bottomBar,
         topBar = {
             HomeTopAppBar(
                 title = stringResource(Res.string.customer_home_title),

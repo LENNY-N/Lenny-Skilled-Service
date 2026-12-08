@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
@@ -342,19 +343,31 @@ internal class JobsRepositoryImpl(
         service.requestPublication(requestId).checked()
     }
 
-    override suspend fun getPostingFee(requestId: String): PostingFee =
-        service.getPostingFee(requestId).checked().body<PostingFeeResponse>().let {
-            PostingFee(it.amount, it.currency, it.status.orEmpty())
+    override suspend fun getPostingFee(requestId: String): PostingFee {
+        val response = service.getPostingFee(requestId).checked()
+        val raw = response.bodyAsText()
+        println("LennyPayment: getPostingFee requestId=$requestId http=${response.status.value} body=$raw")
+        return json.decodeFromString<PostingFeeResponse>(raw).let {
+            PostingFee(
+                it.amount,
+                it.currency,
+                it.status.orEmpty(),
+                it.failureReason?.takeIf(String::isNotBlank)
+            )
         }
+    }
 
     override suspend fun startPostingPayment(requestId: String): PostingPayment =
         service.startPostingPayment(requestId).checked().body<PostingPaymentResponse>().let {
             val url = it.checkoutUrl ?: it.nextAction?.url
+            val reason = it.failureReason?.takeIf(String::isNotBlank)
+                ?: it.nextAction?.instructions?.takeIf(String::isNotBlank)
             PostingPayment(
                 url?.takeIf { candidate -> candidate.startsWith("https://", ignoreCase = true) },
                 it.status,
                 it.published,
-                it.verifiedAt
+                it.verifiedAt,
+                reason
             )
         }
 
@@ -362,10 +375,51 @@ internal class JobsRepositoryImpl(
         requestId: String,
         bankAccount: String,
         transactionReference: String
-    ): PostingPayment = service.submitPostingPayment(requestId, bankAccount, transactionReference)
-        .checked().body<PostingPaymentResponse>().let {
-            PostingPayment(null, it.status, it.published, it.verifiedAt)
+    ): PostingPayment {
+        println("LennyPayment: submitPostingPayment requestId=$requestId bankAccount='$bankAccount' ft='$transactionReference'")
+        val response = service.submitPostingPayment(requestId, bankAccount, transactionReference).checked()
+        val raw = response.bodyAsText()
+        println("LennyPayment: submitPostingPayment http=${response.status.value} body=$raw")
+        return json.decodeFromString<PostingPaymentResponse>(raw).let {
+            val reason = it.failureReason?.takeIf(String::isNotBlank)
+                ?: it.nextAction?.instructions?.takeIf(String::isNotBlank)
+            PostingPayment(null, it.status, it.published, it.verifiedAt, reason)
         }
+    }
+//    override suspend fun getPostingFee(requestId: String): PostingFee =
+//        service.getPostingFee(requestId).checked().body<PostingFeeResponse>().let {
+//            PostingFee(
+//                it.amount,
+//                it.currency,
+//                it.status.orEmpty(),
+//                it.failureReason?.takeIf(String::isNotBlank)
+//            )
+//        }
+//
+//    override suspend fun startPostingPayment(requestId: String): PostingPayment =
+//        service.startPostingPayment(requestId).checked().body<PostingPaymentResponse>().let {
+//            val url = it.checkoutUrl ?: it.nextAction?.url
+//            val reason = it.failureReason?.takeIf(String::isNotBlank)
+//                ?: it.nextAction?.instructions?.takeIf(String::isNotBlank)
+//            PostingPayment(
+//                url?.takeIf { candidate -> candidate.startsWith("https://", ignoreCase = true) },
+//                it.status,
+//                it.published,
+//                it.verifiedAt,
+//                reason
+//            )
+//        }
+//
+//    override suspend fun submitPostingPayment(
+//        requestId: String,
+//        bankAccount: String,
+//        transactionReference: String
+//    ): PostingPayment = service.submitPostingPayment(requestId, bankAccount, transactionReference)
+//        .checked().body<PostingPaymentResponse>().let {
+//            val reason = it.failureReason?.takeIf(String::isNotBlank)
+//                ?: it.nextAction?.instructions?.takeIf(String::isNotBlank)
+//            PostingPayment(null, it.status, it.published, it.verifiedAt, reason)
+//        }
 
     override suspend fun getProposals(requestId: String): List<JobProposal> =
         allPages<CustomerProposalResponse> { page, size -> service.getCustomerProposals(requestId, page, size) }
@@ -474,6 +528,36 @@ internal class JobsRepositoryImpl(
 
     override suspend fun hasSubmittedCustomerFeedback(bookingId: String): Boolean =
         submittedFeedbackStore.isSubmitted(currentAccountId(), JobsRole.PROVIDER, bookingId)
+
+    override suspend fun submitReport(
+        reportedAccountId: String,
+        category: org.lenny.project.jobs.domain.model.ReportCategory,
+        description: String,
+        relatedEntityType: org.lenny.project.jobs.domain.model.ReportEntityType?,
+        relatedEntityId: String?
+    ): Result<Unit> {
+        val trimmedAccountId = reportedAccountId.trim()
+        val trimmedDescription = description.trim()
+        if (trimmedAccountId.isBlank() || trimmedDescription.isBlank() || trimmedDescription.length > 2000) {
+            return Result.failure(IllegalArgumentException("Invalid report parameters"))
+        }
+        return try {
+            service.createReport(
+                org.lenny.project.jobs.data.dto.CreateReportRequest(
+                    reportedAccountId = trimmedAccountId,
+                    category = category.name,
+                    description = trimmedDescription,
+                    relatedEntityType = relatedEntityType?.name,
+                    relatedEntityId = relatedEntityId?.trim()?.takeIf { it.isNotEmpty() }
+                )
+            ).checked()
+            Result.success(Unit)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
 
     override suspend fun startProviderBooking(bookingId: String, actionPath: String?): Result<BookingActionResult> =
         performBookingAction { service.startProviderBooking(bookingId, actionPath) }
@@ -620,12 +704,19 @@ internal class JobsRepositoryImpl(
 
     private suspend fun HttpResponse.checked(): HttpResponse {
         if (!status.isSuccess()) {
-            val code = try {
-                val problem = json.parseToJsonElement(bodyAsText()) as? JsonObject
-                (problem?.get("code") as? JsonPrimitive)?.content
+            val rawBody = runCatching { bodyAsText() }.getOrNull().orEmpty()
+            println("LennyPayment: httpError status=${status.value} body=$rawBody")
+            val (code, detail) = try {
+                val problem = json.parseToJsonElement(rawBody) as? JsonObject
+                val parsedCode = (problem?.get("code") as? JsonPrimitive)?.contentOrNull
+                val parsedDetail = listOf("detail", "message", "error", "title")
+                    .firstNotNullOfOrNull { key ->
+                        (problem?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                    }
+                parsedCode to parsedDetail
             } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { null }
-            throw MarketplaceApiException(status.value, code)
+            catch (_: Exception) { null to null }
+            throw MarketplaceApiException(status.value, code, detail)
         }
         return this
     }

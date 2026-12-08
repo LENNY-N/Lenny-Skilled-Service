@@ -25,14 +25,22 @@ internal data class PostingUiState(
     val bankAccount: String = "",
     val bankAccountError: Boolean = false,
     val verificationStatus: String = "",
+    val paymentFailureReason: String? = null,
     val ftNumber: String = "",
     val ftError: Boolean = false,
     val isRefreshing: Boolean = false,
     val isWorking: Boolean = false,
-    val error: PostingError? = null
+    val error: PostingError? = null,
+    val errorDetail: String? = null
 )
 
-internal enum class PostingError { INVALID_REQUEST, ACTION_FAILED, PAYMENT_UNAVAILABLE, PHOTO_UPLOAD_FAILED }
+internal enum class PostingError {
+    INVALID_REQUEST,
+    CUSTOMER_NOT_ELIGIBLE,
+    ACTION_FAILED,
+    PAYMENT_UNAVAILABLE,
+    PHOTO_UPLOAD_FAILED
+}
 
 internal sealed interface PostingUiEvent {
     data class CreateDraft(val draft: JobDraft) : PostingUiEvent
@@ -44,6 +52,7 @@ internal sealed interface PostingUiEvent {
     data class InitializeBankAccount(val value: String) : PostingUiEvent
     data class FtNumberChanged(val value: String) : PostingUiEvent
     data class SubmitFtNumber(val requestId: String) : PostingUiEvent
+    data object DismissEligibilityDialog : PostingUiEvent
 }
 
 internal sealed interface PostingEffect {
@@ -82,12 +91,19 @@ internal class PostingViewModel(
                 state.update { it.copy(bankAccount = event.value) }
             }
             is PostingUiEvent.BankAccountChanged -> state.update {
-                it.copy(bankAccount = event.value, bankAccountError = false, error = null)
+                it.copy(bankAccount = event.value, bankAccountError = false, error = null, errorDetail = null)
             }
             is PostingUiEvent.FtNumberChanged -> state.update {
-                it.copy(ftNumber = event.value, ftError = false, error = null)
+                it.copy(ftNumber = event.value, ftError = false, error = null, errorDetail = null)
             }
             is PostingUiEvent.SubmitFtNumber -> submitFtNumber(event.requestId)
+            PostingUiEvent.DismissEligibilityDialog -> state.update {
+                if (it.error == PostingError.CUSTOMER_NOT_ELIGIBLE) {
+                    it.copy(error = null, errorDetail = null)
+                } else {
+                    it
+                }
+            }
         }
     }
 
@@ -138,9 +154,23 @@ internal class PostingViewModel(
             if (fee.status in setOf("FAILED", "EXPIRED", "CANCELLED", "CANCELED")) {
                 savedState.remove<String>("checkoutUrl")
                 savedState.remove<Boolean>("paymentStarted")
-                state.update { it.copy(fee = fee, checkoutUrl = null, paymentStarted = false, verificationStatus = fee.status) }
+                state.update {
+                    it.copy(
+                        fee = fee,
+                        checkoutUrl = null,
+                        paymentStarted = false,
+                        verificationStatus = fee.status,
+                        paymentFailureReason = fee.failureReason?.takeIf(String::isNotBlank)
+                    )
+                }
             } else {
-                state.update { it.copy(fee = fee, verificationStatus = fee.status) }
+                state.update {
+                    it.copy(
+                        fee = fee,
+                        verificationStatus = fee.status,
+                        paymentFailureReason = null
+                    )
+                }
             }
         }
     }
@@ -173,7 +203,16 @@ internal class PostingViewModel(
         runAction("submit_ft") {
             val payment = repository.submitPostingPayment(id, account, reference)
             check(payment.status in setOf("PENDING", "FAILED", "SUCCESSFUL"))
-            state.update { it.copy(verificationStatus = payment.status) }
+            state.update {
+                it.copy(
+                    verificationStatus = payment.status,
+                    paymentFailureReason = if (payment.status == "FAILED") {
+                        payment.failureReason?.takeIf(String::isNotBlank)
+                    } else {
+                        null
+                    }
+                )
+            }
             if (payment.status == "SUCCESSFUL" && payment.published) {
                 published = true
                 effect.send(PostingEffect.TransferCompleted)
@@ -183,7 +222,7 @@ internal class PostingViewModel(
 
     private fun runAction(phase: String, isPullRefresh: Boolean = false, action: suspend () -> Unit) {
         if (state.value.isWorking) return
-        state.update { it.copy(isWorking = true, isRefreshing = isPullRefresh, error = null) }
+        state.update { it.copy(isWorking = true, isRefreshing = isPullRefresh, error = null, errorDetail = null) }
         viewModelScope.launch {
             try {
                 action()
@@ -191,13 +230,20 @@ internal class PostingViewModel(
                 throw error
             } catch (error: Exception) {
                 val apiError = error as? MarketplaceApiException
-                println("LennyPosting: phase=$phase exception=${error::class.simpleName} status=${apiError?.status} code=${apiError?.code} cause=${error.cause?.let { it::class.simpleName }}")
-                val reason = if (apiError?.status == 503) {
+                println("LennyPosting: phase=$phase exception=${error::class.simpleName} status=${apiError?.status} code=${apiError?.code} detail=${apiError?.detail} cause=${error.cause?.let { it::class.simpleName }}")
+                val reason = if (
+                    apiError?.status in setOf(403, 409) &&
+                    apiError?.code == "CUSTOMER_NOT_MARKETPLACE_ELIGIBLE"
+                ) {
+                    PostingError.CUSTOMER_NOT_ELIGIBLE
+                } else if (apiError?.status == 503) {
                     PostingError.PAYMENT_UNAVAILABLE
                 } else if (phase == "create_draft" && savedState.get<String>("createdDraftId") != null) {
                     PostingError.PHOTO_UPLOAD_FAILED
                 } else PostingError.ACTION_FAILED
-                state.update { it.copy(error = reason) }
+                val detail = apiError?.detail?.takeIf(String::isNotBlank)
+                    ?: apiError?.code?.takeIf(String::isNotBlank)
+                state.update { it.copy(error = reason, errorDetail = detail) }
             } finally {
                 state.update { it.copy(isWorking = false, isRefreshing = false) }
             }

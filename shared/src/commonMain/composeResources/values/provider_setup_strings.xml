@@ -116,7 +116,7 @@
     <string name="provider_setup_all_areas">All Addis Ababa</string>
     <string name="provider_setup_professional_language">Professional Profile</string>
     <string name="provider_setup_photo_hint">Add a clear photo of your face.</string>
-    <string name="provider_setup_error_photo">Select a JPG or PNG image up to 5 MB.</string>
+    <string name="provider_setup_error_photo">Select a valid JPG or PNG image.</string>
     <string name="provider_setup_error_photo_read">Unable to open the photo. Please choose another image.</string>
     <string name="provider_setup_error_coverage">Select your service coverage. Use All Addis Ababa or choose fewer districts if the coverage text is too long.</string>
     <string name="provider_setup_awarded_year_optional">Awarded year (optional)</string>

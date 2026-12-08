@@ -3,12 +3,14 @@ package org.lenny.project.jobs.presentation
 import org.lenny.project.customers.domain.CustomerProfileTarget
 import org.lenny.project.customers.presentation.CustomerProfileUiState
 import org.lenny.project.jobs.components.BookingFeedbackUiState
+import org.lenny.project.jobs.components.BookingReportUiState
 import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobProposal
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsVerificationRequirement
 import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.domain.model.ProviderJobsTab
+import org.lenny.project.jobs.domain.model.ReportCategory
 import org.lenny.project.jobs.domain.model.customerJobsForTab
 import org.lenny.project.jobs.domain.model.providerJobsForTab
 
@@ -27,16 +29,20 @@ data class JobsUiState(
     val updateFailed: Boolean = false,
     val providers: Map<String, org.lenny.project.home.Provider> = emptyMap(),
     val providerFailures: Set<String> = emptySet(),
+    val missingProviders: Set<String> = emptySet(),
     val customers: Map<CustomerProfileTarget, CustomerProfileUiState> = emptyMap(),
     val images: Map<String, RequestImageState> = emptyMap(),
     val submittedProposals: Map<String, JobProposal> = emptyMap(),
     val submittedRequestIds: Set<String> = emptySet(),
-    val customerFeedback: BookingFeedbackUiState = BookingFeedbackUiState()
+    val customerFeedback: BookingFeedbackUiState = BookingFeedbackUiState(),
+    val report: BookingReportUiState = BookingReportUiState()
 ) {
     val visibleProviderJobs: List<JobRequest> get() = providerJobsForTab(jobs, bookings, providerTab)
-    val visibleCustomerJobs: List<JobRequest> get() = customerJobsForTab(jobs, bookings, customerTab)
+    val visibleCustomerJobs: List<JobRequest>
+        get() = customerJobsForTab(jobs, bookings, customerTab).filterNot { it.providerId in missingProviders }
     val visibleJobs: List<JobRequest> get() = jobs.filter { it.kind == selectedTab }
-    fun customerTabCount(tab: CustomerJobsTab): Int = customerJobsForTab(jobs, bookings, tab).size
+    fun customerTabCount(tab: CustomerJobsTab): Int =
+        customerJobsForTab(jobs, bookings, tab).count { it.providerId !in missingProviders }
     fun hasSubmittedProposal(requestId: String): Boolean {
         if (requestId in submittedProposals || requestId in submittedRequestIds) return true
         val job = jobs.firstOrNull { it.id == requestId } ?: return false
@@ -62,6 +68,12 @@ sealed interface JobsUiEvent {
     data class SelectCustomerRating(val rating: Int) : JobsUiEvent
     data class UpdateCustomerFeedbackComment(val comment: String) : JobsUiEvent
     data class SubmitCustomerFeedback(val bookingId: String) : JobsUiEvent
+    data object OpenReport : JobsUiEvent
+    data object DismissReport : JobsUiEvent
+    data class SelectReportCategory(val category: ReportCategory) : JobsUiEvent
+    data class UpdateReportDescription(val description: String) : JobsUiEvent
+    data class SubmitReport(val bookingId: String, val reportedAccountId: String) : JobsUiEvent
+    data object DismissReportConfirmation : JobsUiEvent
 }
 
 sealed interface JobsEffect {

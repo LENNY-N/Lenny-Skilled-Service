@@ -105,6 +105,57 @@ class NotificationsViewModelTest {
         assertEquals(NotificationDay.EARLIER, notificationDay(Instant.parse("2026-11-24T12:00:00Z"), now))
     }
 
+    @Test fun notificationCategoriesMapAllSupportedTypesAndEntityFallbacks() {
+        assertEquals(NotificationCategory.INVITATION, resolveNotificationCategory("DIRECT_INVITATION"))
+        assertEquals(NotificationCategory.PROPOSAL, resolveNotificationCategory("PROPOSAL_SUBMITTED"))
+        assertEquals(NotificationCategory.BOOKING_CONFIRMED, resolveNotificationCategory("BOOKING_CONFIRMED"))
+        assertEquals(NotificationCategory.BOOKING_CANCELLED, resolveNotificationCategory("BOOKING_CANCELLED"))
+        assertEquals(NotificationCategory.BOOKING_RESCHEDULED, resolveNotificationCategory("BOOKING_RESCHEDULED"))
+        assertEquals(NotificationCategory.SERVICE_COMPLETED, resolveNotificationCategory("SERVICE_COMPLETED"))
+        assertEquals(NotificationCategory.VERIFICATION_STATUS, resolveNotificationCategory("VERIFICATION_APPROVED"))
+        assertEquals(NotificationCategory.MESSAGE, resolveNotificationCategory("NEW_MESSAGE"))
+        assertEquals(NotificationCategory.SUPPORT_CASE, resolveNotificationCategory("SUPPORT_CASE_UPDATED"))
+        assertEquals(NotificationCategory.POSTING_FEE_STATUS, resolveNotificationCategory("POSTING_FEE_PAID"))
+        assertEquals(NotificationCategory.MESSAGE, resolveNotificationCategory("FUTURE_EVENT", "CONVERSATION"))
+        assertEquals(NotificationCategory.GENERAL, resolveNotificationCategory("FUTURE_EVENT"))
+    }
+
+    @Test fun openingUnreadOrReadNotificationEmitsNavigationEffectOnlyOnSuccess() = runTest {
+        val repository = FakeNotificationsRepository()
+        withModel(repository) { model, _ ->
+            val effects = mutableListOf<NotificationsEffect>()
+            val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                model.effects.collect { effects += it }
+            }
+
+            // Failed markRead does not emit navigation
+            repository.writeFailure = NotificationsFailure.SERVER
+            model.onEvent(NotificationsUiEvent.OpenNotification("one"))
+            runCurrent()
+            assertTrue(effects.isEmpty())
+
+            // Successful markRead emits navigation with updated read notification
+            repository.writeFailure = null
+            model.onEvent(NotificationsUiEvent.OpenNotification("one"))
+            runCurrent()
+            assertEquals(1, effects.size)
+            val unreadNav = assertIs<NotificationsEffect.Navigate>(effects.single())
+            assertEquals("one", unreadNav.notification.id)
+            assertTrue(unreadNav.notification.isRead)
+
+            // Already-read notification navigates immediately without extra markRead write
+            val writesBefore = repository.writeCalls
+            model.onEvent(NotificationsUiEvent.OpenNotification("three"))
+            runCurrent()
+            assertEquals(writesBefore, repository.writeCalls)
+            assertEquals(2, effects.size)
+            val readNav = assertIs<NotificationsEffect.Navigate>(effects.last())
+            assertEquals("three", readNav.notification.id)
+
+            collector.cancel()
+        }
+    }
+
     private suspend fun TestScope.withModel(
         repository: FakeNotificationsRepository,
         assertions: suspend TestScope.(NotificationsViewModel, FakeNotificationsRepository) -> Unit

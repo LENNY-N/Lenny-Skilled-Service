@@ -3,10 +3,12 @@ package org.lenny.project.messaging.data
 import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import io.ktor.serialization.ContentConvertException
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import org.lenny.project.providers.domain.repository.ProviderNotFoundException
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.customers.domain.ProviderCustomersRepository
 import org.lenny.project.customers.domain.CustomerProfileTarget
@@ -26,14 +28,17 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.messaging.domain.BlockReasonCategory
 import org.lenny.project.messaging.domain.ChatMessage
 import org.lenny.project.messaging.domain.ChatStreamSignal
 import org.lenny.project.messaging.domain.Conversation
+import org.lenny.project.messaging.domain.ConversationState
 import org.lenny.project.messaging.domain.MessagePage
 import org.lenny.project.messaging.domain.MessagingError
 import org.lenny.project.messaging.domain.MessagingRepository
 import org.lenny.project.messaging.domain.MessagingResult
 import org.lenny.project.messaging.domain.OpenConversationParams
+import org.lenny.project.messaging.domain.UserBlock
 
 internal class MessagingRepositoryImpl(
     private val service: Service,
@@ -57,11 +62,15 @@ internal class MessagingRepositoryImpl(
         } while (response.hasNext)
         val visible = mutableListOf<Conversation>()
         for (conversation in items.distinctBy { it.id }) {
+            if (conversation.state == ConversationState.CLOSED) continue
             // A newly opened chat is a record, but is not yet an inbox conversation.
             // Propagate lookup errors instead of presenting them as an empty inbox.
             val messages = checked { service.getConversationMessages(conversation.id, 0, 1) }
                 .body<PageResponseMessageResponse>()
-            if (messages.items.isNotEmpty()) visible += resolveCounterpart(conversation)
+            if (messages.items.isNotEmpty()) {
+                val resolved = resolveCounterpartForInbox(conversation) ?: continue
+                visible += resolved
+            }
         }
         visible.sortedByDescending { it.lastActivityAt }
     }
@@ -74,6 +83,10 @@ internal class MessagingRepositoryImpl(
             counterpartAccountId = params.counterpartAccountId?.takeIf { it.isNotBlank() },
             proposalId = params.proposalId?.takeIf { it.isNotBlank() },
             requestId = params.requestId?.takeIf { it.isNotBlank() }
+        )
+        println(
+            "[Messaging] openOrGetConversation request: bookingId=${body.bookingId}, " +
+                "counterpartAccountId=${body.counterpartAccountId}, proposalId=${body.proposalId}, requestId=${body.requestId}"
         )
         resolveCounterpart(
             checked { service.createOrGetConversation(body) }.body<ConversationResponse>().toDomain()
@@ -106,12 +119,21 @@ internal class MessagingRepositoryImpl(
 
     override suspend fun sendMessage(
         conversationId: String,
-        body: String
+        body: String,
+        clientMessageId: String?
     ): MessagingResult<ChatMessage> = request {
         require(conversationId.isNotBlank())
         val trimmed = body.trim()
         require(trimmed.isNotEmpty())
-        checked { service.sendConversationMessage(conversationId, SendMessageRequest(trimmed)) }
+        checked {
+            service.sendConversationMessage(
+                conversationId,
+                SendMessageRequest(
+                    body = trimmed,
+                    clientMessageId = clientMessageId?.takeIf { it.isNotBlank() }
+                )
+            )
+        }
             .body<MessageResponse>()
             .toDomain()
     }
@@ -121,6 +143,41 @@ internal class MessagingRepositoryImpl(
     ): MessagingResult<Unit> = request {
         require(conversationId.isNotBlank())
         checked { service.markConversationRead(conversationId) }
+    }
+
+    override suspend fun closeConversation(
+        conversationId: String
+    ): MessagingResult<Unit> = request {
+        require(conversationId.isNotBlank())
+        checked { service.closeConversation(conversationId) }
+    }
+
+    override suspend fun blockUser(
+        blockedAccountId: String,
+        reasonCategory: BlockReasonCategory
+    ): MessagingResult<UserBlock> = request {
+        require(blockedAccountId.isNotBlank())
+        checked {
+            service.createBlock(
+                BlockUserRequest(
+                    blockedAccountId = blockedAccountId,
+                    reasonCategory = reasonCategory.name
+                )
+            )
+        }.body<UserBlockResponse>().toDomain()
+    }
+
+    override suspend fun unblockUser(
+        blockedAccountId: String
+    ): MessagingResult<Unit> = request {
+        require(blockedAccountId.isNotBlank())
+        checked { service.deleteBlock(blockedAccountId) }
+    }
+
+    override suspend fun getBlockedUsers(): MessagingResult<List<UserBlock>> = request {
+        checked { service.getBlocks() }
+            .body<List<UserBlockResponse>>()
+            .map { it.toDomain() }
     }
 
     override fun observeChatStream(): Flow<ChatStreamSignal> = flow {
@@ -158,21 +215,46 @@ internal class MessagingRepositoryImpl(
         val type = (obj["type"] ?: obj["event"] ?: obj["eventType"])
             ?.jsonPrimitive?.contentOrNull
             ?.uppercase()
-        if (type != null && type != "MESSAGE_CREATED") return null
         val conversationId = (obj["conversationId"] ?: obj["conversation_id"])
             ?.jsonPrimitive?.contentOrNull
             ?.takeIf { it.isNotBlank() }
-            ?: return null
-        val messageId = (obj["messageId"] ?: obj["message_id"])
-            ?.jsonPrimitive?.contentOrNull
-            ?.takeIf { it.isNotBlank() }
-        return ChatStreamSignal.MessageCreated(
-            conversationId = conversationId,
-            messageId = messageId
-        )
+        val accountId = (
+            obj["blockedAccountId"]
+                ?: obj["blocked_account_id"]
+                ?: obj["accountId"]
+                ?: obj["account_id"]
+                ?: obj["userId"]
+                ?: obj["user_id"]
+            )?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+
+        return when (type) {
+            null, "MESSAGE_CREATED" -> {
+                val convId = conversationId ?: return null
+                val messageId = (obj["messageId"] ?: obj["message_id"])
+                    ?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.isNotBlank() }
+                ChatStreamSignal.MessageCreated(
+                    conversationId = convId,
+                    messageId = messageId
+                )
+            }
+            "CONVERSATION_CLOSED" -> {
+                val convId = conversationId ?: return null
+                ChatStreamSignal.ConversationClosed(conversationId = convId)
+            }
+            "USER_BLOCKED" -> ChatStreamSignal.UserBlocked(
+                conversationId = conversationId,
+                accountId = accountId
+            )
+            "USER_UNBLOCKED" -> ChatStreamSignal.UserUnblocked(
+                conversationId = conversationId,
+                accountId = accountId
+            )
+            else -> null
+        }
     }
 
-    private suspend fun resolveCounterpart(conversation: Conversation): Conversation {
+    private suspend fun resolveCounterpartForInbox(conversation: Conversation): Conversation? {
         return try {
             if (session.currentUser.value?.id == conversation.customerId) {
                 val provider = providers.getProvider(conversation.providerId).getOrThrow()
@@ -186,11 +268,16 @@ internal class MessagingRepositoryImpl(
             }
         } catch (error: CancellationException) {
             throw error
+        } catch (_: ProviderNotFoundException) {
+            null
         } catch (_: Exception) {
             // A missing/unavailable profile must not hide a valid conversation.
             conversation
         }
     }
+
+    private suspend fun resolveCounterpart(conversation: Conversation): Conversation =
+        resolveCounterpartForInbox(conversation) ?: conversation
 
     private suspend fun resolveCustomer(conversation: Conversation): Conversation {
         val booking = conversation.bookingId?.takeIf(String::isNotBlank)?.let { id ->
@@ -234,10 +321,26 @@ internal class MessagingRepositoryImpl(
 
     private suspend fun checked(call: suspend () -> HttpResponse): HttpResponse {
         val currentUserId = session.currentUser.value?.id
-        if (currentUserId.isNullOrBlank()) throw MessagingHttpFailure(401)
+        if (currentUserId.isNullOrBlank()) {
+            println("[Messaging] Unauthenticated: no currentUserId")
+            throw MessagingHttpFailure(401)
+        }
         val response = call()
-        if (session.currentUser.value?.id != currentUserId) throw MessagingHttpFailure(401)
-        if (!response.status.isSuccess()) throw MessagingHttpFailure(response.status.value)
+        if (session.currentUser.value?.id != currentUserId) {
+            println("[Messaging] Unauthenticated: session user changed during request")
+            throw MessagingHttpFailure(401)
+        }
+        if (!response.status.isSuccess()) {
+            val errorBody = runCatching { response.bodyAsText() }.getOrNull()
+            println(
+                "[Messaging] HTTP ${response.status.value} for " +
+                    "${response.call.request.method.value} ${response.call.request.url.encodedPath}: $errorBody"
+            )
+            val parsedCode = errorBody?.let { raw ->
+                runCatching { streamJson.decodeFromString<MessagingErrorBody>(raw).resolvedCode }.getOrNull()
+            }
+            throw MessagingHttpFailure(response.status.value, parsedCode)
+        }
         return response
     }
 
@@ -246,30 +349,44 @@ internal class MessagingRepositoryImpl(
     } catch (e: CancellationException) {
         throw e
     } catch (e: MessagingHttpFailure) {
+        println("[Messaging] Request failed with HTTP ${e.statusCode} code=${e.errorCode}")
         MessagingResult.Failure(
-            when (e.statusCode) {
-                401 -> MessagingError.Unauthenticated
-                403 -> MessagingError.Forbidden
-                404 -> MessagingError.NotFound
+            when {
+                e.statusCode == 401 -> MessagingError.Unauthenticated
+                e.statusCode == 403 -> MessagingError.Forbidden
+                e.statusCode == 404 -> MessagingError.NotFound
+                e.errorCode == "CONTACT_INFO_NOT_ALLOWED" || e.statusCode == 422 ->
+                    MessagingError.ContactInfoNotAllowed
+                e.errorCode == "MESSAGE_IDEMPOTENCY_CONFLICT" || e.statusCode == 409 ->
+                    MessagingError.IdempotencyConflict
                 else -> MessagingError.Unknown(e.statusCode)
             }
         )
-    } catch (_: IllegalArgumentException) {
+    } catch (e: IllegalArgumentException) {
+        println("[Messaging] Request failed: ${e::class.simpleName} - ${e.message}")
         MessagingResult.Failure(MessagingError.Unknown())
-    } catch (_: InvalidMessagingResponse) {
+    } catch (e: InvalidMessagingResponse) {
+        println("[Messaging] Request failed: InvalidMessagingResponse")
         MessagingResult.Failure(MessagingError.Unknown())
-    } catch (_: NoTransformationFoundException) {
+    } catch (e: NoTransformationFoundException) {
+        println("[Messaging] Request failed: ${e::class.simpleName} - ${e.message}")
         MessagingResult.Failure(MessagingError.Unknown())
-    } catch (_: ContentConvertException) {
+    } catch (e: ContentConvertException) {
+        println("[Messaging] Request failed: ${e::class.simpleName} - ${e.message}")
         MessagingResult.Failure(MessagingError.Unknown())
-    } catch (_: SerializationException) {
+    } catch (e: SerializationException) {
+        println("[Messaging] Request failed: ${e::class.simpleName} - ${e.message}")
         MessagingResult.Failure(MessagingError.Unknown())
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        println("[Messaging] Request failed (Network): ${e::class.simpleName} - ${e.message}")
         MessagingResult.Failure(MessagingError.Network)
     }
 }
 
-private class MessagingHttpFailure(val statusCode: Int) : RuntimeException()
+private class MessagingHttpFailure(
+    val statusCode: Int,
+    val errorCode: String? = null
+) : RuntimeException()
 private class InvalidMessagingResponse : RuntimeException()
 
 private const val CONVERSATIONS_PAGE_SIZE = 20

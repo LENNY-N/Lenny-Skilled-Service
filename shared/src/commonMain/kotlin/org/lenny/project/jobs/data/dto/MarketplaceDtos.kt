@@ -36,7 +36,8 @@ internal data class ProviderJobResponse(
 internal data class PostingFeeResponse(
     val amount: Double,
     val currency: String = "ETB",
-    @JsonNames("transactionStatus") val status: String? = null
+    @JsonNames("transactionStatus") val status: String? = null,
+    @JsonNames("reason", "message", "errorMessage", "detail") val failureReason: String? = null
 )
 
 @Serializable
@@ -55,7 +56,8 @@ internal data class PostingPaymentResponse(
     val published: Boolean = false,
     val verifiedAt: String? = null,
     @JsonNames("paymentUrl", "redirectUrl") val checkoutUrl: String? = null,
-    val nextAction: PaymentNextActionResponse? = null
+    val nextAction: PaymentNextActionResponse? = null,
+    @JsonNames("reason", "message", "errorMessage", "detail") val failureReason: String? = null
 )
 
 @Serializable

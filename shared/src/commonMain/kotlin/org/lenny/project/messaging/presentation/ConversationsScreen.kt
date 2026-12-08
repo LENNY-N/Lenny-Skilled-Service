@@ -30,10 +30,12 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.messages_default_counterpart
 import lenny.shared.generated.resources.messages_empty_body
 import lenny.shared.generated.resources.messages_empty_title
+import lenny.shared.generated.resources.messages_forbidden_notice
 import lenny.shared.generated.resources.messages_load_failed
 import lenny.shared.generated.resources.messages_retry
 import lenny.shared.generated.resources.messages_title
 import org.jetbrains.compose.resources.stringResource
+import org.lenny.project.messaging.domain.MessagingError
 import org.lenny.project.messaging.presentation.components.ConversationCard
 import org.lenny.project.theme.background
 import org.lenny.project.theme.primary
@@ -102,23 +104,29 @@ fun ConversationsContent(
                     }
                 }
                 state.error != null -> {
+                    val isForbidden = state.error == MessagingError.Forbidden
                     Column(
                         modifier = Modifier.fillMaxSize().padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = stringResource(Res.string.messages_load_failed),
+                            text = stringResource(
+                                if (isForbidden) Res.string.messages_forbidden_notice
+                                else Res.string.messages_load_failed
+                            ),
                             color = text,
                             fontSize = 15.sp,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = { onEvent(ConversationsUiEvent.Retry) },
-                            colors = ButtonDefaults.buttonColors(containerColor = primary)
-                        ) {
-                            Text(stringResource(Res.string.messages_retry))
+                        if (!isForbidden) {
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = { onEvent(ConversationsUiEvent.Retry) },
+                                colors = ButtonDefaults.buttonColors(containerColor = primary)
+                            ) {
+                                Text(stringResource(Res.string.messages_retry))
+                            }
                         }
                     }
                 }
@@ -155,7 +163,8 @@ fun ConversationsContent(
                                 name = item.counterpartName ?: fallbackName,
                                 photoUrl = item.counterpartPhotoUrl,
                                 onClick = { onEvent(ConversationsUiEvent.OpenConversation(item)) },
-                                photoPath = item.counterpartPhotoPath
+                                photoPath = item.counterpartPhotoPath,
+                                isBlocked = item.isBlocked
                             )
                         }
                     }

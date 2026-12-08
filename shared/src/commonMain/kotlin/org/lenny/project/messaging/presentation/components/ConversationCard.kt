@@ -27,9 +27,11 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import org.lenny.project.providers.components.providerPhotoModel
 import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.messages_blocked_badge
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.right_icon
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.theme.border
 import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.softSurface
@@ -42,7 +44,8 @@ fun ConversationCard(
     photoUrl: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    photoPath: String? = null
+    photoPath: String? = null,
+    isBlocked: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -96,6 +99,23 @@ fun ConversationCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+
+            if (isBlocked) {
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = softSurface,
+                    border = BorderStroke(1.dp, border)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.messages_blocked_badge),
+                        color = secondaryText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
 
             Spacer(Modifier.width(8.dp))
 

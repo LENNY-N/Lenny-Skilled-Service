@@ -117,7 +117,7 @@
     <string name="provider_setup_all_areas">ሁሉም አዲስ አበባ</string>
     <string name="provider_setup_professional_language">የሙያ ማህደርና ቋንቋ</string>
     <string name="provider_setup_photo_hint">ፊትዎን በግልጽ የሚያሳይ ፎቶ ያስገቡ።</string>
-    <string name="provider_setup_error_photo">እስከ5 MB የሆነ JPG ወይም PNG ምስል ይምረጡ።</string>
+    <string name="provider_setup_error_photo">ትክክለኛ JPG ወይም PNG ምስል ይምረጡ።</string>
     <string name="provider_setup_error_photo_read">ፎቶውን መክፈት አልተቻለም። ሌላ ምስል ይምረጡ።</string>
     <string name="provider_setup_error_coverage">የአገልግሎት ክልልዎን ይምረጡ። ጽሑፉ በጣም ረጅም ከሆነ ሁሉም አዲስ አበባ ይምረጡ ወይም የክፍለ ከተሞቹን ቁጥር ይቀንሱ።</string>
     <string name="provider_setup_awarded_year_optional">የተሰጠበት ዓመት (አማራጭ)</string>

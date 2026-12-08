@@ -16,10 +16,16 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.ai_icon
 import lenny.shared.generated.resources.chooe_self_icon
@@ -39,6 +45,16 @@ fun StartJobSheet(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true
     )
+    val scope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+    fun dismissAnd(action: () -> Unit) {
+        if (isDismissing) return
+        isDismissing = true
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            onDismiss()
+            action()
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = background,
@@ -83,7 +99,7 @@ fun StartJobSheet(
                     title = stringResource(Res.string.home_help_me_choose),
                     label = stringResource(Res.string.home_ai_assisted),
                     description = stringResource(Res.string.home_describe_your_problem_and_we_ll_help_suggest_the_right_service_category),
-                    onClick = onHelpMeChoose
+                    onClick = { dismissAnd(onHelpMeChoose) }
                 )
 
                 StartChoice(
@@ -91,7 +107,7 @@ fun StartJobSheet(
                     title = stringResource(Res.string.home_choose_myself),
                     label = stringResource(Res.string.home_direct_selection),
                     description = stringResource(Res.string.home_select_the_service_category_and_enter_the_details_yourself),
-                    onClick = onChooseMyself
+                    onClick = { dismissAnd(onChooseMyself) }
                 )
             }
         }

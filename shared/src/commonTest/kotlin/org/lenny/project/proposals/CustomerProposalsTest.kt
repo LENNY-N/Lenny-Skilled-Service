@@ -166,6 +166,8 @@ class CustomerProposalsTest {
                 available: Boolean?,
                 minRating: Double?,
                 minExperience: Int?,
+                budgetMax: Double?,
+                sort: String?,
                 page: Int,
                 size: Int
             ) = Result.success(emptyList<Provider>())
@@ -306,6 +308,8 @@ class CustomerProposalsTest {
                 available: Boolean?,
                 minRating: Double?,
                 minExperience: Int?,
+                budgetMax: Double?,
+                sort: String?,
                 page: Int,
                 size: Int
             ) = Result.success(emptyList<Provider>())

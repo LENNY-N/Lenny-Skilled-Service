@@ -264,7 +264,8 @@ class CustomerHomeTest {
         val providersRepo = object : ProvidersRepository {
             override suspend fun searchProviders(
                 categoryId: String?, serviceArea: String?, available: Boolean?,
-                minRating: Double?, minExperience: Int?, page: Int, size: Int
+                minRating: Double?, minExperience: Int?, budgetMax: Double?, sort: String?,
+                page: Int, size: Int
             ) = Result.success(emptyList<Provider>())
 
             override suspend fun getProvider(providerId: String): Result<Provider> = when (providerId) {
@@ -312,6 +313,12 @@ class CustomerHomeTest {
             assertEquals(CustomerHomeNavigation.OpenJob(jobs[0]), model.takeNavigation())
             model.onEvent(CustomerHomeUiEvent.SeeAllJobsClicked)
             assertEquals(CustomerHomeNavigation.OpenAllJobs, model.takeNavigation())
+
+            assertFalse(model.uiState.value.isCategoriesExpanded)
+            model.onEvent(CustomerHomeUiEvent.ToggleCategoriesExpanded)
+            assertTrue(model.uiState.value.isCategoriesExpanded)
+            model.onEvent(CustomerHomeUiEvent.ToggleCategoriesExpanded)
+            assertFalse(model.uiState.value.isCategoriesExpanded)
         } finally {
             model.viewModelScope.cancel()
             advanceUntilIdle()

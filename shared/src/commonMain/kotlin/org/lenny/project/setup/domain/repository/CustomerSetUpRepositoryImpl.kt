@@ -4,6 +4,7 @@ import io.ktor.client.call.body
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
+import org.lenny.project.utils.compressImageIfNeeded
 import org.lenny.project.setup.data.dto.DistrictResponse
 import org.lenny.project.setup.data.dto.EvidenceDescriptorRequest
 import org.lenny.project.setup.data.dto.VerificationSubmissionRequest
@@ -124,10 +125,23 @@ internal class CustomerSetupRepositoryImpl(
             else -> throw CustomerVerificationException(Reason.INVALID_DOCUMENT)
         }
         if (submission.documentType.trim().length !in 2..100 ||
-            submission.document.size() !in 1..5L * 1024 * 1024
+            (mimeType == "application/pdf" && submission.document.size() !in 1..5L * 1024 * 1024) ||
+            submission.document.size() <= 0
         ) throw CustomerVerificationException(Reason.INVALID_DOCUMENT)
 
-        val bytes = submission.document.readBytes()
+        val rawBytes = submission.document.readBytes()
+        val (bytes, finalFileName, finalMimeType) = if (mimeType == "application/pdf") {
+            Triple(rawBytes, "identity-document.$extension", mimeType)
+        } else {
+            val compressed = try {
+                compressImageIfNeeded(rawBytes, "identity-document.$extension", mimeType)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw CustomerVerificationException(Reason.INVALID_DOCUMENT)
+            }
+            Triple(compressed.bytes, compressed.fileName, compressed.mimeType)
+        }
         if (bytes.size !in 1..5 * 1024 * 1024) {
             throw CustomerVerificationException(Reason.INVALID_DOCUMENT)
         }
@@ -139,8 +153,8 @@ internal class CustomerSetupRepositoryImpl(
                 EvidenceDescriptorRequest(submission.documentType.trim(), identifier)
             )),
             bytes = bytes,
-            fileName = "identity-document.$extension",
-            mimeType = mimeType
+            fileName = finalFileName,
+            mimeType = finalMimeType
         )
         println("CustomerVerification: upload_http=${response.status.value}")
         if (response.status.value !in 200..299) {

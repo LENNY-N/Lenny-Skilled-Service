@@ -15,6 +15,7 @@ data class CustomerHomeUiState(
     val profileLoadFailed: Boolean = false,
     val categoriesLoadFailed: Boolean = false,
     val bookedJobsLoadFailed: Boolean = false,
+    val isCategoriesExpanded: Boolean = false,
     val navigation: CustomerHomeNavigation? = null,
     val hasCompletedInitialLoad: Boolean = false
 ) {
@@ -32,6 +33,7 @@ sealed interface CustomerHomeUiEvent {
     data object PostJobClicked : CustomerHomeUiEvent
     data object FindProviderClicked : CustomerHomeUiEvent
     data object SeeAllJobsClicked : CustomerHomeUiEvent
+    data object ToggleCategoriesExpanded : CustomerHomeUiEvent
     data class JobClicked(val job: CustomerJob) : CustomerHomeUiEvent
     data class CategoryClicked(val category: HomeCategory) : CustomerHomeUiEvent
 }

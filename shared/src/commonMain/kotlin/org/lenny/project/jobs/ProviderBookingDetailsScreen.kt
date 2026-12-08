@@ -54,8 +54,6 @@ import lenny.shared.generated.resources.jobs_list_missing
 import lenny.shared.generated.resources.jobs_list_not_specified
 import lenny.shared.generated.resources.jobs_rate_customer
 import lenny.shared.generated.resources.jobs_rate_customer_subtitle
-import lenny.shared.generated.resources.jobs_report_coming_soon
-import lenny.shared.generated.resources.jobs_report_issue
 import lenny.shared.generated.resources.jobs_report_work_complete
 import lenny.shared.generated.resources.jobs_start_work
 import lenny.shared.generated.resources.jobs_waiting_for_confirmation
@@ -75,6 +73,7 @@ import org.lenny.project.jobs.components.ActiveJobScaffold
 import org.lenny.project.jobs.components.BookingFeedbackActionBar
 import org.lenny.project.jobs.components.BookingFeedbackSheet
 import org.lenny.project.jobs.components.JobRequestDetailsSkeleton
+import org.lenny.project.jobs.components.ReportIssueSheet
 import org.lenny.project.jobs.components.requestBudget
 import org.lenny.project.jobs.domain.model.BookingActionKind
 import org.lenny.project.jobs.domain.model.JobRequest
@@ -183,22 +182,8 @@ fun ProviderBookingDetailsScreen(
             val customerSubtitle = job.customerPhone?.takeIf { it.isNotBlank() }
                 ?: generalArea.ifBlank { stringResource(Res.string.jobs_list_not_specified) }
 
-            var showReportDialog by remember(job.id) { mutableStateOf(false) }
             var showCancelDialog by remember(job.id) { mutableStateOf(false) }
             var cancelReason by remember(job.id) { mutableStateOf("") }
-
-            if (showReportDialog) {
-                AlertDialog(
-                    onDismissRequest = { showReportDialog = false },
-                    title = { Text(stringResource(Res.string.jobs_report_issue)) },
-                    text = { Text(stringResource(Res.string.jobs_report_coming_soon)) },
-                    confirmButton = {
-                        TextButton(onClick = { showReportDialog = false }) {
-                            Text(stringResource(Res.string.jobs_list_back))
-                        }
-                    }
-                )
-            }
 
             val activeJob = job.toActiveJob(
                 customerName = customerName,
@@ -277,6 +262,22 @@ fun ProviderBookingDetailsScreen(
                 onDismiss = { viewModel.onEvent(JobsUiEvent.DismissCustomerFeedback) }
             )
 
+            ReportIssueSheet(
+                state = state.report,
+                onCategorySelected = { viewModel.onEvent(JobsUiEvent.SelectReportCategory(it)) },
+                onDescriptionChanged = { viewModel.onEvent(JobsUiEvent.UpdateReportDescription(it)) },
+                onSubmit = {
+                    viewModel.onEvent(
+                        JobsUiEvent.SubmitReport(
+                            bookingId = resolvedBookingId,
+                            reportedAccountId = job.customerId
+                        )
+                    )
+                },
+                onDismiss = { viewModel.onEvent(JobsUiEvent.DismissReport) },
+                onDismissConfirmation = { viewModel.onEvent(JobsUiEvent.DismissReportConfirmation) }
+            )
+
             LoadingOverlay(
                 isLoading = state.isUpdating,
                 modifier = modifier
@@ -307,7 +308,7 @@ fun ProviderBookingDetailsScreen(
                     onCustomerClick = { onCustomerProfile(job.id, job.invitationId) },
                     onCallCustomer = phoneUrl?.let { url -> { launch(url) } },
                     onOpenMap = mapsUrl?.let { url -> { launch(url) } },
-                    onReportClick = { showReportDialog = true },
+                    onReportClick = { viewModel.onEvent(JobsUiEvent.OpenReport) },
                     bottomBarContent = when {
                         canCancel || startAction != null || reportCompleteAction != null || state.updateFailed -> {
                             {

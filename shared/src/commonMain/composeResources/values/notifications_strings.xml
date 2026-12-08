@@ -20,5 +20,15 @@
     <string name="notifications_refresh">Refresh notifications</string>
     <string name="notifications_sign_in_required">Please sign in to load or update your notifications.</string>
     <string name="notifications_forbidden">You don’t have permission to access these notifications.</string>
-    <!-- Messaging copy and notification rows will be added with the messaging feature. -->
+    <string name="notifications_type_invitation">Invitation</string>
+    <string name="notifications_type_proposal">Proposal</string>
+    <string name="notifications_type_booking_confirmed">Booking confirmed</string>
+    <string name="notifications_type_booking_cancelled">Booking cancelled</string>
+    <string name="notifications_type_booking_rescheduled">Rescheduled</string>
+    <string name="notifications_type_service_completed">Service completed</string>
+    <string name="notifications_type_verification">Verification</string>
+    <string name="notifications_type_message">Message</string>
+    <string name="notifications_type_support">Support case</string>
+    <string name="notifications_type_posting_fee">Posting fee</string>
+    <string name="notifications_support_unavailable">Support case details are not available yet.</string>
 </resources>

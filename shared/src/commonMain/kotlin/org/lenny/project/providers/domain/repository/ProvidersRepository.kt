@@ -2,6 +2,9 @@ package org.lenny.project.providers.domain.repository
 
 import org.lenny.project.home.Provider
 
+class ProviderNotFoundException(val providerId: String) :
+    IllegalStateException("Provider not found: $providerId")
+
 interface ProvidersRepository {
     suspend fun searchProviders(
         categoryId: String? = null,
@@ -9,6 +12,8 @@ interface ProvidersRepository {
         available: Boolean? = null,
         minRating: Double? = null,
         minExperience: Int? = null,
+        budgetMax: Double? = null,
+        sort: String? = null,
         page: Int = 0,
         size: Int = 20
     ): Result<List<Provider>>

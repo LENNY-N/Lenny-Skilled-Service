@@ -7,16 +7,11 @@ import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.home_etb
 import lenny.shared.generated.resources.jobs_verified_provider
 import lenny.shared.generated.resources.proposals_accept_proposal
-import lenny.shared.generated.resources.proposals_address_remain_private_until_booking_is_confirmed
-import lenny.shared.generated.resources.proposals_clarify_scope_timing_or_materials_directly
 import lenny.shared.generated.resources.proposals_conditions_scope
 import lenny.shared.generated.resources.proposals_decline
 import lenny.shared.generated.resources.proposals_details
 import lenny.shared.generated.resources.proposals_expected_timeline
 import lenny.shared.generated.resources.proposals_for_posted_job
-import lenny.shared.generated.resources.proposals_have_questions_about_this_quote
-import lenny.shared.generated.resources.jobs_message_provider
-import lenny.shared.generated.resources.proposals_message_value
 import lenny.shared.generated.resources.proposals_price_covers_labor_replacement_materials_if_required_will_be_discussed_befo
 import lenny.shared.generated.resources.proposals_proposal_details
 import lenny.shared.generated.resources.proposals_proposal_overview
@@ -49,8 +44,6 @@ import lenny.shared.generated.resources.dropdown_icon
 import lenny.shared.generated.resources.filter_icon
 import lenny.shared.generated.resources.info_icon
 import lenny.shared.generated.resources.main_location_icon
-import lenny.shared.generated.resources.message_icon
-import lenny.shared.generated.resources.password_icon
 import lenny.shared.generated.resources.right_main_icon
 import lenny.shared.generated.resources.star_icon
 import lenny.shared.generated.resources.time_icon
@@ -71,11 +64,9 @@ fun ProposalDetailsScreen(
     onBack: () -> Unit = {},
     onViewFullProfile: (Provider) -> Unit = {},
     onViewJobDetails: () -> Unit = {},
-    onMessageProvider: (Provider) -> Unit = {},
     onDecline: () -> Unit = {},
     onAcceptProposal: (Proposal) -> Unit = {},
-    showDecline: Boolean = true,
-    showMessage: Boolean = true
+    showDecline: Boolean = true
 ) {
     Scaffold(
         containerColor = background,
@@ -505,80 +496,6 @@ fun ProposalDetailsScreen(
 
                             }
                         }
-                    }
-                }
-            }
-
-            // ─── 4. Clarification / Message Card ───
-            if (showMessage) item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = surface,
-                    border = BorderStroke(1.dp, border),
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(Res.string.proposals_have_questions_about_this_quote),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = text
-                            )
-                            Text(
-                                text = stringResource(Res.string.proposals_clarify_scope_timing_or_materials_directly),
-                                fontSize = 13.sp,
-                                color = secondaryText
-                            )
-                        }
-
-                        // Message Provider Button
-                        Button(
-                            onClick = { onMessageProvider(proposal.provider) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(42.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = softSurface,
-                                contentColor = text
-                            )
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.message_icon),
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = if (proposal.provider.hasPublicName && proposal.provider.name.isNotBlank()) {
-                                        stringResource(
-                                            Res.string.proposals_message_value,
-                                            proposal.provider.name.trim().substringBefore(" ")
-                                        )
-                                    } else stringResource(Res.string.jobs_message_provider),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-
-                        IconText(
-                            icon = Res.drawable.password_icon,
-                            text = stringResource(Res.string.proposals_address_remain_private_until_booking_is_confirmed),
-                            fontSize = 10,
-                            textColor = secondaryText,
-                            tint = secondaryText,
-                        )
-
                     }
                 }
             }

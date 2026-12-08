@@ -3,9 +3,12 @@ package org.lenny.project.notifications.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,11 +44,17 @@ sealed interface NotificationsUiEvent {
     data object Refresh : NotificationsUiEvent
 }
 
+sealed interface NotificationsEffect {
+    data class Navigate(val notification: InboxNotification) : NotificationsEffect
+}
+
 class NotificationsViewModel(private val repository: NotificationsRepository) : ViewModel() {
     private val state = MutableStateFlow(NotificationsUiState())
     val uiState: StateFlow<NotificationsUiState> = state.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationsUiState()
     )
+    private val _effects = Channel<NotificationsEffect>(Channel.BUFFERED)
+    val effects: Flow<NotificationsEffect> = _effects.receiveAsFlow()
     private var operation: Job? = null
     private var loadVersion = 0
 
@@ -63,8 +72,11 @@ class NotificationsViewModel(private val repository: NotificationsRepository) : 
             NotificationsUiEvent.Refresh -> if (!state.value.isLoading) load()
             NotificationsUiEvent.MarkAllRead -> markAllRead()
             is NotificationsUiEvent.OpenNotification -> {
-                if (state.value.notifications.any { it.id == event.id && !it.isRead }) {
-                    markRead(event.id)
+                val notification = state.value.notifications.firstOrNull { it.id == event.id } ?: return
+                if (!notification.isRead) {
+                    markRead(event.id, navigateOnSuccess = true)
+                } else if (!state.value.isLoading && !state.value.isUpdating) {
+                    _effects.trySend(NotificationsEffect.Navigate(notification))
                 }
             }
         }
@@ -90,16 +102,21 @@ class NotificationsViewModel(private val repository: NotificationsRepository) : 
         }
     }
 
-    private fun markRead(id: String) {
+    private fun markRead(id: String, navigateOnSuccess: Boolean = false) {
         if (state.value.isLoading || state.value.isUpdating) return
         state.update { it.copy(isUpdating = true, updateFailure = null) }
         operation = viewModelScope.launch {
             when (val result = repository.markRead(id)) {
-                is NotificationsResult.Success -> state.update { current ->
-                    current.copy(
-                        notifications = current.notifications.map { if (it.id == id) result.value else it },
-                        isUpdating = false
-                    )
+                is NotificationsResult.Success -> {
+                    state.update { current ->
+                        current.copy(
+                            notifications = current.notifications.map { if (it.id == id) result.value else it },
+                            isUpdating = false
+                        )
+                    }
+                    if (navigateOnSuccess) {
+                        _effects.trySend(NotificationsEffect.Navigate(result.value))
+                    }
                 }
                 is NotificationsResult.Failure -> state.update {
                     it.copy(isUpdating = false, updateFailure = result.reason)

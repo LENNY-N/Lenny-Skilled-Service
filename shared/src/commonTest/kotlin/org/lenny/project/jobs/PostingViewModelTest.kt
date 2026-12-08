@@ -66,7 +66,7 @@ class PostingViewModelTest {
         }
         try {
             submit("PENDING", false)
-            result = PostingPayment(null, "FAILED")
+            result = PostingPayment(null, "FAILED", failureReason = "Transaction reference not found")
             submit("FAILED", false)
             result = PostingPayment(null, "SUCCESSFUL", published = false)
             submit("SUCCESSFUL", false)
@@ -76,6 +76,42 @@ class PostingViewModelTest {
             submit(null, false)
             assertEquals(5, calls)
         } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun exposesPaymentFailureReasonAndApiErrorDetail() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        var nextPayment = PostingPayment(null, "FAILED", failureReason = "Amount mismatch")
+        var apiError: MarketplaceApiException? = null
+        val repository = object : JobsRepository {
+            override fun observeJobs(role: JobsRole, accountId: String) = emptyFlow<List<JobRequest>>()
+            override suspend fun submitPostingPayment(requestId: String, bankAccount: String, transactionReference: String): PostingPayment {
+                apiError?.let { throw it }
+                return nextPayment
+            }
+        }
+        val model = PostingViewModel(repository, SavedStateHandle())
+        try {
+            model.onEvent(PostingUiEvent.BankAccountChanged("1000123456789"))
+            model.onEvent(PostingUiEvent.FtNumberChanged("FT123"))
+            model.onEvent(PostingUiEvent.SubmitFtNumber("request-1"))
+            advanceUntilIdle()
+            assertEquals("FAILED", model.uiState.value.verificationStatus)
+            assertEquals("Amount mismatch", model.uiState.value.paymentFailureReason)
+
+            nextPayment = PostingPayment(null, "SUCCESSFUL", published = true)
+            model.onEvent(PostingUiEvent.SubmitFtNumber("request-1"))
+            advanceUntilIdle()
+            assertNull(model.uiState.value.paymentFailureReason)
+
+            apiError = MarketplaceApiException(422, "INVALID_REFERENCE", "Transaction already used")
+            model.onEvent(PostingUiEvent.SubmitFtNumber("request-1"))
+            advanceUntilIdle()
+            assertEquals(PostingError.ACTION_FAILED, model.uiState.value.error)
+            assertEquals("Transaction already used", model.uiState.value.errorDetail)
+        } finally {
+            model.viewModelScope.cancel()
             Dispatchers.resetMain()
         }
     }

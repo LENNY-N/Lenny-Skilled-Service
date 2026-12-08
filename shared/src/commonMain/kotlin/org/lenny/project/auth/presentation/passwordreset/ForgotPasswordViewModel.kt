@@ -32,10 +32,14 @@ class ForgotPasswordViewModel(private val useCases: PasswordResetUseCases) : Vie
         if (leaving) return
         when (event) {
             ForgotPasswordUiEvent.Back -> {
-                if (_state.value.step == PasswordResetStep.RESET) changeEmail() else returnToLogin()
+                when (_state.value.step) {
+                    PasswordResetStep.RESET -> returnToCode()
+                    PasswordResetStep.OTP -> changeEmail()
+                    else -> returnToLogin()
+                }
             }
             ForgotPasswordUiEvent.ReturnToLogin -> if (_state.value.step == PasswordResetStep.SUCCESS) returnToLogin()
-            ForgotPasswordUiEvent.ChangeEmail -> if (_state.value.step == PasswordResetStep.RESET) changeEmail()
+            ForgotPasswordUiEvent.ChangeEmail -> if (_state.value.step == PasswordResetStep.OTP) changeEmail()
             else -> {
                 val current = _state.value
                 if (current.isLoading || current.step == PasswordResetStep.SUCCESS) return
@@ -43,7 +47,7 @@ class ForgotPasswordViewModel(private val useCases: PasswordResetUseCases) : Vie
                     is ForgotPasswordUiEvent.EmailChanged -> if (current.step == PasswordResetStep.EMAIL) edit {
                         it.copy(email = event.value.trim())
                     }
-                    is ForgotPasswordUiEvent.CodeChanged -> if (current.step == PasswordResetStep.RESET) edit {
+                    is ForgotPasswordUiEvent.CodeChanged -> if (current.step == PasswordResetStep.OTP) edit {
                         it.copy(code = event.value.filter { char -> char in '0'..'9' }.take(6))
                     }
                     is ForgotPasswordUiEvent.PasswordChanged -> if (current.step == PasswordResetStep.RESET) edit {
@@ -54,6 +58,12 @@ class ForgotPasswordViewModel(private val useCases: PasswordResetUseCases) : Vie
                     }
                     ForgotPasswordUiEvent.SendCode -> if (current.step == PasswordResetStep.EMAIL) sendCode()
                     ForgotPasswordUiEvent.ResendCode -> if (current.canResend) sendCode()
+                    ForgotPasswordUiEvent.ContinueWithCode -> if (current.step == PasswordResetStep.OTP) {
+                        _state.update {
+                            if (it.codeValid) it.copy(step = PasswordResetStep.RESET, error = null, showValidationErrors = false)
+                            else it.copy(showValidationErrors = true)
+                        }
+                    }
                     ForgotPasswordUiEvent.ResetPassword -> if (current.step == PasswordResetStep.RESET) resetPassword()
                 }
             }
@@ -75,7 +85,14 @@ class ForgotPasswordViewModel(private val useCases: PasswordResetUseCases) : Vie
             when (val result = safely { useCases.requestCode(form.email) }) {
                 PasswordResetResult.Success -> {
                     _state.update {
-                        it.copy(step = PasswordResetStep.RESET, operation = PasswordResetOperation.IDLE, code = "", resendSeconds = 60)
+                        it.copy(
+                            step = PasswordResetStep.OTP,
+                            operation = PasswordResetOperation.IDLE,
+                            code = "",
+                            password = "",
+                            confirmation = "",
+                            resendSeconds = 60
+                        )
                     }
                     startCooldown()
                 }
@@ -100,7 +117,16 @@ class ForgotPasswordViewModel(private val useCases: PasswordResetUseCases) : Vie
                     _state.value = ForgotPasswordUiState(step = PasswordResetStep.SUCCESS)
                 }
                 is PasswordResetResult.Failure -> _state.update {
-                    it.copy(operation = PasswordResetOperation.IDLE, error = result.error)
+                    if (result.error == PasswordResetError.INVALID_CODE) {
+                        it.copy(
+                            step = PasswordResetStep.OTP,
+                            operation = PasswordResetOperation.IDLE,
+                            code = "",
+                            password = "",
+                            confirmation = "",
+                            error = result.error
+                        )
+                    } else it.copy(operation = PasswordResetOperation.IDLE, error = result.error)
                 }
             }
         }
@@ -128,6 +154,20 @@ class ForgotPasswordViewModel(private val useCases: PasswordResetUseCases) : Vie
         requestJob?.cancel()
         cooldownJob?.cancel()
         _state.value = ForgotPasswordUiState(email = _state.value.email)
+    }
+
+    private fun returnToCode() {
+        requestJob?.cancel()
+        _state.update {
+            it.copy(
+                step = PasswordResetStep.OTP,
+                operation = PasswordResetOperation.IDLE,
+                password = "",
+                confirmation = "",
+                error = null,
+                showValidationErrors = false
+            )
+        }
     }
 
     private fun returnToLogin() {

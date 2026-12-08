@@ -37,7 +37,8 @@ fun JobsScreen(
     onProviderProfile: (String) -> Unit = {},
     onBookingClick: (String) -> Unit = {},
     onVerificationClick: () -> Unit = {},
-    onMessagesClick: (() -> Unit)? = null
+    onMessagesClick: (() -> Unit)? = null,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnBookingClick by rememberUpdatedState(onBookingClick)
@@ -66,7 +67,8 @@ fun JobsScreen(
         modifier = modifier,
         onProviderProfile = onProviderProfile,
         onVerificationClick = onVerificationClick,
-        onMessagesClick = onMessagesClick
+        onMessagesClick = onMessagesClick,
+        bottomBar = bottomBar
     )
 }
 
@@ -78,7 +80,8 @@ fun JobsContent(
     modifier: Modifier = Modifier,
     onProviderProfile: (String) -> Unit = {},
     onVerificationClick: () -> Unit = {},
-    onMessagesClick: (() -> Unit)? = null
+    onMessagesClick: (() -> Unit)? = null,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     val visibleJobs =
         if (role == JobsRole.PROVIDER) state.visibleProviderJobs else state.visibleCustomerJobs
@@ -89,6 +92,7 @@ fun JobsContent(
                     (state.customerTab == CustomerJobsTab.ACTIVE || state.customerTab == CustomerJobsTab.HISTORY))
     Scaffold(
         modifier = modifier.fillMaxSize(), containerColor = background,
+        bottomBar = bottomBar,
         topBar = {
             TopBar(
                 title = stringResource(if (role == JobsRole.CUSTOMER) Res.string.jobs_card_customer_title else Res.string.jobs_list_title),

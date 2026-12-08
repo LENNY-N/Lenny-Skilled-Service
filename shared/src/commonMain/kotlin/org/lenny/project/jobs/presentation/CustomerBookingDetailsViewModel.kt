@@ -13,11 +13,16 @@ import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.Provider
 import org.lenny.project.jobs.components.BookingFeedbackUiState
+import org.lenny.project.jobs.components.BookingReportUiState
 import org.lenny.project.jobs.components.FeedbackErrorReason
+import org.lenny.project.jobs.components.MAX_REPORT_DESCRIPTION_LENGTH
+import org.lenny.project.jobs.components.ReportErrorReason
 import org.lenny.project.jobs.components.toFeedbackErrorReason
 import org.lenny.project.jobs.domain.model.BookingActionItem
 import org.lenny.project.jobs.domain.model.BookingActionKind
 import org.lenny.project.jobs.domain.model.CustomerBooking
+import org.lenny.project.jobs.domain.model.ReportCategory
+import org.lenny.project.jobs.domain.model.ReportEntityType
 import org.lenny.project.jobs.domain.repository.JobsRepository
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 
@@ -27,6 +32,7 @@ data class CustomerBookingDetailsUiState(
     val loadFailed: Boolean = false,
     val booking: CustomerBookingDetailsData? = null,
     val feedback: BookingFeedbackUiState = BookingFeedbackUiState(),
+    val report: BookingReportUiState = BookingReportUiState(),
     val canRateProvider: Boolean = true,
     val isActionLoading: Boolean = false,
     val actionFailed: Boolean = false,
@@ -46,6 +52,12 @@ sealed interface CustomerBookingDetailsUiEvent {
     data object DismissCancelDialog : CustomerBookingDetailsUiEvent
     data class UpdateCancelReason(val reason: String) : CustomerBookingDetailsUiEvent
     data object SubmitCancel : CustomerBookingDetailsUiEvent
+    data object OpenReport : CustomerBookingDetailsUiEvent
+    data object DismissReport : CustomerBookingDetailsUiEvent
+    data class SelectReportCategory(val category: ReportCategory) : CustomerBookingDetailsUiEvent
+    data class UpdateReportDescription(val description: String) : CustomerBookingDetailsUiEvent
+    data object SubmitReport : CustomerBookingDetailsUiEvent
+    data object DismissReportConfirmation : CustomerBookingDetailsUiEvent
 }
 
 data class CustomerBookingDetailsData(
@@ -122,6 +134,23 @@ class CustomerBookingDetailsViewModel(
                 it.copy(cancelReason = event.reason)
             }
             CustomerBookingDetailsUiEvent.SubmitCancel -> submitCancel()
+            CustomerBookingDetailsUiEvent.OpenReport -> _state.update {
+                it.copy(report = it.report.copy(isSheetOpen = true, errorReason = null))
+            }
+            CustomerBookingDetailsUiEvent.DismissReport -> _state.update {
+                if (it.report.isSubmitting) it
+                else it.copy(report = it.report.copy(isSheetOpen = false, errorReason = null))
+            }
+            is CustomerBookingDetailsUiEvent.SelectReportCategory -> _state.update {
+                it.copy(report = it.report.copy(selectedCategory = event.category, errorReason = null))
+            }
+            is CustomerBookingDetailsUiEvent.UpdateReportDescription -> _state.update {
+                it.copy(report = it.report.copy(description = event.description, errorReason = null))
+            }
+            CustomerBookingDetailsUiEvent.SubmitReport -> submitReport()
+            CustomerBookingDetailsUiEvent.DismissReportConfirmation -> _state.update {
+                it.copy(report = it.report.copy(showSubmittedConfirmation = false))
+            }
         }
     }
 
@@ -161,6 +190,48 @@ class CustomerBookingDetailsViewModel(
                 _state.update { it.copy(isActionLoading = false, actionFailed = false) }
             } else {
                 _state.update { it.copy(isActionLoading = false, actionFailed = true) }
+            }
+        }
+    }
+
+    private fun submitReport() {
+        val bookingId = currentBookingId ?: return
+        val reportedAccountId = _state.value.booking?.activeJob?.provider?.id.orEmpty()
+        val current = _state.value.report
+        if (current.isSubmitting) return
+        val trimmedDescription = current.description.trim()
+        if (trimmedDescription.isEmpty() || trimmedDescription.length > MAX_REPORT_DESCRIPTION_LENGTH) {
+            _state.update { it.copy(report = it.report.copy(errorReason = ReportErrorReason.VALIDATION)) }
+            return
+        }
+        if (reportedAccountId.isBlank()) {
+            _state.update { it.copy(report = it.report.copy(errorReason = ReportErrorReason.GENERIC)) }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(report = it.report.copy(isSubmitting = true, errorReason = null)) }
+            val result = jobsRepository.submitReport(
+                reportedAccountId = reportedAccountId,
+                category = current.selectedCategory,
+                description = trimmedDescription,
+                relatedEntityType = ReportEntityType.BOOKING,
+                relatedEntityId = bookingId
+            )
+            if (result.isSuccess) {
+                _state.update {
+                    it.copy(
+                        report = BookingReportUiState(showSubmittedConfirmation = true)
+                    )
+                }
+            } else {
+                _state.update {
+                    it.copy(
+                        report = it.report.copy(
+                            isSubmitting = false,
+                            errorReason = ReportErrorReason.GENERIC
+                        )
+                    )
+                }
             }
         }
     }

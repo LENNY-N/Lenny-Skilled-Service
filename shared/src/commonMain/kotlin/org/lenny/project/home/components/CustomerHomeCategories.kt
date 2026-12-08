@@ -1,5 +1,6 @@
 package org.lenny.project.home.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,10 +30,12 @@ fun CustomerHomeCategories(
     loadFailed: Boolean,
     onCategoryClick: (HomeCategory) -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false
 ) {
     val language = LocalResourceLocale.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val visibleCategories = if (expanded) categories else categories.take(COLLAPSED_CATEGORIES_COUNT)
+    Column(modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (isLoading && categories.isEmpty()) {
             repeat(2) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -63,7 +66,7 @@ fun CustomerHomeCategories(
         } else if (!isLoading && categories.isEmpty()) {
             Text(stringResource(Res.string.customer_home_categories_empty), color = secondaryText)
         }
-        categories.chunked(3).forEach { row ->
+        visibleCategories.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { category ->
                     Column(
@@ -89,6 +92,8 @@ fun CustomerHomeCategories(
         }
     }
 }
+
+private const val COLLAPSED_CATEGORIES_COUNT = 6
 
 private fun categoryIcon(name: String): DrawableResource = when (name.trim().lowercase()) {
     "plumbing", "plumber" -> Res.drawable.plumbing_icon

@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.notifications.components.NotificationRow
+import org.lenny.project.notifications.domain.InboxNotification
 import org.lenny.project.notifications.domain.NotificationDay
 import org.lenny.project.notifications.domain.NotificationsFailure
 import org.lenny.project.notifications.domain.notificationDay
@@ -32,9 +34,20 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Composable
-fun NotificationsScreen(viewModel: NotificationsViewModel, onBack: () -> Unit) {
+fun NotificationsScreen(
+    viewModel: NotificationsViewModel,
+    onBack: () -> Unit,
+    onNavigate: (InboxNotification) -> Unit = {}
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onEvent(NotificationsUiEvent.Refresh) }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is NotificationsEffect.Navigate -> onNavigate(effect.notification)
+            }
+        }
+    }
     val now by produceState(Clock.System.now()) {
         while (true) {
             delay(60_000)

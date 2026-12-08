@@ -28,7 +28,7 @@ class RequestActionsTest {
         var fail = false
         val profiles = object : org.lenny.project.providers.domain.repository.ProvidersRepository {
             override suspend fun searchProviders(categoryId: String?, serviceArea: String?, available: Boolean?,
-                minRating: Double?, minExperience: Int?, page: Int, size: Int) = Result.success(emptyList<org.lenny.project.home.Provider>())
+                minRating: Double?, minExperience: Int?, budgetMax: Double?, sort: String?, page: Int, size: Int) = Result.success(emptyList<org.lenny.project.home.Provider>())
             override suspend fun getProvider(providerId: String): Result<org.lenny.project.home.Provider> =
                 if (fail) Result.failure(IllegalStateException("Unavailable")) else Result.success(
                     org.lenny.project.home.Provider(id = providerId, name = "Dawit Tesfaye", trade = "Plumbing",

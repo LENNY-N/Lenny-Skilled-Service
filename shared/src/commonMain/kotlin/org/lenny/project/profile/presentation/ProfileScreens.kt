@@ -43,6 +43,7 @@ fun CustomerEditProfileScreen(
     registerLeaveGuard: (((() -> Unit) -> Unit)?) -> Unit,
     onSaved: suspend () -> Unit,
     onOpenSettings: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     viewModel: CustomerProfileViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,71 +93,86 @@ fun CustomerEditProfileScreen(
                 println(">>> [CUSTOMER AVATAR COIL ERROR]: ${err::class.simpleName} - ${err.message}")
             }
         }
-        Box(Modifier.fillMaxSize()) {
-            if (state.isLoading && state.original == null) ProfileScreenSkeleton()
-            else LennyPullToRefreshBox(
-                isRefreshing = state.isRefreshing,
-                onRefresh = { viewModel.onEvent(CustomerProfileUiEvent.Refresh) },
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (state.original == null) ProfileLoadError(state.error) {
-                    viewModel.onEvent(
-                        CustomerProfileUiEvent.Retry
-                    )
-                }
-                else CustomerEditProfileContent(
-                profile = state.draft,
-                onDraftChanged = { viewModel.onEvent(CustomerProfileUiEvent.DraftChanged(it)) },
-                onSave = { viewModel.onEvent(CustomerProfileUiEvent.Save) },
-                onChangePhoto = { photoPicker.launch() },
-                avatar = if (showCustomerAvatar) customerAvatar else null,
-                isSaving = state.isSaving,
-                errorMessage = state.error?.let { stringResource(it.resource()) },
-                hasUnsavedChanges = state.hasUnsavedChanges,
-                fieldErrors = state.fieldErrors,
-                isAvatarLoading = isCustomerAvatarLoading,
-                isIdentityVerified = accountState.verification.original?.status in setOf("VERIFIED", "APPROVED"),
-                onSettingsClick = { requestLeave(onOpenSettings) },
-                locationContent = {
-                    var expanded by remember { mutableStateOf(false) }
-                    SmallLabel(stringResource(Res.string.edit_profile_location))
-                    if (state.isLoadingDetails && state.districts.isEmpty()) {
-                        ShimmerBox(Modifier.width(180.dp).height(40.dp), RoundedCornerShape(8.dp))
-                    } else {
-                        Box {
-                            OutlinedButton(onClick = { expanded = true }, enabled = !state.isSaving) {
-                                Text(state.draft.location.ifBlank { stringResource(Res.string.edit_profile_location) })
-                            }
-                            DropdownMenu(
-                                expanded,
-                                { expanded = false },
-                                modifier = Modifier.heightIn(max = 280.dp)
-                            ) {
-                                state.districts.forEach { area ->
-                                    DropdownMenuItem(text = { Text(area.name) }, onClick = {
-                                        viewModel.onEvent(
-                                            CustomerProfileUiEvent.DraftChanged(
-                                                state.draft.copy(
-                                                    location = area.name,
-                                                    serviceAreaId = area.id
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = org.lenny.project.theme.background,
+            bottomBar = bottomBar
+        ) { innerPadding ->
+            Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                if (state.isLoading && state.original == null) ProfileScreenSkeleton()
+                else LennyPullToRefreshBox(
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = { viewModel.onEvent(CustomerProfileUiEvent.Refresh) },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (state.original == null) ProfileLoadError(state.error) {
+                        viewModel.onEvent(
+                            CustomerProfileUiEvent.Retry
+                        )
+                    }
+                    else CustomerEditProfileContent(
+                        profile = state.draft,
+                        onDraftChanged = { viewModel.onEvent(CustomerProfileUiEvent.DraftChanged(it)) },
+                        onSave = { viewModel.onEvent(CustomerProfileUiEvent.Save) },
+                        onChangePhoto = { photoPicker.launch() },
+                        avatar = if (showCustomerAvatar) customerAvatar else null,
+                        isSaving = state.isSaving,
+                        errorMessage = state.error?.let { stringResource(it.resource()) },
+                        hasUnsavedChanges = state.hasUnsavedChanges,
+                        fieldErrors = state.fieldErrors,
+                        isAvatarLoading = isCustomerAvatarLoading,
+                        isIdentityVerified = accountState.verification.original?.status in setOf(
+                            "VERIFIED",
+                            "APPROVED"
+                        ),
+                        onSettingsClick = { requestLeave(onOpenSettings) },
+                        locationContent = {
+                            var expanded by remember { mutableStateOf(false) }
+                            SmallLabel(stringResource(Res.string.edit_profile_location))
+                            if (state.isLoadingDetails && state.districts.isEmpty()) {
+                                ShimmerBox(
+                                    Modifier.width(180.dp).height(40.dp),
+                                    RoundedCornerShape(8.dp)
+                                )
+                            } else {
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { expanded = true },
+                                        enabled = !state.isSaving
+                                    ) {
+                                        Text(state.draft.location.ifBlank { stringResource(Res.string.edit_profile_location) })
+                                    }
+                                    DropdownMenu(
+                                        expanded,
+                                        { expanded = false },
+                                        modifier = Modifier.heightIn(max = 280.dp)
+                                    ) {
+                                        state.districts.forEach { area ->
+                                            DropdownMenuItem(text = { Text(area.name) }, onClick = {
+                                                viewModel.onEvent(
+                                                    CustomerProfileUiEvent.DraftChanged(
+                                                        state.draft.copy(
+                                                            location = area.name,
+                                                            serviceAreaId = area.id
+                                                        )
+                                                    )
                                                 )
-                                            )
-                                        )
-                                        expanded = false
-                                    })
+                                                expanded = false
+                                            })
+                                        }
+                                    }
                                 }
                             }
+                        },
+                        accountContent = {
+                            ProfileAccountContent(
+                                accountState,
+                                viewModel.account,
+                                onSaved
+                            )
                         }
-                    }
-                },
-                accountContent = {
-                    ProfileAccountContent(
-                        accountState,
-                        viewModel.account,
-                        onSaved
                     )
                 }
-            )
             }
         }
     }
@@ -195,6 +211,7 @@ fun ProviderEditProfileScreen(
     registerLeaveGuard: (((() -> Unit) -> Unit)?) -> Unit,
     onSaved: suspend () -> Unit,
     onOpenSettings: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     viewModel: ProviderProfileViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -268,117 +285,190 @@ fun ProviderEditProfileScreen(
         onBack = onBack,
         register = registerLeaveGuard
     ) { requestLeave ->
-        Box(Modifier.fillMaxSize()) {
-            if (state.isLoading && state.original == null) ProfileScreenSkeleton()
-            else LennyPullToRefreshBox(
-                isRefreshing = state.isRefreshing,
-                onRefresh = { viewModel.onEvent(ProviderProfileUiEvent.Refresh) },
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (state.original == null) ProfileLoadError(state.error) {
-                    viewModel.onEvent(
-                        ProviderProfileUiEvent.Retry
-                    )
-                }
-                else when (activeSubScreen) {
-                    ProviderProfileSubScreen.SERVICES_SKILLS -> ProviderServicesSkillsSubScreen(
-                        accountState = accountState,
-                        controller = viewModel.account,
-                        onBack = { activeSubScreen = null }
-                    )
-                    ProviderProfileSubScreen.SERVICE_AREA -> ProviderServiceAreaSubScreen(
-                        state = state,
-                        onDraftChanged = { viewModel.onEvent(ProviderProfileUiEvent.DraftChanged(it)) },
-                        onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
-                        onBack = { activeSubScreen = null }
-                    )
-                    ProviderProfileSubScreen.YEARS_EXPERIENCE -> ProviderYearsExperienceSubScreen(
-                        state = state,
-                        onDraftChanged = { viewModel.onEvent(ProviderProfileUiEvent.DraftChanged(it)) },
-                        onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
-                        onBack = { activeSubScreen = null }
-                    )
-                    ProviderProfileSubScreen.BIO -> ProviderProfessionalBioSubScreen(
-                        state = state,
-                        onDraftChanged = { viewModel.onEvent(ProviderProfileUiEvent.DraftChanged(it)) },
-                        onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
-                        onBack = { activeSubScreen = null }
-                    )
-                    ProviderProfileSubScreen.WORKING_HOURS -> ProviderWorkingHoursSubScreen(
-                        state = accountState,
-                        controller = viewModel.account,
-                        onBack = { activeSubScreen = null }
-                    )
-                    ProviderProfileSubScreen.CV_RESUME -> ProviderCvResumeSubScreen(
-                        cvDocument = accountState.verification.original?.cvDocument,
-                        isBusy = accountState.isBusy,
-                        onViewCv = {
-                            accountState.verification.original?.cvDocument?.let { cvDoc ->
-                                viewModel.account.onEvent(ProfileAccountUiEvent.DownloadEvidence(cvDoc))
-                            }
-                        },
-                        onReplaceCv = { cvPicker.launch() },
-                        onBack = { activeSubScreen = null }
-                    )
-                    ProviderProfileSubScreen.QUALIFICATIONS -> ProviderQualificationsSubScreen(
-                        certificates = accountState.verification.original?.certificates.orEmpty(),
-                        isBusy = accountState.isBusy,
-                        onViewCertificate = { certDoc ->
-                            viewModel.account.onEvent(ProfileAccountUiEvent.DownloadEvidence(certDoc))
-                        },
-                        onAddCertificate = { certPicker.launch() },
-                        onBack = { activeSubScreen = null }
-                    )
-                    ProviderProfileSubScreen.PORTFOLIO -> ProviderPortfolioSubScreen(
-                        portfolioItems = accountState.verification.original?.portfolioItems.orEmpty(),
-                        isBusy = accountState.isBusy,
-                        onViewItem = { item ->
-                            viewModel.account.onEvent(ProfileAccountUiEvent.DownloadEvidence(item))
-                        },
-                        onAddPhoto = { portfolioPicker.launch() },
-                        onBack = { activeSubScreen = null }
-                    )
-                    null -> {
-                        val selectedIds = accountState.categories.draft.orEmpty()
-                        val selectedCategoryNames = accountState.categoryOptions
-                            .filter { cat -> cat.subcategories.any { it.id in selectedIds } }
-                            .joinToString(", ") { it.name }
-                        ProviderEditProfileContent(
-                            profile = state.draft,
-                            onDraftChanged = { viewModel.onEvent(ProviderProfileUiEvent.DraftChanged(it)) },
-                            onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
-                            onChangePhoto = { photoPicker.launch() },
-                            onServicesSkillsClick = { activeSubScreen = ProviderProfileSubScreen.SERVICES_SKILLS },
-                            onServiceAreaClick = { activeSubScreen = ProviderProfileSubScreen.SERVICE_AREA },
-                            onYearsExperienceClick = { activeSubScreen = ProviderProfileSubScreen.YEARS_EXPERIENCE },
-                            onBioClick = { activeSubScreen = ProviderProfileSubScreen.BIO },
-                            onWorkingHoursClick = { activeSubScreen = ProviderProfileSubScreen.WORKING_HOURS },
-                            onCvClick = { activeSubScreen = ProviderProfileSubScreen.CV_RESUME },
-                            onQualificationsClick = { activeSubScreen = ProviderProfileSubScreen.QUALIFICATIONS },
-                            onPortfolioClick = { activeSubScreen = ProviderProfileSubScreen.PORTFOLIO },
-                            selectedCategorySummary = selectedCategoryNames.ifBlank { state.draft.serviceCategory },
-                            selectedSkillsCount = selectedIds.size,
-                            cvFileName = accountState.verification.original?.cvDocument?.fileName,
-                            certificatesCount = accountState.verification.original?.certificates?.size ?: 0,
-                            portfolioCount = accountState.verification.original?.portfolioItems?.size ?: 0,
-                            isSaving = state.isSaving,
-                            errorMessage = state.error?.let { stringResource(it.resource()) },
-                            hasUnsavedChanges = state.hasUnsavedChanges,
-                            fieldErrors = state.fieldErrors,
-                            isAvatarLoading = isProviderAvatarLoading,
-                            isIdentityVerified = accountState.verification.original?.status in setOf("VERIFIED", "APPROVED"),
-                            isVerificationLoading = accountState.verification.original == null && accountState.verification.error == null,
-                            verificationError = accountState.verification.error?.let { stringResource(it.resource()) },
-                            onSettingsClick = { requestLeave(onOpenSettings) },
-                            accountContent = {
-                                ProfileAccountContent(
-                                    accountState,
-                                    viewModel.account,
-                                    onSaved
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = org.lenny.project.theme.background,
+            bottomBar = bottomBar
+        ) { innerPadding ->
+            Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                if (state.isLoading && state.original == null) ProfileScreenSkeleton()
+                else LennyPullToRefreshBox(
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = { viewModel.onEvent(ProviderProfileUiEvent.Refresh) },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (state.original == null) ProfileLoadError(state.error) {
+                        viewModel.onEvent(
+                            ProviderProfileUiEvent.Retry
+                        )
+                    }
+                    else when (activeSubScreen) {
+                        ProviderProfileSubScreen.SERVICES_SKILLS -> ProviderServicesSkillsSubScreen(
+                            accountState = accountState,
+                            controller = viewModel.account,
+                            onBack = { activeSubScreen = null }
+                        )
+
+                        ProviderProfileSubScreen.SERVICE_AREA -> ProviderServiceAreaSubScreen(
+                            state = state,
+                            onDraftChanged = {
+                                viewModel.onEvent(
+                                    ProviderProfileUiEvent.DraftChanged(
+                                        it
+                                    )
                                 )
                             },
-                            avatar = if (showProviderAvatar) avatar else null
+                            onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
+                            onBack = { activeSubScreen = null }
                         )
+
+                        ProviderProfileSubScreen.YEARS_EXPERIENCE -> ProviderYearsExperienceSubScreen(
+                            state = state,
+                            onDraftChanged = {
+                                viewModel.onEvent(
+                                    ProviderProfileUiEvent.DraftChanged(
+                                        it
+                                    )
+                                )
+                            },
+                            onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
+                            onBack = { activeSubScreen = null }
+                        )
+
+                        ProviderProfileSubScreen.BIO -> ProviderProfessionalBioSubScreen(
+                            state = state,
+                            onDraftChanged = {
+                                viewModel.onEvent(
+                                    ProviderProfileUiEvent.DraftChanged(
+                                        it
+                                    )
+                                )
+                            },
+                            onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
+                            onBack = { activeSubScreen = null }
+                        )
+
+                        ProviderProfileSubScreen.WORKING_HOURS -> ProviderWorkingHoursSubScreen(
+                            state = accountState,
+                            controller = viewModel.account,
+                            onBack = { activeSubScreen = null }
+                        )
+
+                        ProviderProfileSubScreen.CV_RESUME -> ProviderCvResumeSubScreen(
+                            cvDocument = accountState.verification.original?.cvDocument,
+                            isBusy = accountState.isBusy,
+                            onViewCv = {
+                                accountState.verification.original?.cvDocument?.let { cvDoc ->
+                                    viewModel.account.onEvent(
+                                        ProfileAccountUiEvent.DownloadEvidence(
+                                            cvDoc
+                                        )
+                                    )
+                                }
+                            },
+                            onReplaceCv = { cvPicker.launch() },
+                            onBack = { activeSubScreen = null }
+                        )
+
+                        ProviderProfileSubScreen.QUALIFICATIONS -> ProviderQualificationsSubScreen(
+                            certificates = accountState.verification.original?.certificates.orEmpty(),
+                            isBusy = accountState.isBusy,
+                            onViewCertificate = { certDoc ->
+                                viewModel.account.onEvent(
+                                    ProfileAccountUiEvent.DownloadEvidence(
+                                        certDoc
+                                    )
+                                )
+                            },
+                            onAddCertificate = { certPicker.launch() },
+                            onBack = { activeSubScreen = null }
+                        )
+
+                        ProviderProfileSubScreen.PORTFOLIO -> ProviderPortfolioSubScreen(
+                            portfolioItems = accountState.verification.original?.portfolioItems.orEmpty(),
+                            isBusy = accountState.isBusy,
+                            onViewItem = { item ->
+                                viewModel.account.onEvent(
+                                    ProfileAccountUiEvent.DownloadEvidence(
+                                        item
+                                    )
+                                )
+                            },
+                            onAddPhoto = { portfolioPicker.launch() },
+                            onBack = { activeSubScreen = null }
+                        )
+
+                        null -> {
+                            val selectedIds = accountState.categories.draft.orEmpty()
+                            val selectedCategoryNames = accountState.categoryOptions
+                                .filter { cat -> cat.subcategories.any { it.id in selectedIds } }
+                                .joinToString(", ") { it.name }
+                            ProviderEditProfileContent(
+                                profile = state.draft,
+                                onDraftChanged = {
+                                    viewModel.onEvent(
+                                        ProviderProfileUiEvent.DraftChanged(
+                                            it
+                                        )
+                                    )
+                                },
+                                onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
+                                onChangePhoto = { photoPicker.launch() },
+                                onServicesSkillsClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.SERVICES_SKILLS
+                                },
+                                onServiceAreaClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.SERVICE_AREA
+                                },
+                                onYearsExperienceClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.YEARS_EXPERIENCE
+                                },
+                                onBioClick = { activeSubScreen = ProviderProfileSubScreen.BIO },
+                                onWorkingHoursClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.WORKING_HOURS
+                                },
+                                onCvClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.CV_RESUME
+                                },
+                                onQualificationsClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.QUALIFICATIONS
+                                },
+                                onPortfolioClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.PORTFOLIO
+                                },
+                                selectedCategorySummary = selectedCategoryNames.ifBlank { state.draft.serviceCategory },
+                                selectedSkillsCount = selectedIds.size,
+                                cvFileName = accountState.verification.original?.cvDocument?.fileName,
+                                certificatesCount = accountState.verification.original?.certificates?.size
+                                    ?: 0,
+                                portfolioCount = accountState.verification.original?.portfolioItems?.size
+                                    ?: 0,
+                                isSaving = state.isSaving,
+                                errorMessage = state.error?.let { stringResource(it.resource()) },
+                                hasUnsavedChanges = state.hasUnsavedChanges,
+                                fieldErrors = state.fieldErrors,
+                                isAvatarLoading = isProviderAvatarLoading,
+                                isIdentityVerified = accountState.verification.original?.status in setOf(
+                                    "VERIFIED",
+                                    "APPROVED"
+                                ),
+                                isVerificationLoading = accountState.verification.original == null && accountState.verification.error == null,
+                                verificationError = accountState.verification.error?.let {
+                                    stringResource(
+                                        it.resource()
+                                    )
+                                },
+                                onSettingsClick = { requestLeave(onOpenSettings) },
+                                accountContent = {
+                                    ProfileAccountContent(
+                                        accountState,
+                                        viewModel.account,
+                                        onSaved
+                                    )
+                                },
+                                avatar = if (showProviderAvatar) avatar else null
+                            )
+                        }
                     }
                 }
             }

@@ -90,6 +90,7 @@ internal fun PostingFeeScreen(
             }
         }
     }
+    PostingEligibilityDialog(state) { viewModel.onEvent(PostingUiEvent.DismissEligibilityDialog) }
     Scaffold(
         modifier = Modifier.statusBarsPadding(),
         containerColor = background,
@@ -113,7 +114,15 @@ internal fun PostingFeeScreen(
                         "FAILED" -> Res.string.marketplace_payment_failed
                         else -> if (state.paymentStarted) Res.string.marketplace_payment_pending else Res.string.marketplace_payment_due
                     }
-                    Text(stringResource(feeStatus), color = secondaryText)
+                    Text(
+                        stringResource(feeStatus),
+                        color = if (fee.status == "FAILED") errorRed else secondaryText
+                    )
+                    if (fee.status == "FAILED") {
+                        state.paymentFailureReason?.let { reason ->
+                            Text(reason, color = errorRed, fontSize = 13.sp)
+                        }
+                    }
                     if (state.request?.status == "AWAITING_POSTING_FEE" &&
                         fee.status !in setOf("PAID", "VERIFIED", "SUCCESSFUL") &&
                         (state.checkoutUrl != null || !state.paymentStarted && fee.status !in setOf("PROCESSING", "PENDING"))
@@ -175,6 +184,7 @@ internal fun PostingFeeTransferScreen(
         }
     }
 
+    PostingEligibilityDialog(state) { viewModel.onEvent(PostingUiEvent.DismissEligibilityDialog) }
     Scaffold(
         modifier = Modifier.statusBarsPadding(),
         containerColor = background,
@@ -274,7 +284,12 @@ internal fun PostingFeeTransferScreen(
 
             when (state.verificationStatus) {
                 "PENDING" -> Text(stringResource(Res.string.marketplace_payment_pending), color = secondaryText)
-                "FAILED" -> Text(stringResource(Res.string.marketplace_payment_failed), color = errorRed)
+                "FAILED" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(Res.string.marketplace_payment_failed), color = errorRed)
+                    state.paymentFailureReason?.let { reason ->
+                        Text(reason, color = errorRed, fontSize = 13.sp)
+                    }
+                }
                 "SUCCESSFUL" -> Text(stringResource(Res.string.marketplace_payment_paid), color = primary)
             }
             if (state.verificationStatus in setOf("PENDING", "SUCCESSFUL")) {
@@ -306,17 +321,36 @@ internal fun PostingFeeTransferScreen(
 }
 
 @Composable
+internal fun PostingEligibilityDialog(state: PostingUiState, onDismiss: () -> Unit) {
+    if (state.error == PostingError.CUSTOMER_NOT_ELIGIBLE) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.marketplace_posting_ineligible_title)) },
+            text = { Text(stringResource(Res.string.marketplace_posting_ineligible_body)) },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(Res.string.marketplace_invitation_ineligible_confirm))
+                }
+            }
+        )
+    }
+}
+
+@Composable
 internal fun PostingFeedback(state: PostingUiState) {
     state.error?.let {
-        Text(
-            stringResource(when (it) {
-                PostingError.PHOTO_UPLOAD_FAILED -> Res.string.request_upload_failed
-                PostingError.INVALID_REQUEST -> Res.string.marketplace_invalid_request
-                PostingError.PAYMENT_UNAVAILABLE -> Res.string.marketplace_payment_unavailable
-                PostingError.ACTION_FAILED -> Res.string.marketplace_action_failed
-            }),
-            color = MaterialTheme.colorScheme.error
-        )
+        if (it == PostingError.CUSTOMER_NOT_ELIGIBLE) return
+        val fallback = stringResource(when (it) {
+            PostingError.PHOTO_UPLOAD_FAILED -> Res.string.request_upload_failed
+            PostingError.INVALID_REQUEST -> Res.string.marketplace_invalid_request
+            PostingError.PAYMENT_UNAVAILABLE -> Res.string.marketplace_payment_unavailable
+            PostingError.ACTION_FAILED -> Res.string.marketplace_action_failed
+            PostingError.CUSTOMER_NOT_ELIGIBLE -> Res.string.marketplace_posting_ineligible_body
+        })
+        val message = state.errorDetail?.takeIf(String::isNotBlank)?.let { detail ->
+            if (it == PostingError.ACTION_FAILED) detail else "$fallback\n$detail"
+        } ?: fallback
+        Text(message, color = MaterialTheme.colorScheme.error)
     }
 }
 

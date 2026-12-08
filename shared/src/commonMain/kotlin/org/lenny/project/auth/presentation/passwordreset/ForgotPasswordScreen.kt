@@ -27,6 +27,9 @@ import lenny.shared.generated.resources.signup_email_error
 import lenny.shared.generated.resources.reset_title
 import lenny.shared.generated.resources.reset_email_description
 import lenny.shared.generated.resources.reset_code_description
+import lenny.shared.generated.resources.reset_code_title
+import lenny.shared.generated.resources.reset_password_description
+import lenny.shared.generated.resources.reset_continue
 import lenny.shared.generated.resources.reset_send_code
 import lenny.shared.generated.resources.reset_sending
 import lenny.shared.generated.resources.reset_code_label
@@ -88,13 +91,18 @@ fun ForgotPasswordContent(
     state: ForgotPasswordUiState,
     onEvent: (ForgotPasswordUiEvent) -> Unit
 ) {
-    val success = state.step == PasswordResetStep.SUCCESS
     AuthLayout(
         title = stringResource(Res.string.reset_title),
-        heading = stringResource(if (success) Res.string.reset_success_title else Res.string.reset_title),
+        heading = stringResource(when (state.step) {
+            PasswordResetStep.EMAIL -> Res.string.reset_title
+            PasswordResetStep.OTP -> Res.string.reset_code_title
+            PasswordResetStep.RESET -> Res.string.reset_new_password
+            PasswordResetStep.SUCCESS -> Res.string.reset_success_title
+        }),
         description = when (state.step) {
             PasswordResetStep.EMAIL -> stringResource(Res.string.reset_email_description)
-            PasswordResetStep.RESET -> stringResource(Res.string.reset_code_description, state.email)
+            PasswordResetStep.OTP -> stringResource(Res.string.reset_code_description, state.email)
+            PasswordResetStep.RESET -> stringResource(Res.string.reset_password_description)
             PasswordResetStep.SUCCESS -> stringResource(Res.string.reset_success_description)
         },
         onBack = { onEvent(ForgotPasswordUiEvent.Back) }
@@ -115,7 +123,7 @@ fun ForgotPasswordContent(
                     ErrorMessage(stringResource(Res.string.signup_email_error))
                 }
             }
-            PasswordResetStep.RESET -> {
+            PasswordResetStep.OTP -> {
                 FieldLabel(stringResource(Res.string.reset_code_label))
                 OtpInput(
                     code = state.code,
@@ -137,7 +145,8 @@ fun ForgotPasswordContent(
                     onClick = { onEvent(ForgotPasswordUiEvent.ChangeEmail) },
                     enabled = !state.isLoading
                 ) { Text(stringResource(Res.string.reset_change_email)) }
-                Spacer(Modifier.height(18.dp))
+            }
+            PasswordResetStep.RESET -> {
                 FieldLabel(stringResource(Res.string.reset_new_password))
                 AuthTextField(
                     value = state.password,
@@ -189,12 +198,14 @@ fun ForgotPasswordContent(
                 state.operation == PasswordResetOperation.SENDING -> Res.string.reset_sending
                 state.operation == PasswordResetOperation.RESETTING -> Res.string.reset_working
                 state.step == PasswordResetStep.EMAIL -> Res.string.reset_send_code
+                state.step == PasswordResetStep.OTP -> Res.string.reset_continue
                 state.step == PasswordResetStep.RESET -> Res.string.reset_action
                 else -> Res.string.reset_return_login
             }),
             onClick = {
                 onEvent(when (state.step) {
                     PasswordResetStep.EMAIL -> ForgotPasswordUiEvent.SendCode
+                    PasswordResetStep.OTP -> ForgotPasswordUiEvent.ContinueWithCode
                     PasswordResetStep.RESET -> ForgotPasswordUiEvent.ResetPassword
                     PasswordResetStep.SUCCESS -> ForgotPasswordUiEvent.ReturnToLogin
                 })

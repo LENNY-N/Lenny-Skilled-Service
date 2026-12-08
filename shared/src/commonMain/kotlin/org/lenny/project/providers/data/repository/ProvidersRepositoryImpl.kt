@@ -23,6 +23,7 @@ import org.lenny.project.providers.data.dto.PageResponseProviderReviewResponse
 import org.lenny.project.providers.data.dto.PageResponsePublicProviderResponse
 import org.lenny.project.providers.data.dto.ProviderReviewResponse
 import org.lenny.project.providers.data.dto.PublicProviderResponse
+import org.lenny.project.providers.domain.repository.ProviderNotFoundException
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.utils.formatIsoDateForDisplay
 import org.lenny.project.utils.parseIsoTimestampOrNull
@@ -37,6 +38,8 @@ internal class ProvidersRepositoryImpl(
         available: Boolean?,
         minRating: Double?,
         minExperience: Int?,
+        budgetMax: Double?,
+        sort: String?,
         page: Int,
         size: Int
     ): Result<List<Provider>> = runCatching {
@@ -46,6 +49,8 @@ internal class ProvidersRepositoryImpl(
             available = available,
             minRating = minRating,
             minExperience = minExperience,
+            budgetMax = budgetMax,
+            sort = sort,
             page = page,
             size = size
         )
@@ -59,6 +64,9 @@ internal class ProvidersRepositoryImpl(
     override suspend fun getProvider(providerId: String): Result<Provider> = runCatching {
         val response = service.getPublicProviderDetails(providerId)
         if (!response.status.isSuccess()) {
+            if (response.status.value == 404 || response.status.value == 410) {
+                throw ProviderNotFoundException(providerId)
+            }
             throw IllegalStateException("Failed to get provider details: ${response.status}")
         }
         val publicProvider = response.body<PublicProviderResponse>()

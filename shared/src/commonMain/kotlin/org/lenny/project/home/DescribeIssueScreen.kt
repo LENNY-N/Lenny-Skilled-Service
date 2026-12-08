@@ -91,7 +91,6 @@ fun DescribeIssueScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),

@@ -18,12 +18,18 @@ data class ServiceRequestInput(
     val locationUrl: String? = null
 )
 
-data class PostingFee(val amount: Double, val currency: String, val status: String)
+data class PostingFee(
+    val amount: Double,
+    val currency: String,
+    val status: String,
+    val failureReason: String? = null
+)
 data class PostingPayment(
     val checkoutUrl: String?,
     val status: String = "",
     val published: Boolean = false,
-    val verifiedAt: String? = null
+    val verifiedAt: String? = null,
+    val failureReason: String? = null
 )
 data class JobProposal(
     val id: String,
@@ -40,7 +46,10 @@ data class JobProposal(
 data class ProposalInput(val proposedPrice: Double, val expectedTimeline: String, val providerMessage: String)
 data class BookingWindow(val scheduledStart: String, val scheduledEnd: String? = null)
 
-class MarketplaceApiException(val status: Int, val code: String? = null) :
-    Exception("Marketplace request failed with HTTP $status")
+class MarketplaceApiException(
+    val status: Int,
+    val code: String? = null,
+    val detail: String? = null
+) : Exception(detail ?: "Marketplace request failed with HTTP $status")
 
 data class ProviderBookingHours(val day: String, val startTime: String, val endTime: String)

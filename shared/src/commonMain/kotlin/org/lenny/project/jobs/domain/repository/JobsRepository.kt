@@ -13,6 +13,8 @@ import org.lenny.project.jobs.domain.model.JobProposal
 import org.lenny.project.jobs.domain.model.PostingFee
 import org.lenny.project.jobs.domain.model.PostingPayment
 import org.lenny.project.jobs.domain.model.ProposalInput
+import org.lenny.project.jobs.domain.model.ReportCategory
+import org.lenny.project.jobs.domain.model.ReportEntityType
 import org.lenny.project.jobs.domain.model.ServiceRequestInput
 
 interface JobsRepository {
@@ -57,6 +59,14 @@ interface JobsRepository {
     ): Result<Unit> = Result.failure(NotImplementedError())
 
     suspend fun hasSubmittedCustomerFeedback(bookingId: String): Boolean = false
+
+    suspend fun submitReport(
+        reportedAccountId: String,
+        category: ReportCategory,
+        description: String,
+        relatedEntityType: ReportEntityType? = null,
+        relatedEntityId: String? = null
+    ): Result<Unit> = Result.failure(NotImplementedError())
 
     suspend fun uploadImage(requestId: String, photoId: Int, bytes: ByteArray): Unit = throw NotImplementedError()
     suspend fun loadImage(attachmentId: String): ByteArray = throw NotImplementedError()

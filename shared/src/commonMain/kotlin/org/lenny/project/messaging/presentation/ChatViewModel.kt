@@ -12,31 +12,48 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.messaging.domain.BlockReasonCategory
 import org.lenny.project.messaging.domain.ChatMessage
 import org.lenny.project.messaging.domain.ChatStreamSignal
+import org.lenny.project.messaging.domain.Conversation
 import org.lenny.project.messaging.domain.ConversationState
 import org.lenny.project.messaging.domain.MessagingError
 import org.lenny.project.messaging.domain.MessagingRepository
 import org.lenny.project.messaging.domain.MessagingResult
 import org.lenny.project.messaging.domain.OpenConversationParams
+import kotlin.random.Random
 import kotlin.time.Instant
+
+enum class MessageDeliveryStatus {
+    SENDING,
+    SENT,
+    FAILED
+}
 
 data class ChatMessageUi(
     val id: String,
     val body: String,
     val isMine: Boolean,
     val formattedTime: String,
-    val isRead: Boolean
+    val isRead: Boolean,
+    val deliveryStatus: MessageDeliveryStatus = MessageDeliveryStatus.SENT,
+    val clientMessageId: String? = null
 )
 
 data class ChatUiState(
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
     val isLoadingMore: Boolean = false,
+    val isMutatingConversation: Boolean = false,
     val hasMore: Boolean = false,
     val conversationId: String? = null,
+    val counterpartAccountId: String? = null,
     val title: String? = null,
     val conversationState: ConversationState = ConversationState.ACTIVE,
+    val isBlocked: Boolean = false,
+    val isBlockedByMe: Boolean = false,
+    val isPreBooking: Boolean = false,
+    val sendForbidden: Boolean = false,
     val messages: List<ChatMessageUi> = emptyList(),
     val draftText: String = "",
     val error: MessagingError? = null
@@ -45,12 +62,18 @@ data class ChatUiState(
 sealed interface ChatUiEvent {
     data class DraftChanged(val text: String) : ChatUiEvent
     data object SendMessage : ChatUiEvent
+    data class RetryFailedMessage(val localId: String) : ChatUiEvent
     data object LoadOlderMessages : ChatUiEvent
     data object Retry : ChatUiEvent
+    data class BlockUser(val reason: BlockReasonCategory = BlockReasonCategory.OTHER) : ChatUiEvent
+    data object UnblockUser : ChatUiEvent
+    data object CloseConversation : ChatUiEvent
 }
 
 sealed interface ChatEffect {
     data object SendFailed : ChatEffect
+    data object ContactInfoRejected : ChatEffect
+    data object ActionFailed : ChatEffect
     data object ScrollToBottom : ChatEffect
 }
 
@@ -72,6 +95,7 @@ class ChatViewModel(
     private val _uiState = MutableStateFlow(
         ChatUiState(
             conversationId = args.conversationId,
+            counterpartAccountId = args.counterpartAccountId?.takeIf { it.isNotBlank() },
             title = args.counterpartName?.takeIf { it.isNotBlank() }
         )
     )
@@ -86,6 +110,7 @@ class ChatViewModel(
 
     private var currentPage = 0
     private var streamJob: Job? = null
+    private var localMessageSequence = 0L
 
     init {
         initializeChat()
@@ -99,8 +124,12 @@ class ChatViewModel(
                 }
             }
             ChatUiEvent.SendMessage -> sendMessage()
+            is ChatUiEvent.RetryFailedMessage -> retryFailedMessage(event.localId)
             ChatUiEvent.LoadOlderMessages -> loadOlderMessages()
             ChatUiEvent.Retry -> initializeChat()
+            is ChatUiEvent.BlockUser -> blockCounterpart(event.reason)
+            ChatUiEvent.UnblockUser -> unblockCounterpart()
+            ChatUiEvent.CloseConversation -> closeActiveConversation()
         }
     }
 
@@ -121,16 +150,11 @@ class ChatViewModel(
                     )
                 ) {
                     is MessagingResult.Success -> {
-                        _uiState.update {
-                            it.copy(
-                                conversationId = opened.data.id,
-                                conversationState = opened.data.state,
-                                title = opened.data.counterpartName ?: it.title
-                            )
-                        }
+                        applyConversationMetadata(opened.data)
                         opened.data.id
                     }
                     is MessagingResult.Failure -> {
+                        println("[ChatViewModel] openOrGetConversation failed: ${opened.error} (args=$args)")
                         _uiState.update { it.copy(isLoading = false, error = opened.error) }
                         return@launch
                     }
@@ -139,12 +163,7 @@ class ChatViewModel(
 
             if (args.conversationId != null) {
                 when (val conv = repository.getConversation(conversationId)) {
-                    is MessagingResult.Success -> {
-                        _uiState.update { it.copy(
-                            conversationState = conv.data.state,
-                            title = conv.data.counterpartName ?: it.title
-                        ) }
-                    }
+                    is MessagingResult.Success -> applyConversationMetadata(conv.data)
                     is MessagingResult.Failure -> Unit
                 }
             }
@@ -166,6 +185,7 @@ class ChatViewModel(
                     startChatStream(conversationId)
                 }
                 is MessagingResult.Failure -> {
+                    println("[ChatViewModel] loadMessages failed for conversationId=$conversationId: ${pageResult.error}")
                     _uiState.update { it.copy(isLoading = false, error = pageResult.error) }
                 }
             }
@@ -204,30 +224,126 @@ class ChatViewModel(
         val state = _uiState.value
         val convId = state.conversationId ?: return
         val body = state.draftText.trim()
-        if (body.isEmpty() || state.isSending || state.conversationState == ConversationState.CLOSED) return
+        if (
+            body.isEmpty() ||
+            state.isSending ||
+            state.conversationState == ConversationState.CLOSED ||
+            state.isBlocked ||
+            state.sendForbidden
+        ) return
 
+        val sequence = ++localMessageSequence
+        val localId = "$LOCAL_MESSAGE_PREFIX$sequence"
+        val clientMessageId = "$convId-$sequence-${Random.nextInt(100_000, 999_999)}"
+        val pending = ChatMessageUi(
+            id = localId,
+            body = body,
+            isMine = true,
+            formattedTime = "",
+            isRead = false,
+            deliveryStatus = MessageDeliveryStatus.SENDING,
+            clientMessageId = clientMessageId
+        )
+        _uiState.update { current ->
+            current.copy(
+                isSending = true,
+                draftText = "",
+                messages = current.messages + pending
+            )
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSending = true) }
-            when (val result = repository.sendMessage(convId, body)) {
-                is MessagingResult.Success -> {
-                    val sent = toUi(result.data)
-                    _uiState.update { current ->
-                        val updated = if (current.messages.any { it.id == sent.id }) {
-                            current.messages
-                        } else {
-                            current.messages + sent
-                        }
-                        current.copy(
-                            isSending = false,
-                            draftText = "",
-                            messages = updated
-                        )
-                    }
-                    _effects.send(ChatEffect.ScrollToBottom)
+            _effects.send(ChatEffect.ScrollToBottom)
+            deliverMessage(convId, localId, body, clientMessageId)
+        }
+    }
+
+    private fun retryFailedMessage(localId: String) {
+        val state = _uiState.value
+        val convId = state.conversationId ?: return
+        if (
+            state.isSending ||
+            state.conversationState == ConversationState.CLOSED ||
+            state.isBlocked ||
+            state.sendForbidden
+        ) return
+        val target = state.messages.firstOrNull {
+            it.id == localId && it.deliveryStatus == MessageDeliveryStatus.FAILED
+        } ?: return
+
+        _uiState.update { current ->
+            current.copy(
+                isSending = true,
+                messages = current.messages.map { msg ->
+                    if (msg.id == localId) msg.copy(deliveryStatus = MessageDeliveryStatus.SENDING) else msg
                 }
-                is MessagingResult.Failure -> {
-                    _uiState.update { it.copy(isSending = false) }
-                    _effects.send(ChatEffect.SendFailed)
+            )
+        }
+        viewModelScope.launch {
+            deliverMessage(convId, localId, target.body, target.clientMessageId)
+        }
+    }
+
+    private suspend fun deliverMessage(
+        conversationId: String,
+        localId: String,
+        body: String,
+        clientMessageId: String?
+    ) {
+        when (val result = repository.sendMessage(conversationId, body, clientMessageId)) {
+            is MessagingResult.Success -> {
+                val sent = toUi(result.data)
+                _uiState.update { current ->
+                    val alreadySynced = current.messages.any { it.id == sent.id }
+                    val updated = current.messages.mapNotNull { msg ->
+                        when {
+                            msg.id == localId && alreadySynced -> null
+                            msg.id == localId -> sent
+                            else -> msg
+                        }
+                    }.let { list ->
+                        if (list.any { it.id == sent.id }) list else list + sent
+                    }
+                    current.copy(
+                        isSending = false,
+                        messages = updated
+                    )
+                }
+                _effects.send(ChatEffect.ScrollToBottom)
+            }
+            is MessagingResult.Failure -> {
+                when (result.error) {
+                    MessagingError.ContactInfoNotAllowed -> {
+                        _uiState.update { current ->
+                            current.copy(
+                                isSending = false,
+                                draftText = current.draftText.ifBlank { body },
+                                messages = current.messages.filterNot { it.id == localId }
+                            )
+                        }
+                        _effects.send(ChatEffect.ContactInfoRejected)
+                    }
+                    MessagingError.Forbidden -> {
+                        _uiState.update { current ->
+                            current.copy(
+                                isSending = false,
+                                sendForbidden = true,
+                                messages = current.messages.map { msg ->
+                                    if (msg.id == localId) msg.copy(deliveryStatus = MessageDeliveryStatus.FAILED) else msg
+                                }
+                            )
+                        }
+                    }
+                    else -> {
+                        _uiState.update { current ->
+                            current.copy(
+                                isSending = false,
+                                messages = current.messages.map { msg ->
+                                    if (msg.id == localId) msg.copy(deliveryStatus = MessageDeliveryStatus.FAILED) else msg
+                                }
+                            )
+                        }
+                        _effects.send(ChatEffect.SendFailed)
+                    }
                 }
             }
         }
@@ -243,6 +359,7 @@ class ChatViewModel(
                         if (isInitialConnect) {
                             isInitialConnect = false
                         } else {
+                            refreshConversationAndBlockState(conversationId)
                             syncLatestMessages(conversationId)
                         }
                     }
@@ -251,6 +368,132 @@ class ChatViewModel(
                             syncLatestMessages(conversationId)
                         }
                     }
+                    is ChatStreamSignal.ConversationClosed -> {
+                        if (signal.conversationId == conversationId) {
+                            _uiState.update { it.copy(conversationState = ConversationState.CLOSED) }
+                        }
+                    }
+                    is ChatStreamSignal.UserBlocked -> {
+                        val counterpartId = _uiState.value.counterpartAccountId
+                        val matches = signal.conversationId == conversationId ||
+                            (signal.accountId != null && signal.accountId == counterpartId) ||
+                            (signal.conversationId == null && signal.accountId == null)
+                        if (matches) {
+                            _uiState.update { it.copy(isBlocked = true) }
+                            refreshConversationAndBlockState(conversationId)
+                        }
+                    }
+                    is ChatStreamSignal.UserUnblocked -> {
+                        val counterpartId = _uiState.value.counterpartAccountId
+                        val matches = signal.conversationId == conversationId ||
+                            (signal.accountId != null && signal.accountId == counterpartId) ||
+                            (signal.conversationId == null && signal.accountId == null)
+                        if (matches) {
+                            refreshConversationAndBlockState(conversationId)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun applyConversationMetadata(conversation: Conversation) {
+        val currentUserId = sessionManager.currentUser.value?.id
+        val counterpartId = when {
+            currentUserId == conversation.customerId -> conversation.providerId
+            currentUserId == conversation.providerId -> conversation.customerId
+            else -> _uiState.value.counterpartAccountId
+        }
+        val blockedByMe = if (conversation.isBlocked && !counterpartId.isNullOrBlank()) {
+            when (val blocks = repository.getBlockedUsers()) {
+                is MessagingResult.Success -> blocks.data.any { it.blockedAccountId == counterpartId }
+                is MessagingResult.Failure -> _uiState.value.isBlockedByMe
+            }
+        } else {
+            false
+        }
+        _uiState.update {
+            it.copy(
+                conversationId = conversation.id,
+                counterpartAccountId = counterpartId ?: it.counterpartAccountId,
+                conversationState = conversation.state,
+                isBlocked = conversation.isBlocked,
+                isBlockedByMe = blockedByMe,
+                isPreBooking = conversation.bookingId.isNullOrBlank(),
+                title = conversation.counterpartName ?: it.title
+            )
+        }
+    }
+
+    private suspend fun refreshConversationAndBlockState(conversationId: String) {
+        when (val conv = repository.getConversation(conversationId)) {
+            is MessagingResult.Success -> applyConversationMetadata(conv.data)
+            is MessagingResult.Failure -> Unit
+        }
+    }
+
+    private fun blockCounterpart(reason: BlockReasonCategory) {
+        val state = _uiState.value
+        val counterpartId = state.counterpartAccountId ?: return
+        if (state.isMutatingConversation) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isMutatingConversation = true) }
+            when (repository.blockUser(counterpartId, reason)) {
+                is MessagingResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isMutatingConversation = false,
+                            isBlocked = true,
+                            isBlockedByMe = true
+                        )
+                    }
+                }
+                is MessagingResult.Failure -> {
+                    _uiState.update { it.copy(isMutatingConversation = false) }
+                    _effects.send(ChatEffect.ActionFailed)
+                }
+            }
+        }
+    }
+
+    private fun unblockCounterpart() {
+        val state = _uiState.value
+        val counterpartId = state.counterpartAccountId ?: return
+        val conversationId = state.conversationId ?: return
+        if (state.isMutatingConversation) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isMutatingConversation = true) }
+            when (repository.unblockUser(counterpartId)) {
+                is MessagingResult.Success -> {
+                    _uiState.update { it.copy(isMutatingConversation = false, isBlockedByMe = false) }
+                    refreshConversationAndBlockState(conversationId)
+                }
+                is MessagingResult.Failure -> {
+                    _uiState.update { it.copy(isMutatingConversation = false) }
+                    _effects.send(ChatEffect.ActionFailed)
+                }
+            }
+        }
+    }
+
+    private fun closeActiveConversation() {
+        val state = _uiState.value
+        val conversationId = state.conversationId ?: return
+        if (state.isMutatingConversation || state.conversationState == ConversationState.CLOSED) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isMutatingConversation = true) }
+            when (repository.closeConversation(conversationId)) {
+                is MessagingResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isMutatingConversation = false,
+                            conversationState = ConversationState.CLOSED
+                        )
+                    }
+                }
+                is MessagingResult.Failure -> {
+                    _uiState.update { it.copy(isMutatingConversation = false) }
+                    _effects.send(ChatEffect.ActionFailed)
                 }
             }
         }
@@ -263,13 +506,17 @@ class ChatViewModel(
                 val previousCount = _uiState.value.messages.size
                 var addedNew = false
                 _uiState.update { state ->
-                    val byId = state.messages.associateBy { it.id }.toMutableMap()
+                    val localPending = state.messages.filter { it.id.startsWith(LOCAL_MESSAGE_PREFIX) }
+                    val byId = state.messages
+                        .filterNot { it.id.startsWith(LOCAL_MESSAGE_PREFIX) }
+                        .associateBy { it.id }
+                        .toMutableMap()
                     incoming.forEach { msg ->
                         if (msg.id !in byId) addedNew = true
                         byId[msg.id] = msg
                     }
-                    if (byId.size == previousCount && !addedNew) state
-                    else state.copy(messages = byId.values.toList())
+                    if (byId.size == previousCount - localPending.size && !addedNew) state
+                    else state.copy(messages = byId.values.toList() + localPending)
                 }
                 if (addedNew) {
                     _effects.send(ChatEffect.ScrollToBottom)
@@ -308,3 +555,4 @@ internal fun formatMessageClockTime(instant: Instant): String =
 
 private const val PAGE_SIZE = 50
 private const val MAX_MESSAGE_LENGTH = 4_000
+private const val LOCAL_MESSAGE_PREFIX = "local-"

@@ -12,6 +12,7 @@ import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import io.github.vinceglb.filekit.PlatformFile
+import org.lenny.project.utils.compressImageIfNeeded
 import io.github.vinceglb.filekit.exists
 import io.github.vinceglb.filekit.startAccessingSecurityScopedResource
 import io.github.vinceglb.filekit.stopAccessingSecurityScopedResource
@@ -831,13 +832,19 @@ class ProviderSetupViewModel(
                 }
                 val photo = form.photo
                 if (photo != null) {
-                    val photoBytes = photo.readBytes()
+                    val rawBytes = photo.readBytes()
                     val photoExt = photo.name.substringAfterLast('.', "").lowercase().ifBlank { "jpg" }
-                    repository.uploadProfilePhoto(photoBytes, "profile-photo.$photoExt",
-                        if (photoExt == "png") "image/png" else "image/jpeg")
-                    _uiState.update { it.copy(profile = it.profile.copy(hasUploadedPhoto = true, savedPhoto = photoBytes)) }
+                    val rawMime = when (photoExt) {
+                        "png" -> "image/png"
+                        "heic", "heif" -> "image/heic"
+                        "webp" -> "image/webp"
+                        else -> "image/jpeg"
+                    }
+                    val compressed = compressImageIfNeeded(rawBytes, "profile-photo.$photoExt", rawMime)
+                    repository.uploadProfilePhoto(compressed.bytes, compressed.fileName, compressed.mimeType)
+                    _uiState.update { it.copy(profile = it.profile.copy(hasUploadedPhoto = true, savedPhoto = compressed.bytes)) }
                     sessionManager.currentUser.value?.let { user ->
-                        sessionManager.updateUser(user.copy(profilePhotoBytes = photoBytes))
+                        sessionManager.updateUser(user.copy(profilePhotoBytes = compressed.bytes))
                     }
                 }
                 if (confirmedCategoryIds != form.selectedCategoryIds) {
@@ -1002,16 +1009,28 @@ class ProviderSetupViewModel(
             } ?: continue
             val extension = photo.name.substringAfterLast('.', "").lowercase()
             val size = photo.file.size()
-            if (extension !in setOf("jpg", "jpeg", "png") || size !in 1..5L * 1024 * 1024) {
+            if (extension !in setOf("jpg", "jpeg", "png", "heic", "heif", "webp") || size <= 0) {
                 throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
             }
-            val bytes = photo.file.readBytes()
-            if (bytes.size !in 1..5 * 1024 * 1024) {
+            val rawBytes = photo.file.readBytes()
+            val rawMime = when (extension) {
+                "png" -> "image/png"
+                "heic", "heif" -> "image/heic"
+                "webp" -> "image/webp"
+                else -> "image/jpeg"
+            }
+            val compressed = compressImageIfNeeded(rawBytes, photo.name, rawMime)
+            if (compressed.bytes.size !in 1..5 * 1024 * 1024) {
                 throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
             }
-            val mimeType = if (extension == "png") "image/png" else "image/jpeg"
             val item = currentWork[index]
-            val uploaded = repository.uploadPreviousWork(item.title, item.description, bytes, photo.name, mimeType)
+            val uploaded = repository.uploadPreviousWork(
+                item.title,
+                item.description,
+                compressed.bytes,
+                compressed.fileName,
+                compressed.mimeType
+            )
             currentWork = currentWork.toMutableList().apply {
                 this[index] = item.copy(imageUrl = uploaded.imageUrl)
             }
@@ -1034,8 +1053,13 @@ class ProviderSetupViewModel(
             val name = event.file.name
             val extension = name.substringAfterLast('.', "").lowercase()
             val size = event.file.size()
-            if (extension !in setOf("pdf", "jpg", "jpeg", "png") || size !in 1..5L * 1024 * 1024 ||
-                (event.kind == ProviderDocumentKind.WORK_PHOTO && extension == "pdf")
+            val allowedExtensions = if (event.kind == ProviderDocumentKind.WORK_PHOTO) {
+                setOf("jpg", "jpeg", "png", "heic", "heif", "webp")
+            } else {
+                setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp")
+            }
+            if (extension !in allowedExtensions || size <= 0 ||
+                (extension == "pdf" && size > 5L * 1024 * 1024)
             ) {
                 documentError(ProviderSetupError.INVALID_DOCUMENT, event.editorId); return
             }
@@ -1048,13 +1072,27 @@ class ProviderSetupViewModel(
                     try {
                         attachmentSaveJob?.join()
                         val scopedAccess = event.file.startAccessingSecurityScopedResource()
-                        val bytes = try { event.file.readBytes() } finally {
+                        val rawBytes = try { event.file.readBytes() } finally {
                             if (scopedAccess) event.file.stopAccessingSecurityScopedResource()
                         }
-                        val id = attachmentMutex.withLock { attachments.stage(accountId, name, bytes) }
+                        val (stagedName, stagedBytes) = if (extension == "pdf") {
+                            name to rawBytes
+                        } else {
+                            val rawMime = when (extension) {
+                                "png" -> "image/png"
+                                "heic", "heif" -> "image/heic"
+                                "webp" -> "image/webp"
+                                else -> "image/jpeg"
+                            }
+                            val compressed = compressImageIfNeeded(rawBytes, name, rawMime)
+                            compressed.fileName to compressed.bytes
+                        }
+                        val id = attachmentMutex.withLock { attachments.stage(accountId, stagedName, stagedBytes) }
                         acceptDocument(event, document.copy(
-                            file = PlatformFile(attachments.filePath(accountId, id)), localFileId = id,
-                            sizeBytes = bytes.size.toLong()
+                            file = PlatformFile(attachments.filePath(accountId, id)),
+                            name = stagedName,
+                            localFileId = id,
+                            sizeBytes = stagedBytes.size.toLong()
                         ))
                         // Do not enable Continue until the new file is durably referenced.
                         confirmAttachmentDraft()
@@ -1230,36 +1268,41 @@ class ProviderSetupViewModel(
             val extension = document.name.substringAfterLast('.').lowercase()
             val size = document.file.size()
             println(">>> [buildEvidence] doc #$index: name='${document.name}', kind=${document.kind}, ext='$extension', size=$size bytes")
-            if (extension !in setOf("pdf", "jpg", "jpeg", "png") ||
-                (document.kind == ProviderDocumentKind.WORK_PHOTO && extension == "pdf") ||
-                size !in 1..5L * 1024 * 1024
+            val allowedExtensions = if (document.kind == ProviderDocumentKind.WORK_PHOTO) {
+                setOf("jpg", "jpeg", "png", "heic", "heif", "webp")
+            } else {
+                setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp")
+            }
+            if (extension !in allowedExtensions || size <= 0 ||
+                (extension == "pdf" && size > 5L * 1024 * 1024)
             ) {
-                println(
-                    ">>> [buildEvidence] REJECTED doc #$index validation: ext='$extension' in allowed=${
-                        extension in setOf(
-                            "pdf",
-                            "jpg",
-                            "jpeg",
-                            "png"
-                        )
-                    }, size in 1..5MB=${size in 1..5L * 1024 * 1024}"
-                )
+                println(">>> [buildEvidence] REJECTED doc #$index validation: ext='$extension', size=$size")
                 throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
             }
-            val bytes = document.file.readBytes()
-            println(">>> [buildEvidence] doc #$index: read ${bytes.size} bytes")
-            if (bytes.size !in 1..5 * 1024 * 1024) {
-                println(">>> [buildEvidence] REJECTED doc #$index byte size: ${bytes.size}")
+            val rawBytes = document.file.readBytes()
+            val (finalBytes, finalName, finalMime) = if (extension == "pdf") {
+                Triple(rawBytes, document.name, "application/pdf")
+            } else {
+                val rawMime = when (extension) {
+                    "png" -> "image/png"
+                    "heic", "heif" -> "image/heic"
+                    "webp" -> "image/webp"
+                    else -> "image/jpeg"
+                }
+                val compressed = compressImageIfNeeded(rawBytes, document.name, rawMime)
+                Triple(compressed.bytes, compressed.fileName, compressed.mimeType)
+            }
+            println(">>> [buildEvidence] doc #$index: prepared ${finalBytes.size} bytes ($finalMime)")
+            if (finalBytes.size !in 1..5 * 1024 * 1024) {
+                println(">>> [buildEvidence] REJECTED doc #$index byte size: ${finalBytes.size}")
                 throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
             }
             ProviderEvidence(
                 type = if (document.kind == ProviderDocumentKind.IDENTITY) state.documentType else document.kind.name,
                 identifier = "provider-evidence-$index",
-                fileName = document.name,
-                mimeType = when (extension) {
-                    "pdf" -> "application/pdf"; "png" -> "image/png"; else -> "image/jpeg"
-                },
-                bytes = bytes
+                fileName = finalName,
+                mimeType = finalMime,
+                bytes = finalBytes
             )
         }
     }
@@ -1293,7 +1336,7 @@ class ProviderSetupViewModel(
         }
         try {
             val extension = file.name.substringAfterLast('.', "").lowercase()
-            if (extension !in setOf("jpg", "jpeg", "png") || file.size() !in 1..5L * 1024 * 1024) {
+            if (extension !in setOf("jpg", "jpeg", "png", "heic", "heif", "webp") || file.size() <= 0) {
                 _uiState.update { it.copy(profile = it.profile.copy(photoError = ProviderSetupError.INVALID_PHOTO)) }
                 return
             }

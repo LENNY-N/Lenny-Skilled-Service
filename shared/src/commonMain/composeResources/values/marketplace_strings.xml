@@ -73,6 +73,10 @@
     <string name="marketplace_invitation_ineligible_title">Unable to send invitation</string>
     <string name="marketplace_invitation_ineligible_body">Your customer account is not currently eligible to create marketplace requests.</string>
     <string name="marketplace_invitation_ineligible_confirm">OK</string>
+    <string name="marketplace_posting_ineligible_title">Unable to publish job</string>
+    <string name="marketplace_posting_ineligible_body">Identity verification is required before publishing jobs.</string>
+    <string name="marketplace_proposal_ineligible_title">Unable to submit proposal</string>
+    <string name="marketplace_proposal_ineligible_body">Identity verification is required before submitting proposals.</string>
     <string name="marketplace_booking_summary">BOOKING SUMMARY</string>
     <string name="marketplace_schedule_details">APPOINTMENT SCHEDULE</string>
     <string name="marketplace_booking_date_label">Service date</string>

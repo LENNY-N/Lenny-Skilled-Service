@@ -57,8 +57,6 @@ import lenny.shared.generated.resources.jobs_list_back
 import lenny.shared.generated.resources.jobs_list_missing
 import lenny.shared.generated.resources.jobs_rate_provider
 import lenny.shared.generated.resources.jobs_rate_provider_subtitle
-import lenny.shared.generated.resources.jobs_report_coming_soon
-import lenny.shared.generated.resources.jobs_report_issue
 import lenny.shared.generated.resources.jobs_service_provider
 import lenny.shared.generated.resources.jobs_untitled_service
 import lenny.shared.generated.resources.request_keep_job
@@ -69,6 +67,7 @@ import org.lenny.project.jobs.components.ActiveJobScaffold
 import org.lenny.project.jobs.components.BookingFeedbackActionBar
 import org.lenny.project.jobs.components.BookingFeedbackSheet
 import org.lenny.project.jobs.components.JobRequestDetailsSkeleton
+import org.lenny.project.jobs.components.ReportIssueSheet
 import org.lenny.project.jobs.domain.model.BookingActionKind
 import org.lenny.project.jobs.presentation.CustomerBookingDetailsUiEvent
 import org.lenny.project.jobs.presentation.CustomerBookingDetailsUiState
@@ -140,19 +139,14 @@ fun CustomerBookingDetailsContent(
                 onSubmit = { onEvent(CustomerBookingDetailsUiEvent.SubmitFeedback) },
                 onDismiss = { onEvent(CustomerBookingDetailsUiEvent.DismissFeedback) }
             )
-            var showReportDialog by remember(data.activeJob.id) { mutableStateOf(false) }
-            if (showReportDialog) {
-                AlertDialog(
-                    onDismissRequest = { showReportDialog = false },
-                    title = { Text(stringResource(Res.string.jobs_report_issue)) },
-                    text = { Text(stringResource(Res.string.jobs_report_coming_soon)) },
-                    confirmButton = {
-                        TextButton(onClick = { showReportDialog = false }) {
-                            Text(stringResource(Res.string.jobs_list_back))
-                        }
-                    }
-                )
-            }
+            ReportIssueSheet(
+                state = state.report,
+                onCategorySelected = { onEvent(CustomerBookingDetailsUiEvent.SelectReportCategory(it)) },
+                onDescriptionChanged = { onEvent(CustomerBookingDetailsUiEvent.UpdateReportDescription(it)) },
+                onSubmit = { onEvent(CustomerBookingDetailsUiEvent.SubmitReport) },
+                onDismiss = { onEvent(CustomerBookingDetailsUiEvent.DismissReport) },
+                onDismissConfirmation = { onEvent(CustomerBookingDetailsUiEvent.DismissReportConfirmation) }
+            )
             if (state.showCancelDialog) {
                 AlertDialog(
                     onDismissRequest = { onEvent(CustomerBookingDetailsUiEvent.DismissCancelDialog) },
@@ -227,7 +221,7 @@ fun CustomerBookingDetailsContent(
                     onCustomerClick = data.activeJob.provider.id.takeIf { it.isNotBlank() }?.let { id ->
                         { onProviderProfile(id) }
                     },
-                    onReportClick = { showReportDialog = true },
+                    onReportClick = { onEvent(CustomerBookingDetailsUiEvent.OpenReport) },
                     bottomBarContent = when {
                         canConfirm || canCancel || state.actionFailed -> {
                             {

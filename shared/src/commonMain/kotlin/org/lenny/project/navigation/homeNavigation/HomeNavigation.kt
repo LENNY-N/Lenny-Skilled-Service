@@ -7,20 +7,33 @@ import lenny.shared.generated.resources.navigation_proposal_not_found
 import lenny.shared.generated.resources.navigation_job_not_found
 import lenny.shared.generated.resources.navigation_document_size_kb
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
+import org.lenny.project.theme.background
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -34,6 +47,7 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import org.lenny.project.utils.compressImageIfNeeded
 import kotlinx.serialization.Serializable
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.request_photo_failed
@@ -73,6 +87,7 @@ import org.lenny.project.jobs.MarketplaceLoadState
 import org.lenny.project.jobs.MarketplacePage
 import org.lenny.project.jobs.PostingFeeScreen
 import org.lenny.project.jobs.PostingFeeTransferScreen
+import org.lenny.project.jobs.PostingEligibilityDialog
 import org.lenny.project.jobs.PostingFeedback
 import org.lenny.project.proposals.BookingScheduleScreen
 import org.lenny.project.proposals.ProposalSubmissionScreen
@@ -80,7 +95,12 @@ import org.lenny.project.proposals.ReviewSubmittedProposalScreen
 import org.lenny.project.proposals.WithJobProposals
 import org.lenny.project.proposals.presentation.*
 import lenny.shared.generated.resources.*
+import org.lenny.project.auth.domain.model.AccountRole
+import org.lenny.project.messaging.presentation.ChatLaunchArgs
+import org.lenny.project.messaging.presentation.ConversationsViewModel
 import org.lenny.project.navigation.appNavigation.HomeStartDestination
+import org.lenny.project.notifications.domain.InboxNotification
+import org.lenny.project.notifications.domain.NotificationCategory
 import org.lenny.project.profile.presentation.CustomerEditProfileScreen
 import org.lenny.project.profile.presentation.ProviderEditProfileScreen
 import org.lenny.project.profile.presentation.SettingsScreen
@@ -115,11 +135,6 @@ fun HomeNavigation(
 
     val currentDestination = backStackEntry?.destination
 
-    val showCustomerBottomBar =
-        currentDestination?.hasRoute<CustomerHome>() == true ||
-            currentDestination?.hasRoute<CustomerEditProfile>() == true ||
-            currentDestination?.hasRoute<CustomerJobs>() == true
-
     val showProviderBottomBar =
         currentDestination?.hasRoute<ProviderHome>() == true ||
             currentDestination?.hasRoute<ProviderEditProfile>() == true ||
@@ -138,24 +153,41 @@ fun HomeNavigation(
         notificationsState.unreadCount > 0
     } ?: false
     // A factory instance is retained only for this account's home session.
-    val isJobsDestination = currentDestination?.hasRoute<CustomerJobs>() == true ||
-        currentDestination?.hasRoute<ProviderJobs>() == true
     val isProfileDestination = currentDestination?.hasRoute<CustomerEditProfile>() == true ||
         currentDestination?.hasRoute<ProviderEditProfile>() == true
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val unavailableMessage = stringResource(Res.string.profile_action_unavailable)
+    val supportUnavailableMessage = stringResource(Res.string.notifications_support_unavailable)
     val savedMessage = stringResource(Res.string.profile_saved)
+    val isProviderMode = when (startDestination) {
+        HomeStartDestination.PROVIDER_PROFILE_SETUP,
+        HomeStartDestination.PROVIDER_VERIFICATION,
+        HomeStartDestination.PROVIDER_AVAILABILITY,
+        HomeStartDestination.PROVIDER_EXPERIENCE,
+        HomeStartDestination.PROVIDER_HOME -> true
+        else -> user?.roles?.contains(AccountRole.SERVICE_PROVIDER) == true &&
+            user?.roles?.contains(AccountRole.CUSTOMER) != true
+    }
     var profileLeaveHandler by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
-    fun navigateHomeTab(route: Any) {
+    fun navigateHomeTab(route: Any, isProvider: Boolean = showProviderBottomBar) {
         val navigate: () -> Unit = {
             navController.navigate(route) {
-                popUpTo(if (showProviderBottomBar) ProviderHome else CustomerHome) { saveState = true }
+                popUpTo(if (isProvider) ProviderHome else CustomerHome) { saveState = true }
                 launchSingleTop = true
                 restoreState = true
             }
         }
         if (isProfileDestination) profileLeaveHandler?.invoke(navigate) ?: navigate() else navigate()
+    }
+    val selectedTab: HomeTab? = when {
+        currentDestination?.hasRoute<CustomerHome>() == true ||
+            currentDestination?.hasRoute<ProviderHome>() == true -> HomeTab.HOME
+        currentDestination?.hasRoute<CustomerJobs>() == true ||
+            currentDestination?.hasRoute<ProviderJobs>() == true -> HomeTab.JOBS
+        currentDestination?.hasRoute<CustomerEditProfile>() == true ||
+            currentDestination?.hasRoute<ProviderEditProfile>() == true -> HomeTab.PROFILE
+        else -> null
     }
     val onProfileActionUnavailable: () -> Unit = {
         coroutineScope.launch {
@@ -231,78 +263,128 @@ fun HomeNavigation(
     }
     val jobsRepository: org.lenny.project.jobs.domain.repository.JobsRepository = koinInject()
 
-    Scaffold(
-        modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            if (showCustomerBottomBar || showProviderBottomBar) {
-                HomeBottomBar(
-                    selectedTab = when {
-                        isProfileDestination -> HomeTab.PROFILE
-                        isJobsDestination -> HomeTab.JOBS
-                        else -> HomeTab.HOME
-                    },
-                    onHomeClick = {
-                        if (isProfileDestination || isJobsDestination) {
-                            navigateHomeTab(if (showProviderBottomBar) ProviderHome else CustomerHome)
-                        }
-                    },
-                    onProfileClick = {
-                        if (!isProfileDestination) {
-                            navigateHomeTab(if (showProviderBottomBar) ProviderEditProfile else CustomerEditProfile)
-                        }
-                    },
-                    onJobsClick = {
-                        if (!isJobsDestination) {
-                            navigateHomeTab(if (showProviderBottomBar) ProviderJobs else CustomerJobs)
-                        }
-                    }
-                )
-            }
-        }
-    ) { innerPadding ->
+    val bottomBarPlaceholder: @Composable () -> Unit = {
+        Spacer(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .height(80.dp)
+        )
+    }
 
+    Box(modifier = modifier.fillMaxSize().background(background).windowInsetsPadding( WindowInsets.systemBars)) {
 
         // Keep all your existing destinations.
 
         NavHost(
-            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+            modifier = Modifier.fillMaxSize(),
             navController = navController,
             startDestination = initialDestination,
             enterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeIn(animationSpec = tween(300))
+                val fromIndex = initialState.destination.homeTabIndex()
+                val toIndex = targetState.destination.homeTabIndex()
+                if (fromIndex != null && toIndex != null) {
+                    val direction = if (toIndex >= fromIndex) {
+                        AnimatedContentTransitionScope.SlideDirection.Start
+                    } else {
+                        AnimatedContentTransitionScope.SlideDirection.End
+                    }
+                    slideIntoContainer(
+                        towards = direction,
+                        animationSpec = tween(250, easing = FastOutSlowInEasing)
+                    )
+                } else {
+                    slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing)
+                    )
+                }
             },
             exitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeOut(animationSpec = tween(300))
+                val fromIndex = initialState.destination.homeTabIndex()
+                val toIndex = targetState.destination.homeTabIndex()
+                if (fromIndex != null && toIndex != null) {
+                    val direction = if (toIndex >= fromIndex) {
+                        AnimatedContentTransitionScope.SlideDirection.Start
+                    } else {
+                        AnimatedContentTransitionScope.SlideDirection.End
+                    }
+                    slideOutOfContainer(
+                        towards = direction,
+                        animationSpec = tween(250, easing = FastOutSlowInEasing)
+                    )
+                } else {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing)
+                    )
+                }
             },
             popEnterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeIn(animationSpec = tween(300))
+                val fromIndex = initialState.destination.homeTabIndex()
+                val toIndex = targetState.destination.homeTabIndex()
+                if (fromIndex != null && toIndex != null) {
+                    val direction = if (toIndex >= fromIndex) {
+                        AnimatedContentTransitionScope.SlideDirection.Start
+                    } else {
+                        AnimatedContentTransitionScope.SlideDirection.End
+                    }
+                    slideIntoContainer(
+                        towards = direction,
+                        animationSpec = tween(250, easing = FastOutSlowInEasing)
+                    )
+                } else {
+                    slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing)
+                    )
+                }
             },
             popExitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeOut(animationSpec = tween(300))
+                val fromIndex = initialState.destination.homeTabIndex()
+                val toIndex = targetState.destination.homeTabIndex()
+                if (fromIndex != null && toIndex != null) {
+                    val direction = if (toIndex >= fromIndex) {
+                        AnimatedContentTransitionScope.SlideDirection.Start
+                    } else {
+                        AnimatedContentTransitionScope.SlideDirection.End
+                    }
+                    slideOutOfContainer(
+                        towards = direction,
+                        animationSpec = tween(250, easing = FastOutSlowInEasing)
+                    )
+                } else {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing)
+                    )
+                }
             }
         ) {
 
             composable<NotificationsRoute> {
                 notificationsModel?.let { model ->
-                    org.lenny.project.notifications.NotificationsScreen(model, onBack)
+                    org.lenny.project.notifications.NotificationsScreen(
+                        viewModel = model,
+                        onBack = onBack,
+                        onNavigate = { notification ->
+                            navigateFromNotification(
+                                notification = notification,
+                                isProviderMode = isProviderMode,
+                                navController = navController,
+                                onSupportUnavailable = {
+                                    coroutineScope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(supportUnavailableMessage)
+                                    }
+                                }
+                            )
+                        }
+                    )
                 }
             }
 
             composable<ConversationsRoute> {
-                val model: org.lenny.project.messaging.presentation.ConversationsViewModel = koinViewModel(
+                val model: ConversationsViewModel = koinViewModel(
                     key = "conversations-${user?.id}"
                 )
                 org.lenny.project.messaging.presentation.ConversationsScreen(
@@ -321,7 +403,7 @@ fun HomeNavigation(
 
             composable<ChatRoute> { entry ->
                 val route = entry.toRoute<ChatRoute>()
-                val launchArgs = org.lenny.project.messaging.presentation.ChatLaunchArgs(
+                val launchArgs = ChatLaunchArgs(
                     conversationId = route.conversationId,
                     bookingId = route.bookingId,
                     requestId = route.requestId,
@@ -503,7 +585,8 @@ fun HomeNavigation(
                 CustomerHomeScreen(
                     viewModel = homeViewModel,
                     onNotificationsClick = { navController.navigate(NotificationsRoute) { launchSingleTop = true } },
-                    hasUnreadNotifications = hasUnreadNotifications
+                    hasUnreadNotifications = hasUnreadNotifications,
+                    bottomBar = bottomBarPlaceholder
                 )
 
                 if (showStartJobSheet) {
@@ -540,7 +623,8 @@ fun HomeNavigation(
                     onJobClick = { jobId -> navController.navigate(JobRequestDetails(jobId)) },
                     onBookingClick = { bookingId -> navController.navigate(CustomerBookingDetails(bookingId)) },
                     onProviderProfile = { navController.navigate(ProviderProfile(it, allowInvite = false)) },
-                    onMessagesClick = { navController.navigate(ConversationsRoute) { launchSingleTop = true } }
+                    onMessagesClick = { navController.navigate(ConversationsRoute) { launchSingleTop = true } },
+                    bottomBar = bottomBarPlaceholder
                 )
             }
             composable<ProviderJobs> {
@@ -557,7 +641,8 @@ fun HomeNavigation(
                     onOpenInvitation = { requestId, invitationId ->
                         navController.navigate(JobRequestDetails(requestId, isProvider = true, invitationId = invitationId))
                     },
-                    onMessagesClick = { navController.navigate(ConversationsRoute) { launchSingleTop = true } }
+                    onMessagesClick = { navController.navigate(ConversationsRoute) { launchSingleTop = true } },
+                    bottomBar = bottomBarPlaceholder
                 )
             }
             composable<ProviderBookingDetails> { entry ->
@@ -672,7 +757,8 @@ fun HomeNavigation(
                     onUnavailable = onProfileActionUnavailable,
                     registerLeaveGuard = { profileLeaveHandler = it },
                     onSaved = { snackbarHostState.showSnackbar(savedMessage) },
-                    onOpenSettings = { navController.navigate(ProfileSettings) }
+                    onOpenSettings = { navController.navigate(ProfileSettings) },
+                    bottomBar = bottomBarPlaceholder
                 )
             }
             composable<ProviderEditProfile> {
@@ -682,7 +768,8 @@ fun HomeNavigation(
                     onUnavailable = onProfileActionUnavailable,
                     registerLeaveGuard = { profileLeaveHandler = it },
                     onSaved = { snackbarHostState.showSnackbar(savedMessage) },
-                    onOpenSettings = { navController.navigate(ProfileSettings) }
+                    onOpenSettings = { navController.navigate(ProfileSettings) },
+                    bottomBar = bottomBarPlaceholder
                 )
             }
             composable<ProfileSettings> {
@@ -698,10 +785,18 @@ fun HomeNavigation(
                 val photoPicker = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
                     if (file != null) coroutineScope.launch {
                         try {
-                            val bytes = file.readBytes()
+                            val rawBytes = file.readBytes()
+                            val ext = file.name.substringAfterLast('.', "").lowercase()
+                            val rawMime = when (ext) {
+                                "png" -> "image/png"
+                                "heic", "heif" -> "image/heic"
+                                "webp" -> "image/webp"
+                                else -> "image/jpeg"
+                            }
+                            val compressed = compressImageIfNeeded(rawBytes, file.name, rawMime)
                             jobDraft = jobDraft.copy(photos = jobDraft.photos + JobPhoto(
                                 id = kotlin.random.Random.nextInt(1, Int.MAX_VALUE),
-                                label = file.name, bytes = bytes
+                                label = compressed.fileName, bytes = compressed.bytes
                             ))
                         } catch (error: CancellationException) { throw error }
                         catch (_: Exception) { snackbarHostState.showSnackbar(photoFailure) }
@@ -776,12 +871,15 @@ fun HomeNavigation(
                     onRetryJobs = { jobs.onEvent(JobsUiEvent.Retry) },
                     onRefreshJobs = { jobs.onEvent(JobsUiEvent.Refresh) },
                     onNotificationsClick = { navController.navigate(NotificationsRoute) { launchSingleTop = true } },
-                    hasUnreadNotifications = hasUnreadNotifications
+                    hasUnreadNotifications = hasUnreadNotifications,
+                    bottomBar = bottomBarPlaceholder
                 )
             }
             composable<ServiceDetails> {
                 val model: ServiceDetailsViewModel = koinViewModel()
+                val posting: PostingViewModel = koinViewModel()
                 val state by model.uiState.collectAsStateWithLifecycle()
+                val postingState by posting.uiState.collectAsStateWithLifecycle()
                 LaunchedEffect(jobDraft, isFindProviderFlow) {
                     model.onEvent(ServiceDetailsUiEvent.InitDraft(jobDraft, isPostJob = !isFindProviderFlow))
                 }
@@ -794,7 +892,7 @@ fun HomeNavigation(
                             }
                             is ServiceDetailsNavigation.PostJobDetails -> {
                                 jobDraft = navigation.draft
-                                navController.navigate(PostJobDetails)
+                                posting.onEvent(PostingUiEvent.CreateDraft(navigation.draft))
                             }
                             ServiceDetailsNavigation.Back -> {
                                 navController.popBackStack()
@@ -803,27 +901,6 @@ fun HomeNavigation(
                                 // Area selector
                             }
                             null -> Unit
-                        }
-                    }
-                }
-                ServiceDetailsScreen(viewModel = model)
-            }
-
-            composable<PostJobDetails> {
-                val model: ServiceDetailsViewModel = koinViewModel()
-                val posting: PostingViewModel = koinViewModel()
-                val state by model.uiState.collectAsStateWithLifecycle()
-                val postingState by posting.uiState.collectAsStateWithLifecycle()
-                LaunchedEffect(jobDraft) {
-                    model.onEvent(ServiceDetailsUiEvent.InitDraft(jobDraft, isPostJob = true))
-                }
-                LaunchedEffect(model) {
-                    model.effects.collect { navigation ->
-                        when (navigation) {
-                            is ServiceDetailsNavigation.PostJobDetails ->
-                                posting.onEvent(PostingUiEvent.CreateDraft(navigation.draft))
-                            ServiceDetailsNavigation.Back -> navController.popBackStack()
-                            else -> Unit
                         }
                     }
                 }
@@ -836,9 +913,14 @@ fun HomeNavigation(
                         }
                     }
                 }
-                PostJobDetailsScreen(viewModel = model, submissionFeedback = {
-                    PostingFeedback(postingState)
-                }, submitting = postingState.isWorking)
+                PostingEligibilityDialog(postingState) {
+                    posting.onEvent(PostingUiEvent.DismissEligibilityDialog)
+                }
+                ServiceDetailsScreen(
+                    viewModel = model,
+                    submitting = postingState.isWorking,
+                    submissionFeedback = { PostingFeedback(postingState) }
+                )
             }
             composable<PostingFeeRoute> { entry ->
                 val route = entry.toRoute<PostingFeeRoute>()
@@ -996,20 +1078,7 @@ fun HomeNavigation(
                             onViewFullProfile = { navController.navigate(ProviderProfile(it.id, allowInvite = false)) },
                             onViewJobDetails = { navController.navigate(JobRequestDetails(proposal.requestId.ifBlank { route.requestId })) },
                             onAcceptProposal = { navController.navigate(BookingSchedule(it.requestId.ifBlank { route.requestId }, it.id)) },
-                            onMessageProvider = { provider ->
-                                navController.navigate(
-                                    ChatRoute(
-                                        requestId = proposal.requestId.ifBlank { route.requestId },
-                                        proposalId = proposal.id,
-                                        counterpartAccountId = provider.id,
-                                        counterpartName = provider.name.takeIf { provider.hasPublicName }
-                                    )
-                                ) { launchSingleTop = true }
-                            },
-                            showDecline = false,
-                            showMessage = proposal.id.isNotBlank() &&
-                                proposal.requestId.ifBlank { route.requestId }.isNotBlank() &&
-                                proposal.provider.id.isNotBlank()
+                            showDecline = false
                         )
                     } else {
                         MarketplacePage(stringResource(Res.string.proposals_proposal_details), onBack) {
@@ -1243,7 +1312,64 @@ fun HomeNavigation(
 
 
         }
+        var lastTab by remember { mutableStateOf(HomeTab.HOME) }
+        LaunchedEffect(selectedTab) {
+            if (selectedTab != null) lastTab = selectedTab
+        }
+        AnimatedVisibility(
+            visible = selectedTab != null,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInHorizontally(
+                animationSpec = tween(300, easing = FastOutSlowInEasing)
+            ) { -it },
+            exit = slideOutHorizontally(
+                animationSpec = tween(300, easing = FastOutSlowInEasing)
+            ) { -it }
+        ) {
+            val activeTab = selectedTab ?: lastTab
+            HomeBottomBar(
+                selectedTab = activeTab,
+                onHomeClick = {
+                    if (activeTab != HomeTab.HOME) {
+                        navigateHomeTab(
+                            if (showProviderBottomBar) ProviderHome else CustomerHome,
+                            showProviderBottomBar
+                        )
+                    }
+                },
+                onProfileClick = {
+                    if (activeTab != HomeTab.PROFILE) {
+                        navigateHomeTab(
+                            if (showProviderBottomBar) ProviderEditProfile else CustomerEditProfile,
+                            showProviderBottomBar
+                        )
+                    }
+                },
+                onJobsClick = {
+                    if (activeTab != HomeTab.JOBS) {
+                        navigateHomeTab(
+                            if (showProviderBottomBar) ProviderJobs else CustomerJobs,
+                            showProviderBottomBar
+                        )
+                    }
+                }
+            )
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = if (selectedTab != null) 80.dp else 0.dp)
+        )
     }
+}
+
+private fun NavDestination.homeTabIndex(): Int? = when {
+    hasRoute<CustomerHome>() || hasRoute<ProviderHome>() -> 0
+    hasRoute<CustomerJobs>() || hasRoute<ProviderJobs>() -> 1
+    hasRoute<CustomerEditProfile>() || hasRoute<ProviderEditProfile>() -> 2
+    else -> null
 }
 
 
@@ -1346,9 +1472,6 @@ data object DescribeIssue
 data object ServiceDetails
 
 @Serializable
-data object PostJobDetails
-
-@Serializable
 data class JobPosted(val requestId: String)
 
 @Serializable
@@ -1433,3 +1556,68 @@ data class ProviderBookingDetails(val bookingId: String)
 
 @Serializable
 data class CustomerProfileRoute(val requestId: String, val invitationId: String? = null)
+
+private fun navigateFromNotification(
+    notification: InboxNotification,
+    isProviderMode: Boolean,
+    navController: NavHostController,
+    onSupportUnavailable: () -> Unit
+) {
+    val entityId = notification.relatedEntityId?.takeIf { it.isNotBlank() }
+    val entityType = notification.relatedEntityType?.trim()?.uppercase().orEmpty()
+    val target: Any? = when (notification.category) {
+        NotificationCategory.INVITATION -> {
+            if (entityId != null && "INVIT" !in entityType) {
+                JobRequestDetails(jobId = entityId, isProvider = isProviderMode)
+            } else {
+                if (isProviderMode) ProviderJobs else CustomerJobs
+            }
+        }
+        NotificationCategory.PROPOSAL -> {
+            if (entityId != null && "PROPOSAL" !in entityType) {
+                if (isProviderMode) {
+                    JobRequestDetails(jobId = entityId, isProvider = true)
+                } else {
+                    ReceivedProposals(jobId = entityId)
+                }
+            } else {
+                if (isProviderMode) ProviderJobs else CustomerJobs
+            }
+        }
+        NotificationCategory.BOOKING_CONFIRMED,
+        NotificationCategory.BOOKING_CANCELLED,
+        NotificationCategory.BOOKING_RESCHEDULED,
+        NotificationCategory.SERVICE_COMPLETED -> {
+            if (entityId != null) {
+                if (isProviderMode) ProviderBookingDetails(entityId) else CustomerBookingDetails(entityId)
+            } else {
+                if (isProviderMode) ProviderJobs else CustomerJobs
+            }
+        }
+        NotificationCategory.VERIFICATION_STATUS -> {
+            if (isProviderMode) ProviderVerification else CustomerIdUpload
+        }
+        NotificationCategory.MESSAGE -> {
+            if (entityId != null) ChatRoute(conversationId = entityId) else ConversationsRoute
+        }
+        NotificationCategory.POSTING_FEE_STATUS -> {
+            if (entityId != null) PostingFeeRoute(requestId = entityId) else if (isProviderMode) ProviderJobs else CustomerJobs
+        }
+        NotificationCategory.SUPPORT_CASE -> {
+            onSupportUnavailable()
+            null
+        }
+        NotificationCategory.GENERAL -> when {
+            entityId != null && "BOOKING" in entityType ->
+                if (isProviderMode) ProviderBookingDetails(entityId) else CustomerBookingDetails(entityId)
+            entityId != null && ("JOB" in entityType || "REQUEST" in entityType) ->
+                JobRequestDetails(jobId = entityId, isProvider = isProviderMode)
+            entityId != null && entityType in setOf("CONVERSATION", "MESSAGE", "CHAT") ->
+                ChatRoute(conversationId = entityId)
+            else -> null
+        }
+    }
+    target?.let { route ->
+        navController.navigate(route) { launchSingleTop = true }
+    }
+}

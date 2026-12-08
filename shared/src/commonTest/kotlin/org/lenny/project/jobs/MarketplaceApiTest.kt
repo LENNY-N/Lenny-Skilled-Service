@@ -687,12 +687,31 @@ class MarketplaceApiTest {
 
     @Test fun cbeVerificationHttpFailureIsNotTreatedAsCompletion() = runTest {
         withMarketClient(MockEngine {
-            respond("""{"code":"PAYMENT_UNAVAILABLE"}""", HttpStatusCode.ServiceUnavailable, jsonHeaders)
+            respond(
+                """{"code":"PAYMENT_UNAVAILABLE","detail":"CBE verification is temporarily down"}""",
+                HttpStatusCode.ServiceUnavailable,
+                jsonHeaders
+            )
         }) { _, repository ->
             val error = assertFailsWith<MarketplaceApiException> {
                 repository.submitPostingPayment("request-1", "1000123456789", "FT123ABC")
             }
             assertEquals(503, error.status)
+            assertEquals("PAYMENT_UNAVAILABLE", error.code)
+            assertEquals("CBE verification is temporarily down", error.detail)
+        }
+    }
+
+    @Test fun preservesPaymentFailureReasonFromResponse() = runTest {
+        withMarketClient(MockEngine {
+            respond(
+                """{"status":"FAILED","published":false,"failureReason":"Transfer amount is less than required fee"}""",
+                headers = jsonHeaders
+            )
+        }) { _, repository ->
+            val payment = repository.submitPostingPayment("request-1", "1000123456789", "FT123ABC")
+            assertEquals("FAILED", payment.status)
+            assertEquals("Transfer amount is less than required fee", payment.failureReason)
         }
     }
 

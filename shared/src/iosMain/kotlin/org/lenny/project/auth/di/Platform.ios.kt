@@ -14,10 +14,12 @@ import org.lenny.project.auth.core.preferences.AppPreferences
 import org.lenny.project.auth.core.preferences.AppPreferencesImpl
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferencesImpl
+import org.lenny.project.auth.core.session.IosTokenCipher
 import org.lenny.project.auth.core.session.SecureTokenStorage
 import org.lenny.project.auth.core.session.SecureTokenStorageImpl
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.core.session.SessionManagerImpl
+import org.lenny.project.auth.core.session.TokenCipher
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.data.remote.createAuthHttpClient
 import org.lenny.project.auth.data.repository.AuthRepositoryImpl
@@ -57,9 +59,14 @@ actual fun platformModule(baseUrl: String): Module = module {
 
     // Session
 
+    single<TokenCipher> {
+        IosTokenCipher()
+    }
+
     single<SecureTokenStorage> {
         SecureTokenStorageImpl(
-            get(named("session_datastore"))
+            get(named("session_datastore")),
+            get()
         )
     }
 

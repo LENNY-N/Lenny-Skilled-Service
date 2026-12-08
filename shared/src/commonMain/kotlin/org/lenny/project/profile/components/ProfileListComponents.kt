@@ -199,7 +199,7 @@ internal fun ProfileSubScreenScaffold(
                     painter = painterResource(Res.drawable.arrow),
                     contentDescription = null,
                     tint = text,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp).rotate(180f)
                 )
             }
             Text(

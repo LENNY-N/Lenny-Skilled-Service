@@ -24,17 +24,23 @@ class MatchingProvidersViewModel(
     private var search: Job? = null
     private var lastCategoryId: String? = null
     private var lastServiceArea: String? = null
+    private var lastBudgetMax: Double? = null
 
     fun onEvent(event: MatchingProvidersUiEvent) {
         when (event) {
             is MatchingProvidersUiEvent.Load -> {
-                // If we already loaded providers for this category, retain in-memory without resetting
-                if (_uiState.value.providers.isNotEmpty() && lastCategoryId == event.categoryId && lastServiceArea == event.serviceArea) {
+                // If we already loaded providers for these search criteria, retain in-memory without resetting
+                if (_uiState.value.providers.isNotEmpty() &&
+                    lastCategoryId == event.categoryId &&
+                    lastServiceArea == event.serviceArea &&
+                    lastBudgetMax == event.budgetMax
+                ) {
                     return
                 }
                 lastCategoryId = event.categoryId
                 lastServiceArea = event.serviceArea
-                fetchProviders(event.categoryId, event.serviceArea)
+                lastBudgetMax = event.budgetMax
+                fetchProviders(event.categoryId, event.serviceArea, event.budgetMax)
             }
             is MatchingProvidersUiEvent.FilterChanged -> {
                 _uiState.update { current ->
@@ -49,18 +55,20 @@ class MatchingProvidersViewModel(
                 }
             }
             MatchingProvidersUiEvent.Retry -> {
-                fetchProviders(lastCategoryId, lastServiceArea)
+                fetchProviders(lastCategoryId, lastServiceArea, lastBudgetMax)
             }
         }
     }
 
-    private fun fetchProviders(categoryId: String?, serviceArea: String?) {
+    private fun fetchProviders(categoryId: String?, serviceArea: String?, budgetMax: Double?) {
         search?.cancel()
         search = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadFailed = false) }
             val result = repository.searchProviders(
                 categoryId = categoryId,
-                serviceArea = serviceArea
+                serviceArea = serviceArea,
+                budgetMax = budgetMax,
+                sort = RECOMMENDED_SORT
             )
             ensureActive()
             result.onSuccess { providers ->
@@ -88,11 +96,16 @@ class MatchingProvidersViewModel(
     ): List<Provider> {
         val filtered = providers.filter { it.matchesFilters(filterState) }
         return when (sortBy) {
+            "Recommended" -> filtered
             "Rating: High to Low" -> filtered.sortedByDescending { it.rating }
             "Rating: Low to High" -> filtered.sortedBy { it.rating }
             "Nearest First" -> filtered.sortedBy { it.distanceKm }
             "Price: Low to High" -> filtered.sortedBy { it.hourlyRate.takeIf { rate -> rate >= 0 } ?: Int.MAX_VALUE }
             else -> filtered
         }
+    }
+
+    private companion object {
+        const val RECOMMENDED_SORT = "recommended"
     }
 }

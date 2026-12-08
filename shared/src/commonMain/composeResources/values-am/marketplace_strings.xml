@@ -73,6 +73,10 @@
     <string name="marketplace_invitation_ineligible_title">ግብዣ መላክ አልተቻለም</string>
     <string name="marketplace_invitation_ineligible_body">የደንበኛ መለያዎ በአሁኑ ጊዜ የገበያ ቦታ ጥያቄዎችን ለመፍጠር ብቁ አይደለም።</string>
     <string name="marketplace_invitation_ineligible_confirm">እሺ</string>
+    <string name="marketplace_posting_ineligible_title">ሥራውን ማተም አልተቻለም</string>
+    <string name="marketplace_posting_ineligible_body">ሥራዎችን ከማተምዎ በፊት የማንነት ማረጋገጫ ያስፈልጋል።</string>
+    <string name="marketplace_proposal_ineligible_title">የዋጋ ሀሳብ ማስገባት አልተቻለም</string>
+    <string name="marketplace_proposal_ineligible_body">የዋጋ ሀሳቦችን ከማስገባትዎ በፊት የማንነት ማረጋገጫ ያስፈልጋል።</string>
     <string name="marketplace_booking_summary">የቀጠሮ ማጠቃለያ</string>
     <string name="marketplace_schedule_details">የቀጠሮ ዝርዝር</string>
     <string name="marketplace_booking_date_label">የአገልግሎት ቀን</string>

@@ -112,6 +112,23 @@
     <string name="jobs_cancel_reason_placeholder">e.g. Schedule changed</string>
     <string name="jobs_cancel_confirm_message">Are you sure you want to cancel this job before work starts?</string>
     <string name="jobs_report_issue">Report</string>
-    <string name="jobs_report_coming_soon">Reporting will be available soon.</string>
+    <string name="jobs_report_title">Report an Issue</string>
+    <string name="jobs_report_subtitle">Tell us what happened so our team can review it.</string>
+    <string name="jobs_report_category_label">Category</string>
+    <string name="jobs_report_category_harassment">Harassment</string>
+    <string name="jobs_report_category_safety">Safety concern</string>
+    <string name="jobs_report_category_spam">Spam</string>
+    <string name="jobs_report_category_fraud">Fraud</string>
+    <string name="jobs_report_category_inappropriate">Inappropriate content</string>
+    <string name="jobs_report_category_other">Other</string>
+    <string name="jobs_report_description_label">Description</string>
+    <string name="jobs_report_description_placeholder">Describe what happened...</string>
+    <string name="jobs_report_submit">Submit Report</string>
+    <string name="jobs_report_submitting">Submitting...</string>
+    <string name="jobs_report_submitted_title">Report Submitted</string>
+    <string name="jobs_report_submitted_message">Thank you. Our team will review your report.</string>
+    <string name="jobs_report_submit_failed">Could not submit your report. Please try again.</string>
+    <string name="jobs_report_description_required">Please enter a description (max 2000 characters).</string>
+    <string name="jobs_report_ok">OK</string>
     <string name="jobs_action_failed">Could not update job status. Please try again.</string>
 </resources>

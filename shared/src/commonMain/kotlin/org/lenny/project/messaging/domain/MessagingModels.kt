@@ -7,6 +7,19 @@ enum class ConversationState {
     CLOSED
 }
 
+enum class BlockReasonCategory {
+    HARASSMENT,
+    SAFETY,
+    SPAM,
+    OTHER
+}
+
+data class UserBlock(
+    val blockedAccountId: String,
+    val reasonCategory: BlockReasonCategory,
+    val createdAt: Instant
+)
+
 data class Conversation(
     val id: String,
     val customerId: String,
@@ -14,6 +27,7 @@ data class Conversation(
     val requestId: String? = null,
     val bookingId: String? = null,
     val state: ConversationState = ConversationState.ACTIVE,
+    val isBlocked: Boolean = false,
     val createdAt: Instant,
     val lastActivityAt: Instant,
     val counterpartName: String? = null,
@@ -49,6 +63,17 @@ sealed interface ChatStreamSignal {
         val conversationId: String,
         val messageId: String? = null
     ) : ChatStreamSignal
+    data class ConversationClosed(
+        val conversationId: String
+    ) : ChatStreamSignal
+    data class UserBlocked(
+        val conversationId: String? = null,
+        val accountId: String? = null
+    ) : ChatStreamSignal
+    data class UserUnblocked(
+        val conversationId: String? = null,
+        val accountId: String? = null
+    ) : ChatStreamSignal
 }
 
 sealed interface MessagingResult<out T> {
@@ -60,6 +85,8 @@ sealed interface MessagingError {
     data object Unauthenticated : MessagingError
     data object Forbidden : MessagingError
     data object NotFound : MessagingError
+    data object ContactInfoNotAllowed : MessagingError
+    data object IdempotencyConflict : MessagingError
     data object Network : MessagingError
     data class Unknown(val statusCode: Int? = null) : MessagingError
 }

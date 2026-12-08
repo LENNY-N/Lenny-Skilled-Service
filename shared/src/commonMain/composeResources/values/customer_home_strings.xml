@@ -13,6 +13,8 @@
     <string name="customer_home_booked_jobs_failed">Unable to load your booked jobs.</string>
     <string name="customer_home_current_jobs_empty">No booked jobs yet. Book a provider to track progress here.</string>
     <string name="customer_home_see_all">See All</string>
+    <string name="customer_home_see_less">See Less</string>
+    <string name="customer_home_categories_title">Categories</string>
     <string name="customer_home_help_title">What do you need help with?</string>
     <string name="customer_home_find_provider">Find a Provider</string>
     <string name="customer_home_find_description">Browse verified trade specialists directly in your area.</string>

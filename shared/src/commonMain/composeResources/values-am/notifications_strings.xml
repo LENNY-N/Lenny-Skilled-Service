@@ -20,4 +20,15 @@
     <string name="notifications_refresh">ማሳወቂያዎችን አድስ</string>
     <string name="notifications_sign_in_required">ማሳወቂያዎችዎን ለመጫን ወይም ለማዘመን እባክዎ ይግቡ።</string>
     <string name="notifications_forbidden">እነዚህን ማሳወቂያዎች ለመድረስ ፈቃድ የለዎትም።</string>
+    <string name="notifications_type_invitation">ግብዣ</string>
+    <string name="notifications_type_proposal">ፕሮፖዛል</string>
+    <string name="notifications_type_booking_confirmed">ቀጠሮ ተረጋግጧል</string>
+    <string name="notifications_type_booking_cancelled">ቀጠሮ ተሰርዟል</string>
+    <string name="notifications_type_booking_rescheduled">ቀጠሮ ተቀይሯል</string>
+    <string name="notifications_type_service_completed">አገልግሎት ተጠናቋል</string>
+    <string name="notifications_type_verification">ማረጋገጫ</string>
+    <string name="notifications_type_message">መልእክት</string>
+    <string name="notifications_type_support">የድጋፍ ጥያቄ</string>
+    <string name="notifications_type_posting_fee">የማስታወቂያ ክፍያ</string>
+    <string name="notifications_support_unavailable">የድጋፍ ጥያቄ ዝርዝሮች ገና አይገኙም።</string>
 </resources>

@@ -8,5 +8,5 @@
     <string name="profile_photo_camera">ፎቶ ያንሱ</string>
     <string name="profile_photo_remove">ፎቶ ያስወግዱ</string>
     <string name="profile_photo_skip">ለአሁን ይዝለሉ</string>
-    <string name="profile_photo_format">እስከ5 MB የሆነ PNG ወይም JPG። ጥሩ ብርሃንና ግልጽ ፊት ያለበት ፎቶ ይመከራል።</string>
+    <string name="profile_photo_format">PNG ወይም JPG (ትልቅ ከሆነ በራስ-ሰር ይጨመቃል)። ጥሩ ብርሃንና ግልጽ ፊት ያለበት ፎቶ ይመከራል።</string>
 </resources>
