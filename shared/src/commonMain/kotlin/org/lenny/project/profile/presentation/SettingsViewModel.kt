@@ -17,6 +17,7 @@ import org.lenny.project.messaging.domain.MessagingRepository
 import org.lenny.project.messaging.domain.MessagingResult
 import org.lenny.project.messaging.domain.UserBlock
 import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.navigation.session.resolveActiveRole
 import org.lenny.project.profile.domain.ProfileAccountRepository
 import org.lenny.project.profile.domain.ProfilePreferences
 import org.lenny.project.profile.domain.ProfileRequestException
@@ -71,9 +72,9 @@ class SettingsViewModel(
     private val state = MutableStateFlow(
         SettingsUiState(
             showMarketplaceModeSwitch = session.currentUser.value?.canSwitchModes == true,
-            isCustomerMode = session.currentUser.value?.marketplaceMode?.let { it == AccountRole.CUSTOMER } ?: (cachedAppPreferences?.value
-                ?.takeIf { it.accountId == accountId }
-                ?.selectedRole == AccountRole.CUSTOMER)
+            isCustomerMode = session.currentUser.value?.resolveActiveRole(
+                cachedAppPreferences?.value?.takeIf { it.accountId == accountId }?.selectedRole
+            ) == AccountRole.CUSTOMER
         )
     )
     val uiState = state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), state.value)
@@ -90,12 +91,12 @@ class SettingsViewModel(
         loadPreferences()
         viewModelScope.launch {
             session.currentUser.collect { user ->
-                val isProvider = user?.canSwitchModes == true
                 state.update {
-                    it.copy(showMarketplaceModeSwitch = isProvider,
-                        isCustomerMode = if (!it.isSwitchingMarketplaceMode && user?.marketplaceMode != null) {
-                            user.marketplaceMode == AccountRole.CUSTOMER
-                        } else it.isCustomerMode)
+                    it.copy(
+                        showMarketplaceModeSwitch = user?.canSwitchModes == true,
+                        isCustomerMode = if (it.isSwitchingMarketplaceMode) it.isCustomerMode else
+                            user?.resolveActiveRole(cachedAppPreferences?.value?.selectedRole) == AccountRole.CUSTOMER
+                    )
                 }
             }
         }
