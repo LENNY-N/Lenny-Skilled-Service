@@ -20,6 +20,7 @@ import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.core.db.CategoryDao
+import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.jobs.data.dto.*
 import org.lenny.project.jobs.domain.model.*
 import org.lenny.project.jobs.domain.repository.JobsRepository
@@ -32,6 +33,7 @@ internal class JobsRepositoryImpl(
     private val submittedProposalsStore: SubmittedProposalsStore = InMemorySubmittedProposalsStore(),
     private val submittedFeedbackStore: SubmittedFeedbackStore = InMemorySubmittedFeedbackStore()
 ) : JobsRepository {
+    private var cachedWeeklyCategoryIds: Set<String>? = null
     override suspend fun getProviderBookings(): List<JobRequest> {
         val invitations = invitationIdsByRequest()
         return allPages<ProviderBookingResponse>(service::getProviderBookings)
@@ -112,7 +114,7 @@ internal class JobsRepositoryImpl(
             requestId = requestId,
             proposalId = proposalId,
             providerId = providerId,
-            status = status,
+            status = resolvedBookingStatus(status, cancelledAt, cancellationReason, statusHistory),
             agreedPrice = agreedPrice,
             currency = currency,
             description = description.ifBlank { request?.description.orEmpty() },
@@ -127,7 +129,10 @@ internal class JobsRepositoryImpl(
             expectedTimeline = proposal?.expectedTimeline.orEmpty(),
             specialInstructions = request?.specialInstructions.orEmpty(),
             cancellationReason = cancellationReason,
-            availableActions = parseAvailableActions(availableActions)
+            availableActions = parseAvailableActions(availableActions),
+            canProposeReschedule = canProposeReschedule,
+            reschedule = reschedule?.toDomain(),
+            sessions = sessions.mapIndexed { index, session -> session.toDomain(index + 1) }
         )
     }
 
@@ -142,8 +147,12 @@ internal class JobsRepositoryImpl(
             customerPhone = customerPhone,
             locationUrl = locationUrl,
             preferredDate = local.substringBefore('T'), timeWindow = local.substringAfter('T').take(5),
-            budgetMin = agreedPrice.toIntString(), budgetMax = agreedPrice.toIntString(), status = status,
-            availableActions = parseAvailableActions(availableActions)
+            budgetMin = agreedPrice.toIntString(), budgetMax = agreedPrice.toIntString(),
+            status = resolvedBookingStatus(status, cancelledAt, cancellationReason, statusHistory),
+            availableActions = parseAvailableActions(availableActions),
+            canProposeReschedule = canProposeReschedule,
+            reschedule = reschedule?.toDomain(),
+            sessions = sessions.mapIndexed { index, session -> session.toDomain(index + 1) }
         )
     }
 
@@ -226,19 +235,23 @@ internal class JobsRepositoryImpl(
             }
             invitationId != null -> {
                 val response = service.getProviderInvitationDetails(invitationId)
-                if (response.status.value == 404) null
+                if (response.status.value in setOf(403, 404)) {
+                    fetchProviderProposalsFromServer(includeWithdrawn = true)?.get(requestId)
+                        ?.toApplicationRequest()?.copy(kind = JobsTab.INVITED, invitationId = invitationId)
+                }
                 else response.checked().body<ProviderInvitationResponse>().toDomain()
                     .takeIf { it.id == requestId }
             }
-            else -> allPages<ProviderJobResponse>(service::getMatchedJobs)
-                .firstOrNull { it.id == requestId }?.toDomain()
-                ?: try {
-                    getProviderBookings().firstOrNull { it.id == requestId }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    null
+            else -> {
+                val response = service.getProviderJob(requestId)
+                if (response.status.value !in setOf(403, 404)) {
+                    response.checked().body<ProviderJobResponse>().toDomain()
+                } else {
+                    val proposal = fetchProviderProposalsFromServer(includeWithdrawn = true)?.get(requestId)
+                    if (proposal != null) proposal.toApplicationRequest()
+                    else getProviderBookings().firstOrNull { it.id == requestId }
                 }
+            }
         }
 
     override suspend fun cancelRequest(requestId: String) {
@@ -427,7 +440,13 @@ internal class JobsRepositoryImpl(
 
     override suspend fun submitProposal(requestId: String, proposal: ProposalInput): JobProposal {
         val created = service.submitProposal(
-            requestId, ProposalRequest(proposal.proposedPrice, proposal.expectedTimeline, proposal.providerMessage)
+            requestId,
+            ProposalRequest(
+                proposedPrice = proposal.proposedPrice,
+                expectedTimeline = proposal.expectedTimeline,
+                providerMessage = proposal.providerMessage,
+                weeklyOccurrences = proposal.weeklyOccurrences
+            )
         ).checked().body<ProposalResponse>().toDomain(fallbackRequestId = requestId)
         submittedProposalsStore.saveProposal(currentAccountId(), requestId, created)
         return created
@@ -446,17 +465,43 @@ internal class JobsRepositoryImpl(
     }
 
     override suspend fun getSubmittedProposal(requestId: String): JobProposal? =
-        fetchProviderProposalsFromServer()?.get(requestId)
+        fetchProviderProposalsFromServer(includeWithdrawn = true)?.get(requestId)
             ?: submittedProposalsStore.getProposal(currentAccountId(), requestId)
 
     override suspend fun getSubmittedProposals(): Map<String, JobProposal> =
         fetchProviderProposalsFromServer()
             ?: submittedProposalsStore.getProposals(currentAccountId())
 
-    private suspend fun fetchProviderProposalsFromServer(): Map<String, JobProposal>? = try {
+    override suspend fun getProviderApplications(knownRequests: List<JobRequest>): List<JobRequest> {
+        val knownById = knownRequests.associateBy { it.id }
+        return loadProviderProposals().values.map { proposal ->
+            val request = knownById[proposal.requestId] ?: run {
+                val response = service.getProviderJob(proposal.requestId)
+                if (response.status.value in setOf(403, 404)) proposal.toApplicationRequest()
+                else response.checked().body<ProviderJobResponse>().toDomain()
+            }
+            request.copy(myProposalId = proposal.id, myProposalStatus = proposal.status)
+        }
+    }
+
+    // Closed requests may no longer expose job details. Keep the real application
+    // visible, using the UI's existing empty-field labels rather than invented job data.
+    private fun JobProposal.toApplicationRequest() = JobRequest(
+        id = requestId,
+        kind = JobsTab.POSTED,
+        customerId = "",
+        customerName = "",
+        title = "",
+        category = "",
+        myProposalId = id,
+        myProposalStatus = status,
+        postedAt = createdAt
+    )
+
+    private suspend fun loadProviderProposals(): Map<String, JobProposal> {
         val items = allPages<ProposalResponse>(service::getProviderProposals)
             .map { it.toDomain() }
-            .filter { it.requestId.isNotBlank() && it.status != "WITHDRAWN" }
+            .filter { it.requestId.isNotBlank() }
         val byRequest = linkedMapOf<String, JobProposal>()
         for (proposal in items) {
             val existing = byRequest[proposal.requestId]
@@ -464,8 +509,12 @@ internal class JobsRepositoryImpl(
                 byRequest[proposal.requestId] = proposal
             }
         }
-        submittedProposalsStore.replaceProposals(currentAccountId(), byRequest)
-        byRequest
+        submittedProposalsStore.replaceProposals(currentAccountId(), byRequest.filterValues { it.status != "WITHDRAWN" })
+        return byRequest
+    }
+
+    private suspend fun fetchProviderProposalsFromServer(includeWithdrawn: Boolean = false): Map<String, JobProposal>? = try {
+        loadProviderProposals().filterValues { includeWithdrawn || it.status != "WITHDRAWN" }
     } catch (error: CancellationException) {
         throw error
     } catch (_: Exception) {
@@ -491,7 +540,8 @@ internal class JobsRepositoryImpl(
         status = status,
         createdAt = createdAt,
         requestId = requestId.ifBlank { fallbackRequestId },
-        conditions = conditions
+        conditions = conditions,
+        weeklyOccurrences = weeklyOccurrences.coerceAtLeast(1)
     )
 
     override suspend fun acceptProposal(proposalId: String, window: BookingWindow): BookingWindow {
@@ -584,6 +634,80 @@ internal class JobsRepositoryImpl(
         service.cancelProviderBooking(bookingId, reason, actionPath)
     }
 
+    override suspend fun proposeCustomerBookingReschedule(
+        bookingId: String,
+        scheduledStart: String,
+        reason: String?
+    ): Result<CustomerBooking> = try {
+        val normalizedReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+        val response = service.proposeCustomerBookingReschedule(
+            bookingId = bookingId,
+            request = ProposeBookingRescheduleRequest(
+                scheduledStart = scheduledStart,
+                reason = normalizedReason
+            )
+        ).checked().body<CustomerBookingResponse>()
+        Result.success(response.toDomain())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    override suspend fun respondToCustomerBookingReschedule(
+        bookingId: String,
+        rescheduleId: String,
+        decision: org.lenny.project.jobs.domain.model.RescheduleDecision
+    ): Result<CustomerBooking> = try {
+        val response = service.respondToCustomerBookingReschedule(
+            bookingId = bookingId,
+            rescheduleId = rescheduleId,
+            request = RespondToBookingRescheduleRequest(decision.name)
+        ).checked().body<CustomerBookingResponse>()
+        Result.success(response.toDomain())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    override suspend fun proposeProviderBookingReschedule(
+        bookingId: String,
+        scheduledStart: String,
+        reason: String?
+    ): Result<JobRequest> = try {
+        val normalizedReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+        val response = service.proposeProviderBookingReschedule(
+            bookingId = bookingId,
+            request = ProposeBookingRescheduleRequest(
+                scheduledStart = scheduledStart,
+                reason = normalizedReason
+            )
+        ).checked().body<ProviderBookingResponse>()
+        Result.success(response.toDomain())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    override suspend fun respondToProviderBookingReschedule(
+        bookingId: String,
+        rescheduleId: String,
+        decision: org.lenny.project.jobs.domain.model.RescheduleDecision
+    ): Result<JobRequest> = try {
+        val response = service.respondToProviderBookingReschedule(
+            bookingId = bookingId,
+            rescheduleId = rescheduleId,
+            request = RespondToBookingRescheduleRequest(decision.name)
+        ).checked().body<ProviderBookingResponse>()
+        Result.success(response.toDomain())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
     private suspend inline fun performBookingAction(
         call: () -> HttpResponse
     ): Result<BookingActionResult> = try {
@@ -616,6 +740,66 @@ internal class JobsRepositoryImpl(
             }
             Result.failure(error)
         }
+    }
+
+    override suspend fun isWeeklyBookingCategory(categoryId: String, categoryName: String): Boolean {
+        val normalizedId = categoryId.trim()
+        val normalizedName = categoryName.trim().lowercase()
+        if (normalizedName == "house cleaning" || normalizedName == "tutoring") return true
+        if (normalizedId.isBlank()) return false
+
+        val eligibleIds = cachedWeeklyCategoryIds ?: loadWeeklyEligibleCategoryIds()?.also {
+            cachedWeeklyCategoryIds = it
+        }
+        if (eligibleIds != null) return normalizedId in eligibleIds
+
+        val daoName = categoryName(normalizedId).trim().lowercase()
+        return daoName == "house cleaning" || daoName == "tutoring"
+    }
+
+    private suspend fun loadWeeklyEligibleCategoryIds(): Set<String>? = try {
+        val response = service.getCategories()
+        if (!response.status.isSuccess()) return null
+        val categories = response.body<List<CategoryResponse>>()
+        val eligibleParentNames = setOf("house cleaning", "tutoring")
+        val allById = linkedMapOf<String, CategoryResponse>()
+        fun collect(items: List<CategoryResponse>) {
+            for (item in items) {
+                allById[item.id] = item
+                if (item.subcategories.isNotEmpty()) collect(item.subcategories)
+            }
+        }
+        collect(categories)
+
+        val rootIds = allById.values
+            .filter { it.name.en.trim().lowercase() in eligibleParentNames }
+            .map { it.id }
+            .toMutableSet()
+
+        fun isUnderEligibleRoot(category: CategoryResponse): Boolean {
+            if (category.id in rootIds) return true
+            var parentId = category.parentId
+            val visited = hashSetOf(category.id)
+            while (!parentId.isNullOrBlank() && visited.add(parentId)) {
+                if (parentId in rootIds) return true
+                parentId = allById[parentId]?.parentId
+            }
+            return false
+        }
+
+        val eligible = hashSetOf<String>()
+        fun addSubtree(category: CategoryResponse) {
+            eligible += category.id
+            category.subcategories.forEach(::addSubtree)
+        }
+        for (item in allById.values) {
+            if (isUnderEligibleRoot(item)) addSubtree(item)
+        }
+        eligible
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
     }
 
     private suspend fun categoryName(categoryId: String): String =

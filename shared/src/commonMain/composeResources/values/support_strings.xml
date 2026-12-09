@@ -1,13 +1,24 @@
 <resources>
     <string name="support_center_title">Support Center</string>
+    <string name="support_booking_selected">Related booking</string>
+    <string name="support_booking_details_unavailable">Booking details are currently unavailable. Pull to refresh to try again.</string>
+    <string name="support_booking_status">Status: %1$s</string>
+    <string name="support_booking_status_unavailable">Status unavailable</string>
+    <string name="support_detail_response_title">Support response</string>
+    <string name="support_detail_response_pending">No support response has been shared yet. Pull to refresh to check for updates.</string>
+    <string name="support_booking_none">No related booking</string>
+    <string name="support_description_count">%1$d/%2$d</string>
+    <string name="support_detail_related_request">Related Job Request</string>
+    <string name="support_error_forbidden">You do not have access to this support request.</string>
+    <string name="support_error_validation">Check your description and related booking, then try again.</string>
     <string name="support_new_request">New Request</string>
     <string name="support_filter_all">All</string>
     <string name="support_filter_active">Active</string>
     <string name="support_filter_needs_info">Needs Info</string>
     <string name="support_filter_resolved">Resolved</string>
 
-    <string name="support_empty_title">No support requests yet</string>
-    <string name="support_empty_subtitle">Need help with your account or a booking? Submit a request and our support team will respond here.</string>
+    <string name="support_empty_title">No requests submitted</string>
+    <string name="support_empty_subtitle">Need help with your account or a booking? Submit a request and track its status here.</string>
     <string name="support_empty_filtered_subtitle">No support requests match this filter.</string>
     <string name="support_create_cta">Create Support Request</string>
 
@@ -17,8 +28,8 @@
     <string name="support_status_resolved">Resolved</string>
     <string name="support_status_closed">Closed</string>
 
-    <string name="support_type_general">General</string>
-    <string name="support_type_booking">Booking</string>
+    <string name="support_type_general">General Support</string>
+    <string name="support_type_booking">Booking Dispute</string>
     <string name="support_badge_action_needed">Action needed</string>
     <string name="support_badge_admin_replied">Admin replied</string>
 
@@ -32,7 +43,7 @@
     <string name="support_create_title">New Support Request</string>
     <string name="support_create_type_label">Request Type</string>
     <string name="support_create_category_label">Category</string>
-    <string name="support_create_booking_label">Related Booking</string>
+    <string name="support_create_booking_label">Related Booking (optional)</string>
     <string name="support_create_booking_placeholder">Select a booking</string>
     <string name="support_create_booking_empty">No bookings found for your account.</string>
     <string name="support_create_subject_label">Subject</string>
@@ -45,6 +56,7 @@
     <string name="support_remove_attachment">Remove attachment</string>
     <string name="support_submit_button">Submit Request</string>
     <string name="support_submitting">Submitting…</string>
+    <string name="support_submit_unavailable">Unable to submit your request right now. Please try again later.</string>
 
     <string name="support_validation_subject">Please enter a subject for your request.</string>
     <string name="support_validation_description">Please provide a description of your issue.</string>

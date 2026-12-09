@@ -61,9 +61,9 @@ fun ProviderProfileCard(
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 // Profile image + verification badge
-                Box(
-                    modifier = Modifier.size(104.dp)
-                ) {
+//                Box(
+//                    modifier = Modifier.size(104.dp)
+//                ) {
                     ProviderAvatar(
                         provider = provider,
                         modifier = Modifier.size(100.dp).clip(CircleShape).background(softSurface),
@@ -71,24 +71,24 @@ fun ProviderProfileCard(
                         showInitial = true
                     )
 
-                    if (provider.isVerified) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(Res.drawable.right_icon),
-                                contentDescription = stringResource(Res.string.jobs_verified_provider),
-                                tint = primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                }
+//                    if (provider.isVerified) {
+//                        Box(
+//                            modifier = Modifier
+//                                .align(Alignment.BottomEnd)
+//                                .size(22.dp)
+//                                .clip(CircleShape)
+//                                .background(Color.White),
+//                            contentAlignment = Alignment.Center
+//                        ) {
+//                            Icon(
+//                                painter = painterResource(Res.drawable.right_icon),
+//                                contentDescription = stringResource(Res.string.jobs_verified_provider),
+//                                tint = primary,
+//                                modifier = Modifier.size(22.dp)
+//                            )
+//                        }
+//                    }
+//                }
 
                 // Name, verification, trade
                 Column(

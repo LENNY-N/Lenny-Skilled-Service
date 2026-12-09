@@ -17,6 +17,8 @@ import org.lenny.project.jobs.domain.model.JobProposal
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.jobs.domain.model.MAX_WEEKLY_OCCURRENCES
+import org.lenny.project.jobs.domain.model.MIN_WEEKLY_OCCURRENCES
 import org.lenny.project.jobs.domain.model.MarketplaceApiException
 import org.lenny.project.jobs.domain.model.ProposalInput
 import org.lenny.project.jobs.domain.model.bookingWindow
@@ -37,6 +39,9 @@ internal data class JobProposalsUiState(
     val isSubmitting: Boolean = false,
     val loadFailed: Boolean = false,
     val error: ProposalError? = null,
+    val errorDetail: String? = null,
+    val isWeeklyEligible: Boolean = false,
+    val weeklyOccurrences: Int = 1,
     val price: String = "",
     val timeline: String = "",
     val message: String = "",
@@ -56,6 +61,7 @@ internal enum class ProposalError {
 internal sealed interface JobProposalsUiEvent {
     data class Load(val requestId: String, val role: JobsRole, val invitationId: String? = null) : JobProposalsUiEvent
     data object Refresh : JobProposalsUiEvent
+    data class WeeklyOccurrencesChanged(val count: Int) : JobProposalsUiEvent
     data class PriceChanged(val value: String) : JobProposalsUiEvent
     data class TimelineChanged(val value: String) : JobProposalsUiEvent
     data class MessageChanged(val value: String) : JobProposalsUiEvent
@@ -94,6 +100,13 @@ internal class JobProposalsViewModel(
                 load(event)
             }
             JobProposalsUiEvent.Refresh -> target?.let(::load)
+            is JobProposalsUiEvent.WeeklyOccurrencesChanged -> state.update {
+                it.copy(
+                    weeklyOccurrences = event.count.coerceIn(MIN_WEEKLY_OCCURRENCES, MAX_WEEKLY_OCCURRENCES),
+                    error = null,
+                    errorDetail = null
+                )
+            }
             is JobProposalsUiEvent.PriceChanged -> state.update { it.copy(price = event.value) }
             is JobProposalsUiEvent.TimelineChanged -> state.update { it.copy(timeline = event.value) }
             is JobProposalsUiEvent.MessageChanged -> state.update { it.copy(message = event.value) }
@@ -184,11 +197,15 @@ internal class JobProposalsViewModel(
                                 canAccept = proposal.status in setOf("PENDING", "SUBMITTED") &&
                                     req.acceptsProposals,
                                 isOpenForProposals = req.status == "OPEN",
-                                requestId = ownerRequestId
+                                requestId = ownerRequestId,
+                                weeklyOccurrences = proposal.weeklyOccurrences.coerceAtLeast(1)
                             )
                         }
                     }.distinctBy { it.id }
                 } else emptyList()
+                val isWeeklyEligible = if (job != null) {
+                    repository.isWeeklyBookingCategory(job.categoryId, job.category)
+                } else false
                 val preferredTimes = job?.timeWindow?.let(::parsePreferredTimeWindow)
                 state.update {
                     it.copy(
@@ -197,6 +214,8 @@ internal class JobProposalsViewModel(
                         submittedProposal = submittedProposal,
                         submittedWithoutLocalDetails = hasSubmittedConflict,
                         isLoading = false,
+                        isWeeklyEligible = isWeeklyEligible,
+                        weeklyOccurrences = if (isWeeklyEligible) it.weeklyOccurrences.coerceIn(MIN_WEEKLY_OCCURRENCES, MAX_WEEKLY_OCCURRENCES) else 1,
                         date = it.date.ifBlank { job?.preferredDate.orEmpty() },
                         start = it.start.ifBlank { preferredTimes?.first.orEmpty() },
                         end = it.end.ifBlank { preferredTimes?.second.orEmpty() }
@@ -220,8 +239,11 @@ internal class JobProposalsViewModel(
         val job = current.job ?: return
         if (!job.acceptsProposals || current.submittedProposal != null || current.submittedWithoutLocalDetails) return
         val price = current.price.trim().toDoubleOrNull()
-        if (price == null || !price.isFinite() || price <= 0 || current.timeline.isBlank() || current.message.isBlank()) {
-            state.update { it.copy(error = ProposalError.INVALID_PROPOSAL) }
+        val occurrences = current.weeklyOccurrences
+        if (price == null || !price.isFinite() || price <= 0 || current.timeline.isBlank() || current.message.isBlank() ||
+            (current.isWeeklyEligible && occurrences !in MIN_WEEKLY_OCCURRENCES..MAX_WEEKLY_OCCURRENCES)
+        ) {
+            state.update { it.copy(error = ProposalError.INVALID_PROPOSAL, errorDetail = null) }
             return
         }
         mutate(onConflict = {
@@ -230,7 +252,12 @@ internal class JobProposalsViewModel(
         }) {
             val created = repository.submitProposal(
                 request.requestId,
-                ProposalInput(price, current.timeline.trim(), current.message.trim())
+                ProposalInput(
+                    proposedPrice = price,
+                    expectedTimeline = current.timeline.trim(),
+                    providerMessage = current.message.trim(),
+                    weeklyOccurrences = if (current.isWeeklyEligible) occurrences else null
+                )
             )
             state.update { it.copy(submittedProposal = created, submittedWithoutLocalDetails = false) }
             JobProposalsEffect.Submitted
@@ -241,7 +268,7 @@ internal class JobProposalsViewModel(
         val current = state.value
         val request = target?.takeIf { it.role == JobsRole.PROVIDER } ?: return
         val proposal = current.submittedProposal ?: return
-        if (proposal.status !in setOf("PENDING", "SUBMITTED")) return
+        if (current.job?.acceptsProposals != true || proposal.status !in setOf("PENDING", "SUBMITTED")) return
         mutate {
             repository.withdrawProposal(proposal.id, request.requestId)
             state.update { it.copy(submittedProposal = null, submittedWithoutLocalDetails = false) }
@@ -295,7 +322,7 @@ internal class JobProposalsViewModel(
         action: suspend () -> JobProposalsEffect
     ) {
         if (state.value.isSubmitting || completed) return
-        state.update { it.copy(isSubmitting = true, error = null) }
+        state.update { it.copy(isSubmitting = true, error = null, errorDetail = null) }
         viewModelScope.launch {
             try {
                 val effect = action()
@@ -314,7 +341,12 @@ internal class JobProposalsViewModel(
                 if (reason == ProposalError.CONFLICT) {
                     onConflict?.invoke()
                 }
-                state.update { it.copy(error = reason) }
+                state.update {
+                    it.copy(
+                        error = reason,
+                        errorDetail = apiError?.detail?.trim()?.takeIf(String::isNotEmpty)
+                    )
+                }
                 if (reason == ProposalError.CONFLICT) target?.let(::load)
             } finally {
                 state.update { it.copy(isSubmitting = false) }

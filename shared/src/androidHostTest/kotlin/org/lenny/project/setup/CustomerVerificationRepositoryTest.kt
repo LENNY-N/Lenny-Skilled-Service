@@ -234,6 +234,8 @@ class CustomerVerificationRepositoryTest {
         try {
             file.writeBytes(byteArrayOf(1, 2, 3))
             advanceUntilIdle()
+            model.onEvent(CustomerProfileSetupUiEvent.DateOfBirthChanged("1995-04-12"))
+            model.onEvent(CustomerProfileSetupUiEvent.GenderChanged(org.lenny.project.setup.components.Gender.FEMALE))
             model.onEvent(CustomerProfileSetupUiEvent.PhotoChanged(PlatformFile(file)))
             model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
             model.uiState.first { !it.isSubmitting }

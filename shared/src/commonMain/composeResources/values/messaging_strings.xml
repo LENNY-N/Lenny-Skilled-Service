@@ -34,7 +34,8 @@
     <string name="messages_cancel">Cancel</string>
     <string name="messages_confirm">Confirm</string>
     <string name="messages_blocked_badge">Blocked</string>
-    <string name="messages_blocked_notice">Messaging is unavailable because a user is blocked.</string>
+    <string name="messages_blocked_notice">You have been blocked.</string>
+    <string name="messages_blocked_cant_view_notice">You have been blocked. You can’t view or send messages.</string>
     <string name="messages_blocked_by_me_notice">You blocked this user.</string>
     <string name="messages_contact_info_rejected">Phone numbers, emails, and links can’t be shared before booking confirmation.</string>
     <string name="messages_action_failed">Couldn’t update conversation. Please try again.</string>

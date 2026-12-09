@@ -27,7 +27,9 @@ data class UserDto(
     val profilePhoto: ProfileImageData? = null,
     val profilePhotoBytes: ProfileImageData? = null,
     val avatar: ProfileImageData? = null,
-    val contactVerification: ContactVerificationDto? = null
+    val contactVerification: ContactVerificationDto? = null,
+    val marketplaceMode: String? = null,
+    val canSwitchMarketplaceMode: Boolean? = null
 ) {
     fun resolvePhotoBytes(): ByteArray? =
         profilePhoto?.bytes ?: profilePhotoBytes?.bytes ?: avatar?.bytes ?: profilePhotoUrl?.bytes

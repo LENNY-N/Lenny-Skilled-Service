@@ -62,7 +62,7 @@ fun ProviderInvitationCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.size(54.dp)) {
+//                Box(modifier = Modifier.size(54.dp)) {
                     val avatarModifier = Modifier.size(50.dp).clip(CircleShape).background(tealTint)
                     if (profilePhoto != null) {
                         Image(
@@ -80,24 +80,24 @@ fun ProviderInvitationCard(
                         )
                     }
 
-                    if (provider.isVerified) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(23.dp)
-                                .clip(CircleShape)
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(Res.drawable.right_icon),
-                                contentDescription = stringResource(Res.string.jobs_verified_provider),
-                                tint = primary,
-                                modifier = Modifier.size(23.dp)
-                            )
-                        }
-                    }
-                }
+//                    if (provider.isVerified) {
+//                        Box(
+//                            modifier = Modifier
+//                                .align(Alignment.BottomEnd)
+//                                .size(23.dp)
+//                                .clip(CircleShape)
+//                                .background(Color.White),
+//                            contentAlignment = Alignment.Center
+//                        ) {
+//                            Icon(
+//                                painter = painterResource(Res.drawable.right_icon),
+//                                contentDescription = stringResource(Res.string.jobs_verified_provider),
+//                                tint = primary,
+//                                modifier = Modifier.size(23.dp)
+//                            )
+//                        }
+//                    }
+//                }
 
                 Column {
                     Text(
@@ -132,7 +132,7 @@ fun ProviderInvitationCard(
                             fontSize = 10.sp,
                             color = secondaryText,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+//                            overflow = TextOverflow.Ellipsis
                         )
 
                         Text(

@@ -17,7 +17,8 @@ enum class BlockReasonCategory {
 data class UserBlock(
     val blockedAccountId: String,
     val reasonCategory: BlockReasonCategory,
-    val createdAt: Instant
+    val createdAt: Instant,
+    val blockedAccountName: String? = null
 )
 
 data class Conversation(
@@ -84,6 +85,7 @@ sealed interface MessagingResult<out T> {
 sealed interface MessagingError {
     data object Unauthenticated : MessagingError
     data object Forbidden : MessagingError
+    data object UserBlocked : MessagingError
     data object NotFound : MessagingError
     data object ContactInfoNotAllowed : MessagingError
     data object IdempotencyConflict : MessagingError

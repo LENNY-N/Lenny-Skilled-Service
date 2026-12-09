@@ -15,20 +15,28 @@ import org.lenny.project.customers.presentation.CustomerProfileUiState
 import org.lenny.project.jobs.components.BookingReportUiState
 import org.lenny.project.jobs.components.FeedbackErrorReason
 import org.lenny.project.jobs.components.MAX_REPORT_DESCRIPTION_LENGTH
+import org.lenny.project.jobs.components.MAX_RESCHEDULE_REASON_LENGTH
 import org.lenny.project.jobs.components.ReportErrorReason
+import org.lenny.project.jobs.components.RescheduleErrorReason
+import org.lenny.project.jobs.components.RescheduleUiState
+import org.lenny.project.jobs.components.buildAddisScheduledStartIso
 import org.lenny.project.jobs.components.toFeedbackErrorReason
+import org.lenny.project.jobs.components.toRescheduleError
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.CustomerJobsTab
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsFeed
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.model.ReportEntityType
+import org.lenny.project.jobs.domain.model.RescheduleDecision
 import org.lenny.project.jobs.domain.model.canCancelPosting
 import org.lenny.project.providers.domain.repository.ProviderNotFoundException
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.jobs.domain.model.isPendingInvitation
 import org.lenny.project.jobs.domain.model.JobsTab
 import org.lenny.project.jobs.domain.repository.JobsRepository
+import org.lenny.project.messaging.domain.MessagingRepository
+import org.lenny.project.messaging.domain.MessagingResult
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JobsViewModel(
@@ -37,7 +45,8 @@ class JobsViewModel(
     accountId: String,
     private val detail: JobsDetailTarget? = null,
     private val providersRepository: ProvidersRepository? = null,
-    private val customersRepository: ProviderCustomersRepository? = null
+    private val customersRepository: ProviderCustomersRepository? = null,
+    private val messagingRepository: MessagingRepository? = null
 ) : ViewModel() {
     private val providerTab = MutableStateFlow(org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING)
     private val customerTab = MutableStateFlow(CustomerJobsTab.ACTIVE)
@@ -58,7 +67,18 @@ class JobsViewModel(
             else flow { emit(JobsFeed(listOfNotNull(if (detail.bookingId != null) repository.getProviderBooking(detail.bookingId)
                 else repository.getRequest(detail.requestId, role, detail.invitationId)))) }
             emitAll(source.map { feed ->
-                val jobs = feed.jobs
+                var applicationsFailed = false
+                val jobs = if (role == JobsRole.PROVIDER && detail == null && accountId.isNotBlank()) {
+                    try {
+                        val applications = repository.getProviderApplications(feed.jobs)
+                        (feed.jobs + applications).associateBy { it.id }.values.toList()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        applicationsFailed = true
+                        feed.jobs
+                    }
+                } else feed.jobs
                 var bookingsFailed = false
                 val bookings = if (detail == null && accountId.isNotBlank()) try {
                     when (role) {
@@ -91,6 +111,11 @@ class JobsViewModel(
                     }
                 }
                 val submitted = if (role == JobsRole.PROVIDER) repository.getSubmittedProposals() else emptyMap()
+                val resolvedJobs = if (role == JobsRole.PROVIDER) jobs.map { job ->
+                    submitted[job.id]?.let { proposal ->
+                        job.copy(myProposalId = proposal.id, myProposalStatus = proposal.status)
+                    } ?: job
+                } else jobs
                 val submittedIds = if (role == JobsRole.PROVIDER) {
                     submitted.keys + repository.getSubmittedConflictRequestIds()
                 } else emptySet()
@@ -100,6 +125,13 @@ class JobsViewModel(
                 val alreadyReviewed = detail?.bookingId?.let { id ->
                     role == JobsRole.PROVIDER && repository.hasSubmittedCustomerFeedback(id)
                 } == true
+                val blockedIds = if (detail == null && accountId.isNotBlank()) {
+                    (messagingRepository?.getBlockedUsers() as? MessagingResult.Success)
+                        ?.data
+                        ?.map { it.blockedAccountId }
+                        ?.toSet()
+                        .orEmpty()
+                } else emptySet()
                 hasLoadedOnce = true
                 updateState.update {
                     it.copy(
@@ -111,10 +143,12 @@ class JobsViewModel(
                         }
                     )
                 }
-                JobsUiState(jobs = jobs, bookings = bookings, bookingsFailed = bookingsFailed,
+                JobsUiState(jobs = resolvedJobs, bookings = bookings, bookingsFailed = bookingsFailed,
+                    applicationsFailed = applicationsFailed,
                     verificationRequirement = feed.verificationRequirement,
                     isLoading = false, providers = profiles, providerFailures = failures,
                     missingProviders = missing,
+                    blockedAccountIds = blockedIds,
                     submittedProposals = submitted, submittedRequestIds = submittedIds).also {
                     lastLoadedState = it
                 }
@@ -137,7 +171,8 @@ class JobsViewModel(
             images = update.images,
             customers = update.customers,
             customerFeedback = update.customerFeedback,
-            report = update.report
+            report = update.report,
+            reschedule = update.reschedule
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), JobsUiState())
 
@@ -211,6 +246,80 @@ class JobsViewModel(
             JobsUiEvent.DismissReportConfirmation -> updateState.update {
                 it.copy(report = it.report.copy(showSubmittedConfirmation = false))
             }
+            is JobsUiEvent.OpenReschedule -> updateState.update {
+                if (it.isUpdating) it
+                else it.copy(
+                    reschedule = RescheduleUiState(
+                        isSheetOpen = true,
+                        selectedDate = event.initialDate.ifBlank { addisDate() },
+                        selectedTime = event.initialTime.take(5)
+                    )
+                )
+            }
+            JobsUiEvent.DismissReschedule -> updateState.update {
+                if (it.reschedule.isSubmitting) it
+                else it.copy(reschedule = it.reschedule.copy(isSheetOpen = false, errorReason = null, serverErrorDetail = null))
+            }
+            is JobsUiEvent.UpdateRescheduleDate -> updateState.update {
+                it.copy(reschedule = it.reschedule.copy(selectedDate = event.date, errorReason = null, serverErrorDetail = null))
+            }
+            is JobsUiEvent.UpdateRescheduleTime -> updateState.update {
+                it.copy(reschedule = it.reschedule.copy(selectedTime = event.time, errorReason = null, serverErrorDetail = null))
+            }
+            is JobsUiEvent.UpdateRescheduleReason -> updateState.update {
+                it.copy(reschedule = it.reschedule.copy(reason = event.reason, errorReason = null, serverErrorDetail = null))
+            }
+            is JobsUiEvent.SubmitReschedule -> submitReschedule(event.bookingId)
+            is JobsUiEvent.RespondToReschedule -> updateRequest {
+                repository.respondToProviderBookingReschedule(event.bookingId, event.rescheduleId, event.decision).getOrThrow()
+            }
+        }
+    }
+
+    private fun submitReschedule(bookingId: String) {
+        val current = updateState.value.reschedule
+        if (current.isSubmitting) return
+        val scheduledStartIso = buildAddisScheduledStartIso(current.selectedDate, current.selectedTime)
+        if (scheduledStartIso == null) {
+            updateState.update {
+                it.copy(reschedule = it.reschedule.copy(errorReason = RescheduleErrorReason.INVALID_DATE_TIME, serverErrorDetail = null))
+            }
+            return
+        }
+        val trimmedReason = current.reason.trim()
+        if (trimmedReason.length > MAX_RESCHEDULE_REASON_LENGTH) {
+            updateState.update {
+                it.copy(reschedule = it.reschedule.copy(errorReason = RescheduleErrorReason.REASON_TOO_LONG, serverErrorDetail = null))
+            }
+            return
+        }
+        viewModelScope.launch {
+            updateState.update {
+                it.copy(reschedule = it.reschedule.copy(isSubmitting = true, errorReason = null, serverErrorDetail = null))
+            }
+            val result = repository.proposeProviderBookingReschedule(
+                bookingId = bookingId,
+                scheduledStart = scheduledStartIso,
+                reason = trimmedReason.takeIf { it.isNotEmpty() }
+            )
+            result.fold(
+                onSuccess = {
+                    updateState.update { it.copy(reschedule = RescheduleUiState()) }
+                    retries.update { it + 1 }
+                },
+                onFailure = { error ->
+                    val (reason, detail) = error.toRescheduleError()
+                    updateState.update {
+                        it.copy(
+                            reschedule = it.reschedule.copy(
+                                isSubmitting = false,
+                                errorReason = reason,
+                                serverErrorDetail = detail
+                            )
+                        )
+                    }
+                }
+            )
         }
     }
 

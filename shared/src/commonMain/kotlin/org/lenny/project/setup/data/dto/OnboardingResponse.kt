@@ -21,5 +21,7 @@ data class OnboardingRequirementsDto(
     val fullNameProvided: Boolean,
     val serviceAreaSelected: Boolean,
     val preferredLanguageSelected: Boolean,
-    val requiredContactVerified: Boolean
+    val requiredContactVerified: Boolean,
+    val dateOfBirthProvided: Boolean = false,
+    val genderProvided: Boolean = false
 )

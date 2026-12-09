@@ -3,6 +3,7 @@ package org.lenny.project.jobs
 import org.jetbrains.compose.resources.stringResource
 import lenny.shared.generated.resources.jobs_browse_more_providers
 import lenny.shared.generated.resources.jobs_done
+import lenny.shared.generated.resources.home_tab_home
 import lenny.shared.generated.resources.jobs_invitation_sent
 import lenny.shared.generated.resources.jobs_job_begins_and_you_release_payment_on_completion
 import lenny.shared.generated.resources.jobs_job_posted
@@ -41,7 +42,8 @@ fun JobConfirmationScreen(
     jobTitle: String,
     isInvitation: Boolean = true,
     onTrackJob: () -> Unit,
-    onPostAnother: () -> Unit
+    onPostAnother: () -> Unit,
+    onHome: (() -> Unit)? = null
 ) {
     val heading = if (isInvitation) stringResource(Res.string.jobs_invitation_sent) else stringResource(Res.string.jobs_job_posted)
     val subHeading = if (isInvitation)
@@ -59,6 +61,19 @@ fun JobConfirmationScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
+        onHome?.let { navigateHome ->
+            TextButton(
+                onClick = navigateHome,
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text(
+                    text = stringResource(Res.string.home_tab_home),
+                    color = primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
         Spacer(Modifier.weight(1f))
 
         // Success icon

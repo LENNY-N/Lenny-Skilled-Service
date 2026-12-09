@@ -2,14 +2,13 @@ package org.lenny.project.auth.data.remote
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.authProviders
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
-import io.ktor.client.plugins.plugin
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -119,7 +118,9 @@ internal fun HttpClient.withSessionBearerAuth(
         }
     }
     configured.attributes.put(SessionAuthInstalled, Unit)
-    configured.plugin(HttpSend).intercept { request ->
+    // Reset before Auth attaches headers; HttpSend runs after the cached token is attached.
+    configured.requestPipeline.intercept(HttpRequestPipeline.Before) {
+        val request = context
         if (request.attributes.contains(RequiresSession)) {
             val current = sessionManager.snapshot() ?: error("No authenticated session")
             if (tracker.needsReset(current)) {
@@ -128,7 +129,6 @@ internal fun HttpClient.withSessionBearerAuth(
                     .forEach { it.clearToken() }
             }
         }
-        execute(request)
     }
     return configured
 }

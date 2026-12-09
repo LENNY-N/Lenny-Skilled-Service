@@ -14,6 +14,8 @@ data class CustomerProfileResponse(
     val serviceAreaId: String? = null,
     val serviceAreaName: String? = null,
     val preferredLanguage: String? = null,
+    val dateOfBirth: String? = null,
+    val gender: String? = null,
     val profilePhotoUrl: ProfileImageData? = null,
     val profilePhoto: ProfileImageData? = null,
     val profilePhotoBytes: ProfileImageData? = null,

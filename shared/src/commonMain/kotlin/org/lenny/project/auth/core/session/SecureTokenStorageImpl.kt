@@ -57,7 +57,9 @@ class SecureTokenStorageImpl(
             fullName = user.fullName,
             profilePhotoUrl = user.profilePhotoUrl,
             emailVerified = user.contactVerification.emailVerified,
-            phoneVerified = user.contactVerification.phoneVerified
+            phoneVerified = user.contactVerification.phoneVerified,
+            marketplaceMode = user.marketplaceMode?.name,
+            canSwitchMarketplaceMode = user.canSwitchMarketplaceMode
         )
 
         val sessionJson = Json.encodeToString(StoredSession.serializer(), storedSession)
@@ -112,6 +114,8 @@ class SecureTokenStorageImpl(
             phone = stored.phone,
             fullName = stored.fullName,
             profilePhotoUrl = stored.profilePhotoUrl,
+            marketplaceMode = AccountRole.entries.firstOrNull { it.name == stored.marketplaceMode },
+            canSwitchMarketplaceMode = stored.canSwitchMarketplaceMode,
             contactVerification = ContactVerification(
                 emailVerified = stored.emailVerified,
                 phoneVerified = stored.phoneVerified
@@ -176,5 +180,7 @@ private data class StoredUser(
     val fullName: String?,
     val profilePhotoUrl: String?,
     val emailVerified: Boolean,
-    val phoneVerified: Boolean
+    val phoneVerified: Boolean,
+    val marketplaceMode: String? = null,
+    val canSwitchMarketplaceMode: Boolean? = null
 )

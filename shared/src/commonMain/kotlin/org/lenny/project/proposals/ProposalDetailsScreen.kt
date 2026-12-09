@@ -21,6 +21,8 @@ import lenny.shared.generated.resources.proposals_submitted_value
 import lenny.shared.generated.resources.proposals_transparent_pricing_material_costs_are_confirmed_on_site_if_required
 import lenny.shared.generated.resources.proposals_verified_provider
 import lenny.shared.generated.resources.proposals_view_full_profile
+import lenny.shared.generated.resources.weekly_series_total_price_label
+import lenny.shared.generated.resources.weekly_session_count_many
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -380,7 +382,11 @@ fun ProposalDetailsScreen(
                                 // Price
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = stringResource(Res.string.proposals_proposed_price),
+                                        text = if (proposal.weeklyOccurrences > 1) {
+                                            stringResource(Res.string.weekly_series_total_price_label, proposal.weeklyOccurrences)
+                                        } else {
+                                            stringResource(Res.string.proposals_proposed_price)
+                                        },
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = secondaryText,
@@ -402,6 +408,17 @@ fun ProposalDetailsScreen(
                                             modifier = Modifier.align(
                                                 Alignment.Bottom
                                             )
+                                        )
+                                    }
+                                    if (proposal.weeklyOccurrences > 1) {
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.weekly_session_count_many,
+                                                proposal.weeklyOccurrences
+                                            ),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = primary
                                         )
                                     }
                                 }

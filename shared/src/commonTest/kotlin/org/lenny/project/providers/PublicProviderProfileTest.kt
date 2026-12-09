@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.jobs.domain.model.ProviderBookingHours
+import org.lenny.project.providers.components.resolveSkillLabels
 import org.lenny.project.providers.data.repository.ProvidersRepositoryImpl
 import org.lenny.project.providers.data.repository.publicPhotoUrl
 import org.lenny.project.providers.domain.model.upcomingAvailability
@@ -204,6 +205,75 @@ class PublicProviderProfileTest {
             assertEquals("", reviews[3].reviewerName)
             assertNull(reviews[3].reviewerPhotoUrl)
             assertEquals("", reviews[3].date)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test fun mapsSubcategoriesAndFiltersSkillsByCategoryId() = runTest {
+        val providerJson = """
+            {
+              "providerId":"provider-multi",
+              "name":"Multi Skill Provider",
+              "professionalDescription":"Tutor and Electrician",
+              "pricingSummary":"ETB 400",
+              "serviceArea":"Bole",
+              "experienceYears":5,
+              "available":true,
+              "verificationApproved":true,
+              "ratingCount":2,
+              "profileUpdatedAt":"2026-11-24T09:00:00Z",
+              "profilePhotoAvailable":false,
+              "skills":["Legacy Skill"],
+              "categories":[
+                {
+                  "id":"tutor",
+                  "name":{"en":"Tutoring","am":"አስጠኚ"},
+                  "active":true,
+                  "subcategories":[
+                    {"id":"math-tutor","name":{"en":"Math Tutoring","am":"ሂሳብ"},"active":true,"subcategories":[]},
+                    {"id":"inactive-sub","name":{"en":"Inactive","am":"Inactive"},"active":false,"subcategories":[]}
+                  ]
+                },
+                {"id":"physics-tutor","parentId":"tutor","name":{"en":"Physics Tutoring","am":"ፊዚክስ"},"active":true,"subcategories":[]},
+                {"id":"electrical","name":{"en":"Electrical","am":"ኤሌክትሪክ"},"active":true,"subcategories":[]},
+                {"id":"wiring","parentId":"electrical","name":{"en":"Home Wiring","am":"የቤት ሽቦ"},"active":true,"subcategories":[]}
+              ]
+            }
+        """.trimIndent()
+        val client = HttpClient(MockEngine {
+            respond(providerJson, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }) {
+            defaultRequest { url("https://example.test/") }
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repository = ProvidersRepositoryImpl(Service(client, TestSession()))
+            val provider = repository.getProvider("provider-multi").getOrThrow()
+
+            assertEquals(listOf("tutor", "electrical"), provider.mainCategories.map { it.id })
+            assertEquals(listOf("physics-tutor", "wiring", "math-tutor"), provider.subcategories.map { it.id })
+
+            assertEquals(
+                listOf("Physics Tutoring", "Math Tutoring"),
+                resolveSkillLabels(provider.subcategories, provider.tags, categoryId = "tutor", useAmharic = false)
+            )
+            assertEquals(
+                listOf("ፊዚክስ", "ሂሳብ"),
+                resolveSkillLabels(provider.subcategories, provider.tags, categoryId = "tutor", useAmharic = true)
+            )
+            assertEquals(
+                listOf("Home Wiring"),
+                resolveSkillLabels(provider.subcategories, provider.tags, categoryId = "electrical", useAmharic = false)
+            )
+            assertEquals(
+                listOf("Physics Tutoring", "Home Wiring", "Math Tutoring"),
+                resolveSkillLabels(provider.subcategories, provider.tags, categoryId = null, useAmharic = false)
+            )
+            assertEquals(
+                listOf("Legacy Skill"),
+                resolveSkillLabels(emptyList(), provider.tags, categoryId = "tutor", useAmharic = false)
+            )
         } finally {
             client.close()
         }

@@ -98,6 +98,27 @@ class SessionLifecycleTest {
         }
     }
 
+    @Test fun firstRequestAfterAccountSwitchUsesTheNewAccountsToken() = runTest {
+        val session = SessionManagerImpl(ObservableSessionStorage())
+        session.saveSession(user, oldSession)
+        val sentTokens = mutableListOf<String?>()
+        val client = client {
+            sentTokens += it.headers[HttpHeaders.Authorization]
+            respond("{}", HttpStatusCode.OK, jsonHeaders)
+        }
+        try {
+            val service = Service(client, session)
+            service.getMe()
+            session.clearSession()
+            session.saveSession(user.copy(id = "other-account"), AuthSession(
+                "Bearer", "other-access", "2099-01-01T00:00:00Z",
+                "other-refresh", "2099-01-01T00:00:00Z"
+            ))
+            service.getMe()
+            assertEquals(listOf<String?>("Bearer old-access", "Bearer other-access"), sentTokens)
+        } finally { client.close() }
+    }
+
     @Test fun publicLoginNeverReceivesTokensOrTriggersRefresh() = runTest {
         val session = SessionManagerImpl(ObservableSessionStorage())
         session.saveSession(user, oldSession)

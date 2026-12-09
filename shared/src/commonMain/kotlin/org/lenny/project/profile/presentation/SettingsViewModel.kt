@@ -20,6 +20,7 @@ import org.lenny.project.navigation.session.MainSessionStore
 import org.lenny.project.profile.domain.ProfileAccountRepository
 import org.lenny.project.profile.domain.ProfilePreferences
 import org.lenny.project.profile.domain.ProfileRequestException
+import org.lenny.project.providers.domain.repository.ProvidersRepository
 
 data class SettingsUiState(
     val preferences: ProfileSection<ProfilePreferences> = ProfileSection(),
@@ -62,16 +63,17 @@ class SettingsViewModel(
     session: SessionManager,
     private val languages: AppLanguageRepository? = null,
     store: MainSessionStore? = null,
-    private val messagingRepository: MessagingRepository? = null
+    private val messagingRepository: MessagingRepository? = null,
+    private val providersRepository: ProvidersRepository? = null
 ) : ViewModel() {
     private val accountId = session.currentUser.value?.id
     private val cachedAppPreferences = store?.appPreferencesFlow
     private val state = MutableStateFlow(
         SettingsUiState(
-            showMarketplaceModeSwitch = AccountRole.SERVICE_PROVIDER in (session.currentUser.value?.roles ?: emptySet()),
-            isCustomerMode = cachedAppPreferences?.value
+            showMarketplaceModeSwitch = session.currentUser.value?.canSwitchModes == true,
+            isCustomerMode = session.currentUser.value?.marketplaceMode?.let { it == AccountRole.CUSTOMER } ?: (cachedAppPreferences?.value
                 ?.takeIf { it.accountId == accountId }
-                ?.selectedRole == AccountRole.CUSTOMER
+                ?.selectedRole == AccountRole.CUSTOMER)
         )
     )
     val uiState = state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), state.value)
@@ -88,8 +90,13 @@ class SettingsViewModel(
         loadPreferences()
         viewModelScope.launch {
             session.currentUser.collect { user ->
-                val isProvider = AccountRole.SERVICE_PROVIDER in (user?.roles ?: emptySet())
-                state.update { it.copy(showMarketplaceModeSwitch = isProvider) }
+                val isProvider = user?.canSwitchModes == true
+                state.update {
+                    it.copy(showMarketplaceModeSwitch = isProvider,
+                        isCustomerMode = if (!it.isSwitchingMarketplaceMode && user?.marketplaceMode != null) {
+                            user.marketplaceMode == AccountRole.CUSTOMER
+                        } else it.isCustomerMode)
+                }
             }
         }
         if (cachedAppPreferences != null) {
@@ -256,17 +263,45 @@ class SettingsViewModel(
         state.update { it.copy(isLoadingBlockedUsers = true, blockedUsersError = false, unblockError = false) }
         viewModelScope.launch {
             when (val result = messaging.getBlockedUsers()) {
-                is MessagingResult.Success -> state.update {
-                    it.copy(
-                        blockedUsers = result.data,
-                        isLoadingBlockedUsers = false,
-                        blockedUsersError = false
-                    )
+                is MessagingResult.Success -> {
+                    val blocks = resolveBlockedUserNames(messaging, result.data)
+                    state.update {
+                        it.copy(
+                            blockedUsers = blocks,
+                            isLoadingBlockedUsers = false,
+                            blockedUsersError = false
+                        )
+                    }
                 }
                 is MessagingResult.Failure -> state.update {
                     it.copy(isLoadingBlockedUsers = false, blockedUsersError = true)
                 }
             }
+        }
+    }
+
+    private suspend fun resolveBlockedUserNames(
+        messaging: MessagingRepository,
+        blocks: List<UserBlock>
+    ): List<UserBlock> {
+        if (blocks.none { it.blockedAccountName.isNullOrBlank() }) return blocks
+        val conversations = (messaging.loadConversations() as? MessagingResult.Success)
+            ?.data
+            .orEmpty()
+        val namesFromConversations = mutableMapOf<String, String>()
+        conversations.forEach { conv ->
+            val name = conv.counterpartName?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
+            val counterpartId = if (conv.customerId == accountId) conv.providerId else conv.customerId
+            if (counterpartId.isNotBlank() && counterpartId !in namesFromConversations) {
+                namesFromConversations[counterpartId] = name
+            }
+        }
+        return blocks.map { block ->
+            if (!block.blockedAccountName.isNullOrBlank()) return@map block
+            val resolved = namesFromConversations[block.blockedAccountId]
+                ?: providersRepository?.getProvider(block.blockedAccountId)?.getOrNull()
+                    ?.let { p -> p.name.takeIf { p.hasPublicName && it.isNotBlank() }?.trim() }
+            block.copy(blockedAccountName = resolved)
         }
     }
 

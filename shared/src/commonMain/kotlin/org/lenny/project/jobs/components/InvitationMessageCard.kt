@@ -91,11 +91,11 @@ fun InvitationMessageCard(
                 )
             )
 
-            Text(
-                text = stringResource(Res.string.jobs_e_g_please_bring_standard_1_5_inch_p_trap_fittings),
-                fontSize = 10.sp,
-                color = secondaryText
-            )
+//            Text(
+//                text = stringResource(Res.string.jobs_e_g_please_bring_standard_1_5_inch_p_trap_fittings),
+//                fontSize = 10.sp,
+//                color = secondaryText
+//            )
         }
     }
 }

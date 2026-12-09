@@ -608,7 +608,7 @@ fun ServiceDetailsContent(
 }
 
 @Composable
-private fun ServiceClickableField(
+internal fun ServiceClickableField(
     value: String,
     icon: DrawableResource,
     onClick: () -> Unit,
@@ -667,8 +667,15 @@ internal fun AppDatePickerDialog(
     val todayFormatted = remember { org.lenny.project.jobs.presentation.addisDate() }
     val todayParts = remember(todayFormatted) { todayFormatted.split("-").map(String::toInt) }
     val (todayYear, todayMonth, todayDay) = todayParts
-    val initialParts = initialDate.takeIf { org.lenny.project.jobs.presentation.validServiceDate(it) }
-        ?.split("-")?.map(String::toInt) ?: todayParts
+    val parsedInitialParts = initialDate.takeIf { org.lenny.project.jobs.presentation.validServiceDate(it) }
+        ?.split("-")?.map(String::toInt)
+    val initialParts = if (
+        parsedInitialParts != null && (
+            parsedInitialParts[0] > todayYear ||
+                (parsedInitialParts[0] == todayYear && parsedInitialParts[1] > todayMonth) ||
+                (parsedInitialParts[0] == todayYear && parsedInitialParts[1] == todayMonth && parsedInitialParts[2] >= todayDay)
+            )
+    ) parsedInitialParts else todayParts
     var currentYear by remember { mutableStateOf(initialParts[0]) }
     var currentMonth by remember { mutableStateOf(initialParts[1]) }
     var selectedDay by remember { mutableStateOf<Int?>(initialParts[2]) }
@@ -760,12 +767,15 @@ internal fun AppDatePickerDialog(
                 HorizontalDivider(color = border)
 
                 // Month navigation row
+                val canGoPreviousMonth = currentYear > todayYear ||
+                    (currentYear == todayYear && currentMonth > todayMonth)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
+                        enabled = canGoPreviousMonth,
                         onClick = {
                             if (currentMonth == 1) {
                                 currentMonth = 12
@@ -773,10 +783,23 @@ internal fun AppDatePickerDialog(
                             } else {
                                 currentMonth -= 1
                             }
+                            val newDaysInMonth = getDaysInMonth(currentYear, currentMonth)
+                            val clampedDay = selectedDay?.coerceAtMost(newDaysInMonth)
+                            selectedDay = if (
+                                clampedDay != null &&
+                                (currentYear < todayYear ||
+                                    (currentYear == todayYear && currentMonth < todayMonth) ||
+                                    (currentYear == todayYear && currentMonth == todayMonth && clampedDay < todayDay))
+                            ) todayDay else clampedDay
                         },
                         modifier = Modifier.size(32.dp)
                     ) {
-                        Text("‹", fontSize = 22.sp, color = text, fontWeight = FontWeight.Bold)
+                        Text(
+                            "‹",
+                            fontSize = 22.sp,
+                            color = if (canGoPreviousMonth) text else secondaryText.copy(alpha = 0.3f),
+                            fontWeight = FontWeight.Bold
+                        )
                     }
 
                     Text(
@@ -794,6 +817,8 @@ internal fun AppDatePickerDialog(
                             } else {
                                 currentMonth += 1
                             }
+                            val newDaysInMonth = getDaysInMonth(currentYear, currentMonth)
+                            selectedDay = selectedDay?.coerceAtMost(newDaysInMonth)
                         },
                         modifier = Modifier.size(32.dp)
                     ) {
@@ -888,15 +913,23 @@ internal fun AppDatePickerDialog(
             }
         },
         confirmButton = {
+            val candidateDay = selectedDay ?: todayDay
+            val isConfirmAllowed = currentYear > todayYear ||
+                (currentYear == todayYear && currentMonth > todayMonth) ||
+                (currentYear == todayYear && currentMonth == todayMonth && candidateDay >= todayDay)
             TextButton(
+                enabled = isConfirmAllowed,
                 onClick = {
-                    val day = selectedDay ?: todayDay
                     val mm = if (currentMonth < 10) "0$currentMonth" else "$currentMonth"
-                    val dd = if (day < 10) "0$day" else "$day"
+                    val dd = if (candidateDay < 10) "0$candidateDay" else "$candidateDay"
                     onDateSelected("$currentYear-$mm-$dd")
                 }
             ) {
-                Text(stringResource(Res.string.home_confirm), color = primary, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(Res.string.home_confirm),
+                    color = if (isConfirmAllowed) primary else secondaryText.copy(alpha = 0.4f),
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         },
         dismissButton = {

@@ -1,6 +1,8 @@
 package org.lenny.project.jobs.domain.model
 
 internal const val MIN_SERVICE_DESCRIPTION_LENGTH = 100
+internal const val MIN_WEEKLY_OCCURRENCES = 1
+internal const val MAX_WEEKLY_OCCURRENCES = 12
 
 data class ServiceRequestInput(
     val categoryId: String,
@@ -40,10 +42,16 @@ data class JobProposal(
     val status: String,
     val createdAt: String,
     val requestId: String = "",
-    val conditions: String? = null
+    val conditions: String? = null,
+    val weeklyOccurrences: Int = 1
 )
 
-data class ProposalInput(val proposedPrice: Double, val expectedTimeline: String, val providerMessage: String)
+data class ProposalInput(
+    val proposedPrice: Double,
+    val expectedTimeline: String,
+    val providerMessage: String,
+    val weeklyOccurrences: Int? = null
+)
 data class BookingWindow(val scheduledStart: String, val scheduledEnd: String? = null)
 
 class MarketplaceApiException(

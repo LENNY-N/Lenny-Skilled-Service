@@ -12,6 +12,9 @@
     <string name="setup_error_phone_invalid">Enter a valid phone number.</string>
     <string name="setup_error_phone_required">Enter your phone number.</string>
     <string name="setup_error_language_required">Select your preferred language.</string>
+    <string name="setup_error_dob_required">Select your date of birth.</string>
+    <string name="setup_error_dob_underage">You must be at least 18 years old.</string>
+    <string name="setup_error_gender_required">Select your gender.</string>
     <string name="setup_error_years_invalid">Experience must be a number between 0 and 80 years.</string>
     <string name="setup_error_work_title">Enter a title for the previous work item.</string>
     <string name="setup_error_work_description">Enter a description for the previous work item.</string>

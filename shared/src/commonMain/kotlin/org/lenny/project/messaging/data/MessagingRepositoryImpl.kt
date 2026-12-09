@@ -25,6 +25,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
@@ -182,64 +183,118 @@ internal class MessagingRepositoryImpl(
 
     override fun observeChatStream(): Flow<ChatStreamSignal> = flow {
         var backoffMs = INITIAL_RECONNECT_BACKOFF_MS
+        var loggedHandshakeProbe = false
         while (currentCoroutineContext().isActive) {
             val token = session.snapshot()?.session?.accessToken?.takeIf { it.isNotBlank() }
             if (token == null) {
+                println("[Messaging] Chat stream waiting for session token; retrying in ${backoffMs}ms")
                 delay(backoffMs)
                 backoffMs = (backoffMs * 2).coerceAtMost(MAX_RECONNECT_BACKOFF_MS)
                 continue
             }
             try {
+                println("[Messaging] Connecting chat stream")
                 service.connectChatStream(token) {
                     backoffMs = INITIAL_RECONNECT_BACKOFF_MS
+                    loggedHandshakeProbe = false
+                    println("[Messaging] Chat stream connected")
                     emit(ChatStreamSignal.Connected)
                     for (frame in incoming) {
                         if (frame is Frame.Text) {
                             parseChatStreamSignal(frame.readText())?.let { emit(it) }
                         }
                     }
+                    val reason = runCatching { closeReason.await() }.getOrNull()
+                    println(
+                        "[Messaging] Chat stream disconnected: code=${reason?.code} message=${reason?.message}"
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                // Reconnect with exponential backoff; callers catch up via REST on Connected.
+            } catch (e: Exception) {
+                println("[Messaging] Chat stream error (${e::class.simpleName}): ${e.message}")
+                if (!loggedHandshakeProbe) {
+                    loggedHandshakeProbe = true
+                    runCatching {
+                        val probe = service.probeChatStream()
+                        val contentType = probe.headers["Content-Type"]
+                        val body = probe.bodyAsText().take(500)
+                        println(
+                            "[Messaging] Chat stream HTTP probe: status=${probe.status.value} contentType=$contentType body=$body"
+                        )
+                    }.onFailure { probeError ->
+                        println("[Messaging] Chat stream HTTP probe failed (${probeError::class.simpleName}): ${probeError.message}")
+                    }
+                }
             }
             if (!currentCoroutineContext().isActive) break
+            println("[Messaging] Reconnecting chat stream in ${backoffMs}ms")
             delay(backoffMs)
             backoffMs = (backoffMs * 2).coerceAtMost(MAX_RECONNECT_BACKOFF_MS)
         }
     }
 
-    private fun parseChatStreamSignal(raw: String): ChatStreamSignal? {
-        val obj = runCatching { streamJson.decodeFromString<JsonObject>(raw) }.getOrNull() ?: return null
+    internal fun parseChatStreamSignal(raw: String): ChatStreamSignal? {
+        val obj = runCatching { streamJson.decodeFromString<JsonObject>(raw) }.getOrNull()
+        if (obj == null) {
+            println("[Messaging] Ignoring non-JSON chat stream frame")
+            return null
+        }
+        val payload = obj.nestedObject("data") ?: obj.nestedObject("payload") ?: obj
+        val messageObj = payload.nestedObject("message") ?: obj.nestedObject("message")
+
         val type = (obj["type"] ?: obj["event"] ?: obj["eventType"])
             ?.jsonPrimitive?.contentOrNull
+            ?.trim()
+            ?.replace('.', '_')
+            ?.replace('-', '_')
             ?.uppercase()
-        val conversationId = (obj["conversationId"] ?: obj["conversation_id"])
-            ?.jsonPrimitive?.contentOrNull
-            ?.takeIf { it.isNotBlank() }
-        val accountId = (
-            obj["blockedAccountId"]
-                ?: obj["blocked_account_id"]
-                ?: obj["accountId"]
-                ?: obj["account_id"]
-                ?: obj["userId"]
-                ?: obj["user_id"]
-            )?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+
+        val conversationId = firstNonBlank(
+            obj.stringField("conversationId", "conversation_id"),
+            payload.stringField("conversationId", "conversation_id"),
+            messageObj?.stringField("conversationId", "conversation_id")
+        )
+        val accountId = firstNonBlank(
+            obj.stringField(
+                "blockedAccountId",
+                "blocked_account_id",
+                "accountId",
+                "account_id",
+                "userId",
+                "user_id"
+            ),
+            payload.stringField(
+                "blockedAccountId",
+                "blocked_account_id",
+                "accountId",
+                "account_id",
+                "userId",
+                "user_id"
+            )
+        )
 
         return when (type) {
             null, "MESSAGE_CREATED" -> {
-                val convId = conversationId ?: return null
-                val messageId = (obj["messageId"] ?: obj["message_id"])
-                    ?.jsonPrimitive?.contentOrNull
-                    ?.takeIf { it.isNotBlank() }
+                val convId = conversationId ?: run {
+                    println("[Messaging] Chat stream event type=${type ?: "DEFAULT"} missing conversationId")
+                    return null
+                }
+                val messageId = firstNonBlank(
+                    obj.stringField("messageId", "message_id"),
+                    payload.stringField("messageId", "message_id"),
+                    messageObj?.stringField("id", "messageId", "message_id")
+                )
                 ChatStreamSignal.MessageCreated(
                     conversationId = convId,
                     messageId = messageId
                 )
             }
             "CONVERSATION_CLOSED" -> {
-                val convId = conversationId ?: return null
+                val convId = conversationId ?: run {
+                    println("[Messaging] Chat stream event type=$type missing conversationId")
+                    return null
+                }
                 ChatStreamSignal.ConversationClosed(conversationId = convId)
             }
             "USER_BLOCKED" -> ChatStreamSignal.UserBlocked(
@@ -250,9 +305,27 @@ internal class MessagingRepositoryImpl(
                 conversationId = conversationId,
                 accountId = accountId
             )
-            else -> null
+            else -> {
+                println("[Messaging] Unrecognized chat stream event type=$type")
+                null
+            }
         }
     }
+
+    private fun JsonObject.nestedObject(key: String): JsonObject? =
+        runCatching { this[key]?.jsonObject }.getOrNull()
+
+    private fun JsonObject.stringField(vararg keys: String): String? {
+        for (key in keys) {
+            val value = runCatching { this[key]?.jsonPrimitive?.contentOrNull }.getOrNull()
+                ?.takeIf { it.isNotBlank() }
+            if (value != null) return value
+        }
+        return null
+    }
+
+    private fun firstNonBlank(vararg values: String?): String? =
+        values.firstOrNull { !it.isNullOrBlank() }
 
     private suspend fun resolveCounterpartForInbox(conversation: Conversation): Conversation? {
         return try {
@@ -353,6 +426,7 @@ internal class MessagingRepositoryImpl(
         MessagingResult.Failure(
             when {
                 e.statusCode == 401 -> MessagingError.Unauthenticated
+                e.errorCode in setOf("USER_BLOCKED", "BLOCKED", "COUNTERPART_BLOCKED") -> MessagingError.UserBlocked
                 e.statusCode == 403 -> MessagingError.Forbidden
                 e.statusCode == 404 -> MessagingError.NotFound
                 e.errorCode == "CONTACT_INFO_NOT_ALLOWED" || e.statusCode == 422 ->

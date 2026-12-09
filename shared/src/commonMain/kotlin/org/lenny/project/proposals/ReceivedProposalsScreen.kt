@@ -305,11 +305,28 @@ private fun ProposalAccordionCard(
                 // Price + Expected Timeline + Toggle Link
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = stringResource(Res.string.jobs_etb_value, proposal.priceText),
+                        text = if (proposal.weeklyOccurrences > 1) {
+                            stringResource(Res.string.weekly_total_price_value, proposal.priceText)
+                        } else {
+                            stringResource(Res.string.jobs_etb_value, proposal.priceText)
+                        },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
                     )
+
+                    if (proposal.weeklyOccurrences > 1) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(
+                                Res.string.weekly_session_count_many,
+                                proposal.weeklyOccurrences
+                            ),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primary
+                        )
+                    }
 
                     Spacer(Modifier.height(2.dp))
 

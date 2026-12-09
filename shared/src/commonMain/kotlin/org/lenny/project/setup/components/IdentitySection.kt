@@ -145,6 +145,24 @@ fun IdentitySection(
         )
         org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "preferredLanguage" }, autoScroll = state.issues.firstOrNull()?.field == "preferredLanguage")
 
+        DateOfBirthField(
+            value = state.dateOfBirth,
+            onDateSelected = {
+                onEvent(CustomerProfileSetupUiEvent.DateOfBirthChanged(it))
+            },
+            enabled = !state.isInteractionLocked
+        )
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "dateOfBirth" }, autoScroll = state.issues.firstOrNull()?.field == "dateOfBirth")
+
+        GenderField(
+            selected = state.gender,
+            onSelected = {
+                onEvent(CustomerProfileSetupUiEvent.GenderChanged(it))
+            },
+            enabled = !state.isInteractionLocked
+        )
+        org.lenny.project.setup.presentation.SetupIssues(state.issues.filter { it.field == "gender" }, autoScroll = state.issues.firstOrNull()?.field == "gender")
+
     }
 }
 

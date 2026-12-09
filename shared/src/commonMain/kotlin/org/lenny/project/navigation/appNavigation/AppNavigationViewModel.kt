@@ -27,6 +27,8 @@ import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.core.session.SessionState
 import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.auth.data.dto.UserDto
+import org.lenny.project.auth.data.remote.toDomain
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.model.User
 import org.lenny.project.auth.domain.repository.AuthRepository
@@ -68,6 +70,7 @@ class AppNavigationViewModel(
 
     private fun observeSession() {
         sessionObservation?.cancel()
+        _uiState.value = AppNavigationUiState.Loading
         sessionObservation = viewModelScope.launch {
             sessionManager.sessionState
                 .onEach {
@@ -76,7 +79,8 @@ class AppNavigationViewModel(
                 }
                 .distinctUntilChangedBy { state ->
                     when (state) {
-                        is SessionState.Authenticated -> state.user.id
+                        is SessionState.Authenticated -> listOf(state.user.id, state.user.roles,
+                            state.user.marketplaceMode, state.user.canSwitchMarketplaceMode)
                         else -> state
                     }
                 }
@@ -104,12 +108,12 @@ class AppNavigationViewModel(
                                 }
                             } else {
                                 pendingStartInLogin = false
-                                refreshSetupStatus(restored)
+                                val refreshed = refreshSetupStatus(restored)
                                 combine(
-                                    appPreferences.observeAccount(restored.id),
-                                    customerSetupPreferences.observeIdUploadPending(restored.id)
+                                    appPreferences.observeAccount(refreshed.id),
+                                    customerSetupPreferences.observeIdUploadPending(refreshed.id)
                                 ) { snapshot, idUploadPending ->
-                                    buildAuthenticatedState(restored, snapshot, idUploadPending)
+                                    buildAuthenticatedState(refreshed, snapshot, idUploadPending)
                                 }
                             }
                         }
@@ -118,6 +122,8 @@ class AppNavigationViewModel(
                 .distinctUntilChanged()
                 .catch { exception ->
                     if (exception is CancellationException) throw exception
+                    println(">>> [APP NAV: OBSERVE_SESSION ERROR] ${exception::class.simpleName}: ${exception.message}")
+                    exception.printStackTrace()
                     navigationJob?.cancel()
                     _uiState.value = AppNavigationUiState.Error("Unable to restore your session. Please retry.")
                 }
@@ -147,14 +153,9 @@ class AppNavigationViewModel(
 
         // Profile readiness alone cannot finish onboarding. Only an already verified,
         // completed account can prove that this device's upload flag is stale.
-        val status = try {
-            withTimeoutOrNull(10_000L) { customerSetupRepository.getOnboarding() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        if (status?.setupComplete == true &&
+        val status = withTimeoutOrNull(10_000L) { customerSetupRepository.getOnboarding() }
+            ?: error("Setup check timed out")
+        if (status.setupComplete &&
             status.verificationStatus?.uppercase() in setOf("APPROVED", "VERIFIED") &&
             sessionManager.currentUser.value?.id == user.id
         ) {
@@ -165,26 +166,55 @@ class AppNavigationViewModel(
         return HomeStartDestination.CUSTOMER_ID_UPLOAD
     }
 
-    private suspend fun refreshSetupStatus(user: User) {
-        val role = user.resolveActiveRole(appPreferences.getSelectedRole(user.id)) ?: return
-        val complete = try {
-            withTimeoutOrNull(10_000L) {
+    private suspend fun refreshAccountMetadata(user: User): User {
+        if (user.canSwitchMarketplaceMode != null) return user
+        val expected = sessionManager.snapshot() ?: error("No authenticated session")
+        val response = withTimeoutOrNull(10_000L) { service.getMe() }
+            ?: error("Account check timed out")
+        check(response.status.isSuccess())
+        val account = response.body<UserDto>().toDomain()
+        val updated = account.copy(fullName = account.fullName ?: user.fullName,
+            profilePhotoUrl = account.profilePhotoUrl ?: user.profilePhotoUrl,
+            profilePhotoBytes = account.profilePhotoBytes ?: user.profilePhotoBytes)
+        check(updated.id == user.id && updated.status == org.lenny.project.auth.domain.model.AccountStatus.ACTIVE)
+        val current = sessionManager.snapshot() ?: error("Session changed during account refresh")
+        check(current.revision == expected.revision && current.user.id == expected.user.id)
+        check(sessionManager.replaceIfCurrent(current, updated, current.session))
+        return updated
+    }
+
+    private suspend fun refreshSetupStatus(restoredUser: User): User {
+        val user = refreshAccountMetadata(restoredUser)
+        val role = user.resolveActiveRole(appPreferences.getSelectedRole(user.id)) ?: error("No supported account role")
+        val complete = withTimeoutOrNull(10_000L) {
                 when (role) {
-                    AccountRole.CUSTOMER -> customerSetupRepository.getOnboarding().setupComplete
+                    AccountRole.CUSTOMER -> {
+                        val onboarding = customerSetupRepository.getOnboarding()
+                        val onlyMissingDobOrGender = !onboarding.setupComplete &&
+                            onboarding.fullNameProvided &&
+                            onboarding.serviceAreaSelected &&
+                            onboarding.preferredLanguageSelected &&
+                            onboarding.requiredContactVerified &&
+                            (!onboarding.dateOfBirthProvided || !onboarding.genderProvided)
+                        onboarding.setupComplete || onlyMissingDobOrGender
+                    }
                     AccountRole.SERVICE_PROVIDER -> {
                         val response = service.getProviderOnboarding()
                         check(response.status.isSuccess())
-                        response.body<ProviderOnboardingStatusResponse>().setupComplete
+                        val onboarding = response.body<ProviderOnboardingStatusResponse>()
+                        val req = onboarding.requirements
+                        val onlyMissingDobOrGender = !onboarding.setupComplete &&
+                            req != null &&
+                            req.fullNameProvided &&
+                            req.professionalProfileProvided &&
+                            req.requiredContactVerified &&
+                            (!req.dateOfBirthProvided || !req.genderProvided)
+                        onboarding.setupComplete || onlyMissingDobOrGender
                     }
-                    else -> null
+                    else -> error("Unsupported account role")
                 }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        } ?: return
-        if (sessionManager.currentUser.value?.id != user.id) return
+        } ?: error("Setup check timed out")
+        if (sessionManager.currentUser.value?.id != user.id) return user
         appPreferences.setSetupComplete(user.id, role, complete)
         if (complete) {
             when (role) {
@@ -193,6 +223,7 @@ class AppNavigationViewModel(
                 else -> Unit
             }
         }
+        return user
     }
 
     private suspend fun buildAuthenticatedState(
@@ -207,11 +238,13 @@ class AppNavigationViewModel(
             appPreferences.saveSelectedRole(activeUser.id, role)
         }
         val destination = when (role) {
-            AccountRole.CUSTOMER -> resolveCustomerDestination(activeUser, snapshot.customerSetupComplete, idUploadPending)
+            AccountRole.CUSTOMER -> {
+                resolveCustomerDestination(activeUser, snapshot.customerSetupComplete, idUploadPending)
+            }
             AccountRole.SERVICE_PROVIDER -> {
                 val step = snapshot.providerSetupStep ?: providerSetupRepository.getProgress().step
                 when {
-                    snapshot.providerSetupComplete && step == null -> HomeStartDestination.PROVIDER_HOME
+                    snapshot.providerSetupComplete -> HomeStartDestination.PROVIDER_HOME
                     else -> when (step) {
                         ProviderSetupStep.PROFILE -> HomeStartDestination.PROVIDER_PROFILE_SETUP
                         ProviderSetupStep.AVAILABILITY -> HomeStartDestination.PROVIDER_AVAILABILITY
@@ -238,8 +271,8 @@ class AppNavigationViewModel(
 
         navigationJob = viewModelScope.launch {
             try {
-                val user = authRepository.restoreSession()
-                if (user == null) {
+                val restoredUser = authRepository.restoreSession()
+                if (restoredUser == null) {
                     _uiState.value =
                         AppNavigationUiState.Unauthenticated(
                             showOnboarding = !hasAuthenticatedSession && !appPreferences.hasSeenOnboarding()
@@ -247,20 +280,22 @@ class AppNavigationViewModel(
                     return@launch
                 }
 
-                refreshSetupStatus(user)
+                val user = refreshSetupStatus(restoredUser)
                 val role = resolveRole(user)
                 val isCustomerComplete = appPreferences.isSetupComplete(user.id, AccountRole.CUSTOMER)
                 val isProviderComplete = appPreferences.isSetupComplete(user.id, AccountRole.SERVICE_PROVIDER)
 
                 val destination = when (role) {
-                    AccountRole.CUSTOMER -> resolveCustomerDestination(
-                        user, isCustomerComplete, customerSetupPreferences.isCustomerIdUploadPending(user.id)
-                    )
+                    AccountRole.CUSTOMER -> {
+                        resolveCustomerDestination(
+                            user, isCustomerComplete, customerSetupPreferences.isCustomerIdUploadPending(user.id)
+                        )
+                    }
                     AccountRole.SERVICE_PROVIDER -> {
                         val step = providerSetupRepository.getProgress().step
                             ?: appPreferences.getProviderSetupStep(user.id)
                         when {
-                            isProviderComplete && step == null -> HomeStartDestination.PROVIDER_HOME
+                            isProviderComplete -> HomeStartDestination.PROVIDER_HOME
                             else -> when (step) {
                                 ProviderSetupStep.PROFILE -> HomeStartDestination.PROVIDER_PROFILE_SETUP
                                 ProviderSetupStep.AVAILABILITY -> HomeStartDestination.PROVIDER_AVAILABILITY
@@ -283,6 +318,8 @@ class AppNavigationViewModel(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                println(">>> [APP NAV: RESOLVE_DESTINATION ERROR] ${exception::class.simpleName}: ${exception.message}")
+                exception.printStackTrace()
                 _uiState.value = AppNavigationUiState.Error(
                     message = "Unable to restore your session. Please retry."
                 )

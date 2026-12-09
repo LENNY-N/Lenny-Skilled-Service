@@ -146,7 +146,7 @@ fun InvitationServiceDetailsCard(
                     icon = Res.drawable.cash_icon,
                     label = stringResource(Res.string.jobs_estimated_budget),
                     value = stringResource(Res.string.jobs_etb_value_value, draft.budgetMin, draft.budgetMax),
-                    detail = stringResource(Res.string.jobs_diagnostic_initial_labor)
+//                    detail = stringResource(Res.string.jobs_diagnostic_initial_labor)
                 )
             }
 

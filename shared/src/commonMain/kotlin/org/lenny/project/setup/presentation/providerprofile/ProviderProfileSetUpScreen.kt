@@ -123,6 +123,18 @@ fun ProviderProfileSetUpScreen(viewModel: ProviderSetupViewModel = koinViewModel
             enabled = editable,
             useLanguageCodes = true
         )
+        DateOfBirthField(
+            value = profile.dateOfBirth,
+            onDateSelected = { onEvent(ProviderSetupUiEvent.DateOfBirthChanged(it)) },
+            enabled = editable
+        )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "dateOfBirth" }, autoScroll = profile.issues.firstOrNull()?.field == "dateOfBirth")
+        GenderField(
+            selected = profile.gender,
+            onSelected = { onEvent(ProviderSetupUiEvent.GenderChanged(it)) },
+            enabled = editable
+        )
+        org.lenny.project.setup.presentation.SetupIssues(profile.issues.filter { it.field == "gender" }, autoScroll = profile.issues.firstOrNull()?.field == "gender")
         Spacer(Modifier.height(8.dp))
 
         PhotoSection(

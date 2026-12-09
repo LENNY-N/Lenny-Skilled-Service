@@ -31,6 +31,7 @@ import org.lenny.project.jobs.data.repository.JobsRepositoryImpl
 import org.lenny.project.jobs.data.repository.invitationRejectionLog
 import org.lenny.project.jobs.data.repository.parseInvitationProblem
 import org.lenny.project.jobs.domain.model.BookingWindow
+import org.lenny.project.jobs.domain.model.acceptsProposals
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.model.MarketplaceApiException
 import org.lenny.project.jobs.domain.model.ServiceRequestInput
@@ -42,6 +43,78 @@ import org.lenny.project.setup.TestSession
 import kotlin.test.*
 
 class MarketplaceApiTest {
+    @Test fun closedApplicationsArePaginatedAndPreservedWhenJobsLeaveTheFeed() = runTest {
+        var pages = 0
+        val detailCalls = mutableListOf<String>()
+        withMarketClient(MockEngine { request ->
+            assertEquals("Bearer test-token", request.headers[HttpHeaders.Authorization])
+            when (request.url.encodedPath) {
+                "/api/v1/providers/me/proposals" -> {
+                    val page = request.url.parameters["page"]!!.toInt()
+                    pages++
+                    val requestId = if (page == 0) "lost" else "withdrawn"
+                    val status = if (page == 0) "REJECTED" else "WITHDRAWN"
+                    respond("""{"items":[{"id":"proposal-$requestId","requestId":"$requestId",
+                        "providerId":"provider-1","proposedPrice":500,"expectedTimeline":"2 hours",
+                        "providerMessage":"My proposal","status":"$status","createdAt":"2026-12-01T10:00:00Z"}],
+                        "hasNext":${page == 0}}""", headers = jsonHeaders)
+                }
+                "/api/v1/providers/me/jobs/withdrawn" -> {
+                    detailCalls += "withdrawn"
+                    respond("{}", HttpStatusCode.NotFound, jsonHeaders)
+                }
+                else -> error("Unexpected endpoint: ${request.url.encodedPath}")
+            }
+        }) { _, repository ->
+            val known = request(org.lenny.project.jobs.domain.model.JobsTab.POSTED).copy(
+                id = "lost", status = "BOOKED", title = "Tap repair")
+            val applications = repository.getProviderApplications(listOf(known))
+            assertEquals(2, pages)
+            assertEquals(listOf("withdrawn"), detailCalls)
+            assertEquals("Tap repair", applications.first().title)
+            assertEquals("BOOKED", applications.first().status)
+            assertEquals("REJECTED", applications.first().myProposalStatus)
+            assertEquals("withdrawn", applications.last().id)
+            assertEquals("WITHDRAWN", applications.last().myProposalStatus)
+            val history = org.lenny.project.jobs.domain.model.providerJobsForTab(
+                applications, emptyList(), org.lenny.project.jobs.domain.model.ProviderJobsTab.HISTORY)
+            assertEquals(listOf("lost", "withdrawn"), history.map { it.id })
+            val withdrawnDetail = assertNotNull(repository.getRequest("withdrawn", JobsRole.PROVIDER))
+            assertEquals("WITHDRAWN", withdrawnDetail.myProposalStatus)
+            assertFalse(withdrawnDetail.acceptsProposals)
+            assertEquals("WITHDRAWN", repository.getSubmittedProposal("withdrawn")?.status)
+        }
+    }
+
+    @Test fun closedApplicationDetailsUseIndividualJobEndpointAndKeepProposalStatus() = runTest {
+        withMarketClient(MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/providers/me/proposals" -> respond("""[{"id":"proposal-1","requestId":"request-1",
+                    "providerId":"provider-1","proposedPrice":500,"expectedTimeline":"2 hours",
+                    "providerMessage":"My proposal","status":"REJECTED","createdAt":"2026-12-01T10:00:00Z"}]""",
+                    headers = jsonHeaders)
+                "/api/v1/providers/me/jobs/request-1" -> respond("""{"requestId":"request-1","title":"Roof repair",
+                    "generalArea":"Bole","preferredDate":"2026-12-08","status":"BOOKED",
+                    "myProposal":{"id":"proposal-1","status":"REJECTED"}}""", headers = jsonHeaders)
+                else -> error("Unexpected endpoint: ${request.url.encodedPath}")
+            }
+        }) { _, repository ->
+            val applications = repository.getProviderApplications()
+            assertEquals("Roof repair", applications.single().title)
+            val detail = assertNotNull(repository.getRequest("request-1", JobsRole.PROVIDER))
+            assertEquals("REJECTED", detail.myProposalStatus)
+            assertFalse(detail.acceptsProposals)
+        }
+    }
+
+    @Test fun applicationApiFailureDoesNotMasqueradeAsEmptyHistory() = runTest {
+        withMarketClient(MockEngine {
+            respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders)
+        }) { _, repository ->
+            assertFailsWith<MarketplaceApiException> { repository.getProviderApplications() }
+        }
+    }
+
     @Test fun eligibilityRestrictionPreservesInvitationsAndUsesVerificationStatus() = runTest {
         for ((status, expected) in listOf(
             "PENDING" to org.lenny.project.jobs.domain.model.JobsVerificationRequirement.UNDER_REVIEW,
@@ -173,6 +246,9 @@ class MarketplaceApiTest {
         val location = "Blue gate\nhttps://www.google.com/maps/search/?api=1&query=9.0192,38.7525"
         var includePhone = true
         withMarketClient(MockEngine { request ->
+            if (request.url.encodedPath == "/api/v1/providers/me/invitations") {
+                return@MockEngine respond("[]", headers = jsonHeaders)
+            }
             assertEquals("/api/v1/providers/me/bookings/booking-1", request.url.encodedPath)
             val phoneField = if (includePhone) "\"customerPhone\":\"+251911234567\"," else ""
             val escapedLocation = kotlinx.serialization.json.JsonPrimitive(location).toString()

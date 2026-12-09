@@ -47,7 +47,8 @@ class SessionDataStoreTest {
                 storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) { file.absolutePath.toPath() })
             var session = SessionManagerImpl(SecureTokenStorageImpl(dataStore))
             assertEquals(SessionState.Unauthenticated, session.sessionState.first())
-            val user = User("account", "a@example.com", AccountStatus.ACTIVE, setOf(AccountRole.CUSTOMER))
+            val user = User("account", "a@example.com", AccountStatus.ACTIVE, setOf(AccountRole.CUSTOMER),
+                marketplaceMode = AccountRole.CUSTOMER, canSwitchMarketplaceMode = true)
             session.saveSession(user, AuthSession("Bearer", "expired-access", "2000-01-01T00:00:00Z",
                 "expired-refresh", "2000-01-01T00:00:00Z"))
             scope.cancel()
@@ -131,7 +132,7 @@ class SessionDataStoreTest {
                 storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) { file.absolutePath.toPath() })
             // Seed legacy unencrypted JSON directly.
             val legacyStorage = SecureTokenStorageImpl(dataStore)
-            val user = User("legacy-1", "legacy@example.com", AccountStatus.ACTIVE, setOf(AccountRole.PROVIDER))
+            val user = User("legacy-1", "legacy@example.com", AccountStatus.ACTIVE, setOf(AccountRole.SERVICE_PROVIDER))
             legacyStorage.saveSession(
                 AuthSession("Bearer", "legacy-access", "2099-01-01T00:00:00Z",
                     "legacy-refresh", "2099-01-01T00:00:00Z"),

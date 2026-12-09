@@ -12,6 +12,8 @@ internal fun UserDto.toDomain(): User =
         email = email,
         status = AccountStatus.valueOf(status),
         roles = roles.map(AccountRole::valueOf).toSet(),
+        marketplaceMode = marketplaceMode?.let { mode -> AccountRole.entries.firstOrNull { it.name == mode } },
+        canSwitchMarketplaceMode = canSwitchMarketplaceMode,
         phone = phone,
         fullName = fullName,
         profilePhotoUrl = resolvePhotoUrl(),

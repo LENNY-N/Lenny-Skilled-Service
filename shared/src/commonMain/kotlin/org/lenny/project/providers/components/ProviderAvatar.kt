@@ -26,6 +26,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.home.Provider
 import org.lenny.project.language.domain.AppLanguage
 import org.lenny.project.language.presentation.LocalResourceLocale
+import org.lenny.project.providers.domain.model.ProviderSubcategory
 import org.lenny.project.theme.primary
 import org.lenny.project.utils.components.shimmer
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,36 @@ internal fun Provider.mainCategoryLabel(categoryId: String? = null): String {
     return if (category == null) trade.ifBlank { stringResource(Res.string.public_provider_category_unavailable) }
     else if (LocalResourceLocale.current == AppLanguage.AMHARIC) category.amharicName.ifBlank { category.englishName }
     else category.englishName
+}
+
+@Composable
+internal fun Provider.skillLabels(categoryId: String? = null): List<String> =
+    resolveSkillLabels(
+        subcategories = subcategories,
+        fallbackTags = tags,
+        categoryId = categoryId,
+        useAmharic = LocalResourceLocale.current == AppLanguage.AMHARIC
+    )
+
+internal fun resolveSkillLabels(
+    subcategories: List<ProviderSubcategory>,
+    fallbackTags: List<String>,
+    categoryId: String?,
+    useAmharic: Boolean
+): List<String> {
+    if (subcategories.isEmpty()) return fallbackTags
+    val targetCategoryId = categoryId?.trim()?.ifBlank { null }
+    val matching = if (targetCategoryId != null) {
+        subcategories.filter { it.parentId == targetCategoryId }
+    } else {
+        subcategories
+    }
+    return matching
+        .map { sub ->
+            if (useAmharic) sub.amharicName.ifBlank { sub.englishName } else sub.englishName
+        }
+        .filter { it.isNotBlank() }
+        .distinct()
 }
 
 @Composable

@@ -1,51 +1,12 @@
 package org.lenny.project.support.presentation
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -54,50 +15,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import lenny.shared.generated.resources.Res
-import lenny.shared.generated.resources.support_add_attachment
-import lenny.shared.generated.resources.support_attachment_failed
-import lenny.shared.generated.resources.support_attachment_limit
-import lenny.shared.generated.resources.support_create_attachments_hint
-import lenny.shared.generated.resources.support_create_attachments_label
-import lenny.shared.generated.resources.support_create_booking_empty
-import lenny.shared.generated.resources.support_create_booking_label
-import lenny.shared.generated.resources.support_create_booking_placeholder
-import lenny.shared.generated.resources.support_create_category_label
-import lenny.shared.generated.resources.support_create_description_label
-import lenny.shared.generated.resources.support_create_description_placeholder
-import lenny.shared.generated.resources.support_create_subject_label
-import lenny.shared.generated.resources.support_create_subject_placeholder
-import lenny.shared.generated.resources.support_create_title
-import lenny.shared.generated.resources.support_create_type_label
-import lenny.shared.generated.resources.support_submit_button
-import lenny.shared.generated.resources.support_submitting
-import lenny.shared.generated.resources.support_validation_booking
-import lenny.shared.generated.resources.support_validation_description
-import lenny.shared.generated.resources.support_validation_subject
+import lenny.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import org.lenny.project.support.domain.SupportCategory
+import org.lenny.project.support.domain.SupportFailure
 import org.lenny.project.support.domain.SupportRequestType
-import org.lenny.project.support.presentation.components.SupportAttachmentDraftChip
-import org.lenny.project.support.presentation.components.readSupportAttachmentDraft
-import org.lenny.project.support.presentation.components.supportCategoryLabel
+import org.lenny.project.support.presentation.components.supportBookingStatusLabel
 import org.lenny.project.support.presentation.components.supportFailureMessage
 import org.lenny.project.support.presentation.components.supportTypeLabel
-import org.lenny.project.theme.background
-import org.lenny.project.theme.border
-import org.lenny.project.theme.errorRed
-import org.lenny.project.theme.primary
-import org.lenny.project.theme.secondaryText
-import org.lenny.project.theme.softSurface
-import org.lenny.project.theme.surface
-import org.lenny.project.theme.tealTint
-import org.lenny.project.theme.text
+import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 
 @Composable
@@ -113,56 +40,22 @@ fun CreateSupportRequestScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
-            when (effect) {
-                is CreateSupportRequestEffect.Created -> onRequestCreated(effect.requestId)
-            }
+            when (effect) { is CreateSupportRequestEffect.Created -> onRequestCreated(effect.requestId) }
         }
     }
-    CreateSupportRequestContent(
-        state = state,
-        onEvent = viewModel::onEvent,
-        onBack = onBack
-    )
+    CreateSupportRequestContent(state, viewModel::onEvent, onBack)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateSupportRequestContent(
     state: CreateSupportRequestUiState,
     onEvent: (CreateSupportRequestUiEvent) -> Unit,
     onBack: () -> Unit
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
-    val attachmentFailedMsg = stringResource(Res.string.support_attachment_failed)
-    val attachmentLimitMsg = stringResource(Res.string.support_attachment_limit)
-
-    val filePicker = rememberFilePickerLauncher(
-        type = FileKitType.File("pdf", "jpg", "jpeg", "png", "webp", "heic")
-    ) { file ->
-        if (file != null) {
-            coroutineScope.launch {
-                if (state.attachments.size >= MAX_SUPPORT_ATTACHMENTS) {
-                    snackbarHostState.showSnackbar(attachmentLimitMsg)
-                    return@launch
-                }
-                try {
-                    val draft = readSupportAttachmentDraft(file)
-                    onEvent(CreateSupportRequestUiEvent.OnAddAttachment(draft))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    snackbarHostState.showSnackbar(attachmentFailedMsg)
-                }
-            }
-        }
-    }
-
     var bookingMenuExpanded by remember { mutableStateOf(false) }
-
     Scaffold(
         containerColor = background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopBar(
                 title = stringResource(Res.string.support_create_title),
@@ -172,334 +65,163 @@ fun CreateSupportRequestContent(
         }
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(background)
-                .imePadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding()
+                .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Request Type
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(stringResource(Res.string.support_create_type_label))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SupportRequestType.entries.forEach { type ->
-                        val selected = state.requestType == type
                         FilterChip(
-                            selected = selected,
+                            selected = state.requestType == type,
                             onClick = { onEvent(CreateSupportRequestUiEvent.OnTypeChanged(type)) },
-                            label = {
-                                Text(
-                                    text = supportTypeLabel(type),
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                )
-                            },
+                            enabled = !state.isSubmitting,
+                            label = { Text(supportTypeLabel(type)) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = tealTint,
-                                selectedLabelColor = primary,
-                                containerColor = surface,
-                                labelColor = text
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = border,
-                                selectedBorderColor = primary
+                                selectedContainerColor = tealTint, selectedLabelColor = primary,
+                                containerColor = surface, labelColor = text
                             ),
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
-
-            // Booking Selector when BOOKING is chosen
-            if (state.requestType == SupportRequestType.BOOKING) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel(stringResource(Res.string.support_create_booking_label))
-                    Box {
-                        val displayBooking = state.selectedBooking?.let {
-                            buildString {
-                                append(it.title)
-                                if (it.scheduledDate.isNotBlank()) append(" • ${it.scheduledDate}")
-                            }
-                        } ?: state.selectedBookingId?.let { "#$it" }
-                            ?: stringResource(Res.string.support_create_booking_placeholder)
-
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !state.isLoadingBookings) {
-                                    bookingMenuExpanded = true
-                                },
-                            color = surface,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (state.validationError == CreateSupportValidationError.BOOKING_REQUIRED) errorRed else border
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = displayBooking,
-                                    fontSize = 14.sp,
-                                    color = if (state.selectedBookingId != null) text else secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "▾",
-                                    fontSize = 14.sp,
-                                    color = secondaryText
-                                )
-                            }
-                        }
-
-                        DropdownMenu(
-                            expanded = bookingMenuExpanded,
-                            onDismissRequest = { bookingMenuExpanded = false }
-                        ) {
-                            if (state.availableBookings.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(Res.string.support_create_booking_empty),
-                                            color = secondaryText
-                                        )
-                                    },
-                                    onClick = { bookingMenuExpanded = false }
-                                )
-                            } else {
-                                state.availableBookings.forEach { booking ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    text = booking.title,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = text
-                                                )
-                                                val meta = listOfNotNull(
-                                                    booking.scheduledDate.takeIf { it.isNotBlank() },
-                                                    booking.status.takeIf { it.isNotBlank() }
-                                                ).joinToString(" • ")
-                                                if (meta.isNotBlank()) {
-                                                    Text(text = meta, fontSize = 12.sp, color = secondaryText)
-                                                }
-                                            }
-                                        },
-                                        onClick = {
-                                            onEvent(CreateSupportRequestUiEvent.OnBookingSelected(booking.bookingId))
-                                            bookingMenuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (state.validationError == CreateSupportValidationError.BOOKING_REQUIRED) {
-                        Text(
-                            text = stringResource(Res.string.support_validation_booking),
-                            fontSize = 12.sp,
-                            color = errorRed
-                        )
-                    }
-                }
-            }
-
-            // Category
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel(stringResource(Res.string.support_create_category_label))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                SectionLabel(stringResource(Res.string.support_create_booking_label))
+                val canSelect = !state.isLoadingBookings && !state.isSubmitting
+                ExposedDropdownMenuBox(
+                    expanded = bookingMenuExpanded && canSelect,
+                    onExpandedChange = { bookingMenuExpanded = it && canSelect }
                 ) {
-                    SupportCategory.entries.forEach { category ->
-                        val selected = state.category == category
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onEvent(CreateSupportRequestUiEvent.OnCategoryChanged(category)) },
-                            label = { Text(supportCategoryLabel(category), fontSize = 13.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = tealTint,
-                                selectedLabelColor = primary,
-                                containerColor = surface,
-                                labelColor = text
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = border,
-                                selectedBorderColor = primary
-                            )
+                    val bookingText = state.selectedBooking?.let { booking ->
+                        listOf(booking.title, booking.scheduledDate).filter { it.isNotBlank() }.joinToString(" • ")
+                    } ?: if (state.selectedBookingId != null) stringResource(Res.string.support_booking_selected) else ""
+                    OutlinedTextField(
+                        value = bookingText,
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = canSelect,
+                        singleLine = true,
+                        placeholder = { Text(stringResource(Res.string.support_booking_none), color = secondaryText) },
+                        trailingIcon = {
+                            if (state.isLoadingBookings) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = primary, strokeWidth = 2.dp)
+                            } else {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = bookingMenuExpanded && canSelect)
+                            }
+                        },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 12.sp, color = text),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = primary, unfocusedBorderColor = border,
+                            focusedContainerColor = softSurface, unfocusedContainerColor = softSurface,
+                            disabledContainerColor = softSurface,
+                            focusedTextColor = text, unfocusedTextColor = text
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = canSelect)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = bookingMenuExpanded && canSelect,
+                        onDismissRequest = { bookingMenuExpanded = false },
+                        modifier = Modifier.heightIn(max = 250.dp),
+                        containerColor = surface
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.support_booking_none), fontSize = 12.sp) },
+                            onClick = {
+                                onEvent(CreateSupportRequestUiEvent.OnBookingSelected(null))
+                                bookingMenuExpanded = false
+                            }
                         )
+                        state.availableBookings.forEach { booking ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = booking.title,
+                                            fontSize = 12.sp,
+                                            color = if (booking.bookingId == state.selectedBookingId) primary else text,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (booking.scheduledDate.isNotBlank()) {
+                                            Text(booking.scheduledDate, fontSize = 12.sp, color = secondaryText)
+                                        }
+                                        Text(
+                                            stringResource(Res.string.support_booking_status, supportBookingStatusLabel(booking.status)),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (booking.status.trim().uppercase() in setOf("CANCELLED", "CANCELED")) errorRed else secondaryText
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    onEvent(CreateSupportRequestUiEvent.OnBookingSelected(booking.bookingId))
+                                    bookingMenuExpanded = false
+                                }
+                            )
+                        }
                     }
                 }
-            }
-
-            // Subject
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionLabel(stringResource(Res.string.support_create_subject_label))
-                OutlinedTextField(
-                    value = state.subject,
-                    onValueChange = { onEvent(CreateSupportRequestUiEvent.OnSubjectChanged(it)) },
-                    placeholder = {
-                        Text(
-                            text = stringResource(Res.string.support_create_subject_placeholder),
-                            color = secondaryText
-                        )
-                    },
-                    singleLine = true,
-                    isError = state.validationError == CreateSupportValidationError.SUBJECT_REQUIRED,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = primary,
-                        unfocusedBorderColor = border,
-                        focusedContainerColor = surface,
-                        unfocusedContainerColor = surface
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (state.validationError == CreateSupportValidationError.SUBJECT_REQUIRED) {
-                    Text(
-                        text = stringResource(Res.string.support_validation_subject),
-                        fontSize = 12.sp,
-                        color = errorRed
-                    )
+                if (state.bookingsFailure != null) {
+                    Text(supportFailureMessage(state.bookingsFailure), color = errorRed, fontSize = 12.sp)
+                    TextButton(
+                        onClick = { onEvent(CreateSupportRequestUiEvent.OnRetryBookings) },
+                        enabled = !state.isSubmitting
+                    ) { Text(stringResource(Res.string.support_retry)) }
+                } else if (!state.isLoadingBookings && state.availableBookings.isEmpty()) {
+                    Text(stringResource(Res.string.support_create_booking_empty), color = secondaryText, fontSize = 12.sp)
                 }
             }
-
-            // Description
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel(stringResource(Res.string.support_create_description_label))
                 OutlinedTextField(
                     value = state.description,
                     onValueChange = { onEvent(CreateSupportRequestUiEvent.OnDescriptionChanged(it)) },
-                    placeholder = {
-                        Text(
-                            text = stringResource(Res.string.support_create_description_placeholder),
-                            color = secondaryText
-                        )
-                    },
-                    minLines = 4,
-                    maxLines = 8,
-                    isError = state.validationError == CreateSupportValidationError.DESCRIPTION_REQUIRED,
+                    enabled = !state.isSubmitting,
+                    placeholder = { Text(stringResource(Res.string.support_create_description_placeholder), color = secondaryText) },
+                    minLines = 5,
+                    maxLines = 10,
+                    isError = state.descriptionRequired,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = primary,
-                        unfocusedBorderColor = border,
-                        focusedContainerColor = surface,
-                        unfocusedContainerColor = surface
+                        focusedBorderColor = primary, unfocusedBorderColor = border,
+                        focusedContainerColor = surface, unfocusedContainerColor = surface
                     ),
                     supportingText = {
                         Text(
-                            text = "${state.description.length}/$MAX_SUPPORT_DESCRIPTION_LENGTH",
-                            fontSize = 11.sp,
-                            color = secondaryText
+                            stringResource(Res.string.support_description_count, state.description.length, MAX_SUPPORT_DESCRIPTION_LENGTH),
+                            color = secondaryText, fontSize = 11.sp
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (state.validationError == CreateSupportValidationError.DESCRIPTION_REQUIRED) {
-                    Text(
-                        text = stringResource(Res.string.support_validation_description),
-                        fontSize = 12.sp,
-                        color = errorRed
-                    )
+                if (state.descriptionRequired) {
+                    Text(stringResource(Res.string.support_validation_description), color = errorRed, fontSize = 12.sp)
                 }
             }
-
-            // Attachments
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel(stringResource(Res.string.support_create_attachments_label))
-                Text(
-                    text = stringResource(Res.string.support_create_attachments_hint),
-                    fontSize = 12.sp,
-                    color = secondaryText
-                )
-                if (state.attachments.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        state.attachments.forEach { attachment ->
-                            SupportAttachmentDraftChip(
-                                attachment = attachment,
-                                onRemove = {
-                                    onEvent(CreateSupportRequestUiEvent.OnRemoveAttachment(attachment.id))
-                                }
-                            )
-                        }
-                    }
-                }
-                OutlinedButton(
-                    onClick = {
-                        if (state.attachments.size >= MAX_SUPPORT_ATTACHMENTS) {
-                            coroutineScope.launch { snackbarHostState.showSnackbar(attachmentLimitMsg) }
-                        } else {
-                            filePicker.launch()
-                        }
-                    },
-                    enabled = !state.isSubmitting,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, border),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = softSurface,
-                        contentColor = text
-                    )
-                ) {
-                    Text(stringResource(Res.string.support_add_attachment))
-                }
-            }
-
             if (state.submitFailure != null) {
                 Text(
-                    text = supportFailureMessage(state.submitFailure),
-                    fontSize = 13.sp,
-                    color = errorRed
+                    text = if (state.submitFailure == SupportFailure.NOT_FOUND) {
+                        stringResource(Res.string.support_submit_unavailable)
+                    } else supportFailureMessage(state.submitFailure),
+                    color = errorRed, fontSize = 13.sp
                 )
             }
-
-            Spacer(Modifier.height(4.dp))
-
             Button(
                 onClick = { onEvent(CreateSupportRequestUiEvent.OnSubmit) },
                 enabled = !state.isSubmitting,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = primary,
-                    contentColor = Color.White
-                ),
+                colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = Color.White),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
+                modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
                 if (state.isSubmitting) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.support_submitting))
-                } else {
-                    Text(
-                        text = stringResource(Res.string.support_submit_button),
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
+                Text(stringResource(if (state.isSubmitting) Res.string.support_submitting else Res.string.support_submit_button))
             }
         }
     }
@@ -507,10 +229,5 @@ fun CreateSupportRequestContent(
 
 @Composable
 private fun SectionLabel(label: String) {
-    Text(
-        text = label,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = text
-    )
+    Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = text)
 }

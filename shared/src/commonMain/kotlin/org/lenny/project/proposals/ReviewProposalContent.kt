@@ -17,6 +17,7 @@ import org.lenny.project.jobs.JobsLoadError
 import org.lenny.project.jobs.components.ProposalFormSkeleton
 import org.lenny.project.jobs.components.requestBudget
 import org.lenny.project.jobs.domain.model.JobProposal
+import org.lenny.project.jobs.domain.model.acceptsProposals
 import org.lenny.project.proposals.presentation.*
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
@@ -33,7 +34,7 @@ internal fun ReviewProposalContent(
     val job = state.job
     val proposal = state.submittedProposal
     val canWithdraw = !state.isLoading && !state.loadFailed &&
-        proposal != null && proposal.status in setOf("PENDING", "SUBMITTED")
+        job?.acceptsProposals == true && proposal != null && proposal.status in setOf("PENDING", "SUBMITTED")
     var confirmWithdraw by remember(proposal?.id) { mutableStateOf(false) }
 
     if (confirmWithdraw) {
@@ -173,8 +174,27 @@ private fun SubmittedProposalDetailsBody(
             }
         }
 
+        if (proposal.weeklyOccurrences > 1 || state.isWeeklyEligible) {
+            ProposalSection {
+                ProposalLabel(stringResource(Res.string.weekly_sessions_label))
+                ReadOnlyProposalField(
+                    value = stringResource(
+                        if (proposal.weeklyOccurrences == 1) Res.string.weekly_session_count_one
+                        else Res.string.weekly_session_count_many,
+                        proposal.weeklyOccurrences
+                    )
+                )
+            }
+        }
+
         ProposalSection {
-            ProposalLabel(stringResource(Res.string.provider_proposed_price))
+            ProposalLabel(
+                if (proposal.weeklyOccurrences > 1 || state.isWeeklyEligible) {
+                    stringResource(Res.string.weekly_series_total_price_label, proposal.weeklyOccurrences)
+                } else {
+                    stringResource(Res.string.provider_proposed_price)
+                }
+            )
             ReadOnlyProposalField(
                 value = proposal.proposedPrice.roundToLong().toString(),
                 prefix = stringResource(Res.string.provider_currency)
@@ -247,7 +267,7 @@ private fun ProposalStatusBadge(status: String) {
     val isPositive = status in setOf("PENDING", "SUBMITTED", "ACCEPTED")
     val label = when (status) {
         "ACCEPTED" -> Res.string.marketplace_proposal_status_accepted
-        "REJECTED" -> Res.string.marketplace_proposal_status_rejected
+        "REJECTED" -> Res.string.provider_proposal_not_selected
         "WITHDRAWN" -> Res.string.marketplace_proposal_status_withdrawn
         "EXPIRED" -> Res.string.marketplace_proposal_status_expired
         else -> Res.string.marketplace_proposal_status_pending

@@ -13,6 +13,8 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
+import lenny.shared.generated.resources.Res
+import lenny.shared.generated.resources.setup_error_dob_underage
 import lenny.shared.generated.resources.setup_photo_required
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineDispatcher
@@ -184,7 +186,7 @@ class CustomerSetupApiTest {
                 val client = client(StandardTestDispatcher(testScheduler)) { request ->
                     if (request.url.encodedPath == "/api/v1/customers/me/profile") {
                         respond(
-                            """{"accountId":"customer","fullName":"Mekonnen Natanim","email":"mekonnen@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"AM","profilePhotoUrl":"/api/v1/me/profile-photo","setupComplete":false,"createdAt":"now","updatedAt":"now"}""",
+                            """{"accountId":"customer","fullName":"Mekonnen Natanim","email":"mekonnen@example.com","serviceAreaId":"bole","serviceAreaName":"Bole","preferredLanguage":"AM","dateOfBirth":"1995-04-12","gender":"MALE","profilePhotoUrl":"/api/v1/me/profile-photo","setupComplete":false,"createdAt":"now","updatedAt":"now"}""",
                             headers = jsonHeaders
                         )
                     } else {
@@ -269,6 +271,54 @@ class CustomerSetupApiTest {
             // Even without photo, email should not be reported as an issue
             model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
             assertFalse(model.uiState.value.issues.any { it.field == "email" })
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun dobUnder18AndMissingGenderBlockCustomerContinue() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val client = client(StandardTestDispatcher(testScheduler)) { request ->
+            if (request.url.encodedPath == "/api/v1/customers/me/profile") {
+                respond("", HttpStatusCode.NotFound, headers = jsonHeaders)
+            } else {
+                respond("""[{"id":"bole","name":"Bole","city":"Addis Ababa"}]""", headers = jsonHeaders)
+            }
+        }
+        val session = TestSession(User(
+            id = "customer", email = "mekonnen@example.com", status = AccountStatus.ACTIVE,
+            roles = setOf(AccountRole.CUSTOMER), fullName = "Mekonnen"
+        ))
+        val preferences = object : CustomerSetupPreferences by TestPreferences() {
+            override suspend fun getDefaults(accountId: String) = CustomerSetupDefaults(
+                serviceArea = ServiceArea("bole", "Bole"),
+                preferredLanguage = "en"
+            )
+        }
+        try {
+            val model = CustomerProfileSetupViewModel(
+                CustomerSetupRepositoryImpl(Service(client, session)),
+                session,
+                preferences
+            )
+            advanceUntilIdle()
+            val todayYear = org.lenny.project.jobs.presentation.addisDate().substringBefore("-").toInt()
+            model.onEvent(CustomerProfileSetupUiEvent.DateOfBirthChanged("${todayYear - 17}-01-01"))
+            model.onEvent(CustomerProfileSetupUiEvent.ContinueClicked)
+            val fields = model.uiState.value.issues.map { it.field }
+            assertTrue("dateOfBirth" in fields)
+            assertTrue("gender" in fields)
+            assertEquals(
+                Res.string.setup_error_dob_underage,
+                model.uiState.value.issues.first { it.field == "dateOfBirth" }.resource
+            )
+            assertFalse(model.uiState.value.isSubmitting)
+
+            model.onEvent(CustomerProfileSetupUiEvent.DateOfBirthChanged("${todayYear - 20}-01-01"))
+            model.onEvent(CustomerProfileSetupUiEvent.GenderChanged(org.lenny.project.setup.components.Gender.MALE))
+            assertFalse(model.uiState.value.issues.any { it.field == "dateOfBirth" || it.field == "gender" })
         } finally {
             client.close()
             Dispatchers.resetMain()

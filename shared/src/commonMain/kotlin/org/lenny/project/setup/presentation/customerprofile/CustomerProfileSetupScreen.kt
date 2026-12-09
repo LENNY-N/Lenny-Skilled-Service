@@ -135,7 +135,7 @@ private fun CustomerProfileSetupContent(
             stringResource(Res.string.setup_photo_required)
         )
 
-        org.lenny.project.setup.presentation.SetupIssues(state.issues, autoScroll = state.issues.firstOrNull()?.field !in setOf("fullName", "email", "phone", "serviceAreaId", "preferredLanguage", "photo"))
+        org.lenny.project.setup.presentation.SetupIssues(state.issues, autoScroll = state.issues.firstOrNull()?.field !in setOf("fullName", "email", "phone", "serviceAreaId", "preferredLanguage", "dateOfBirth", "gender", "photo"))
 
         state.errorResource?.let { message ->
             Text(

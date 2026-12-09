@@ -75,6 +75,7 @@ internal data class ProposalResponse(
     val providerMessage: String,
     val conditions: String? = null,
     val status: String = "PENDING",
+    val weeklyOccurrences: Int = 1,
     val createdAt: String = "",
     val updatedAt: String = "",
     val withdrawnAt: String? = null,
@@ -85,7 +86,8 @@ internal data class ProposalResponse(
 internal data class ProposalRequest(
     val proposedPrice: Double,
     val expectedTimeline: String,
-    val providerMessage: String
+    val providerMessage: String,
+    val weeklyOccurrences: Int? = null
 )
 
 @Serializable

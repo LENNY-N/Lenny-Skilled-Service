@@ -55,6 +55,6 @@ val homeModule = module {
     viewModelOf(::ReviewInvitationViewModel)
     viewModel { CustomerBookingDetailsViewModel(get(), get(), getOrNull()) }
     viewModel { params ->
-        JobsViewModel(get(), params.get<JobsRole>(), params.get<String>(), params.getOrNull<JobsDetailTarget>(), get(), getOrNull())
+        JobsViewModel(get(), params.get<JobsRole>(), params.get<String>(), params.getOrNull<JobsDetailTarget>(), get(), getOrNull(), getOrNull())
     }
 }

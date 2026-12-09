@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import lenny.shared.generated.resources.*
 import org.lenny.project.jobs.presentation.InvitationError
 import lenny.shared.generated.resources.info_icon
+import org.jetbrains.compose.resources.pluralStringResource
 import org.lenny.project.home.JobPhoto
 import org.lenny.project.home.ServiceInvitation
 import org.lenny.project.home.components.JobPrimaryButton
@@ -125,12 +126,12 @@ fun ReviewServiceInvitationScreen(
                         )
                     }
 
-                    Text(
-                        text = stringResource(Res.string.jobs_the_provider_will_have_24_hours_to_accept_or_decline),
-                        fontSize = 10.sp,
-                        color = secondaryText,
-                        textAlign = TextAlign.Center
-                    )
+//                    Text(
+//                        text = stringResource(Res.string.jobs_the_provider_will_have_24_hours_to_accept_or_decline),
+//                        fontSize = 10.sp,
+//                        color = secondaryText,
+//                        textAlign = TextAlign.Center
+//                    )
                 }
             }
         }
@@ -146,14 +147,14 @@ fun ReviewServiceInvitationScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Text(
-                    text = stringResource(Res.string.jobs_review_the_service_details_before_sending_your_request),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = secondaryText
-                )
-            }
+//            item {
+//                Text(
+//                    text = stringResource(Res.string.jobs_review_the_service_details_before_sending_your_request),
+//                    fontSize = 12.sp,
+//                    lineHeight = 17.sp,
+//                    color = secondaryText
+//                )
+//            }
 
             item {
                 ProviderInvitationCard(
@@ -173,16 +174,22 @@ fun ReviewServiceInvitationScreen(
             }
 
 
-            item {
-                InvitationMessageCard(
-                    value = uiState.message,
-                    onValueChange = { viewModel.onEvent(ReviewInvitationUiEvent.MessageChanged(it)) }
-                )
+
+            if (uiState.message.isNotBlank()) {
+                item {
+                    InvitationMessageCard(
+                        value = uiState.message,
+                        onValueChange = {
+                            viewModel.onEvent(ReviewInvitationUiEvent.MessageChanged(it))
+                        }
+                    )
+                }
             }
+
 
             item {
                 InvitationInfoNotice(
-                    message = stringResource(Res.string.jobs_sending_an_invitation_is_completely_free),
+                    message = stringResource(Res.string.jobs_sending_an_invitation_is_completely_free,Res.string.jobs_the_provider_will_have_24_hours_to_accept_or_decline),
                     description = stringResource(Res.string.jobs_no_upfront_payment_is_required_until_the_provider_accepts_and_mutually_agre),
                     icon = Res.drawable.info_icon
                 )

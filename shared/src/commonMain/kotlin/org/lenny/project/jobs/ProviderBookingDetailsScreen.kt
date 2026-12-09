@@ -72,6 +72,8 @@ import org.lenny.project.home.Provider
 import org.lenny.project.jobs.components.ActiveJobScaffold
 import org.lenny.project.jobs.components.BookingFeedbackActionBar
 import org.lenny.project.jobs.components.BookingFeedbackSheet
+import org.lenny.project.jobs.components.BookingRescheduleCard
+import org.lenny.project.jobs.components.BookingRescheduleSheet
 import org.lenny.project.jobs.components.JobRequestDetailsSkeleton
 import org.lenny.project.jobs.components.ReportIssueSheet
 import org.lenny.project.jobs.components.requestBudget
@@ -278,6 +280,16 @@ fun ProviderBookingDetailsScreen(
                 onDismissConfirmation = { viewModel.onEvent(JobsUiEvent.DismissReportConfirmation) }
             )
 
+            BookingRescheduleSheet(
+                state = state.reschedule,
+                onDateChanged = { viewModel.onEvent(JobsUiEvent.UpdateRescheduleDate(it)) },
+                onTimeChanged = { viewModel.onEvent(JobsUiEvent.UpdateRescheduleTime(it)) },
+                onReasonChanged = { viewModel.onEvent(JobsUiEvent.UpdateRescheduleReason(it)) },
+                onSubmit = { viewModel.onEvent(JobsUiEvent.SubmitReschedule(resolvedBookingId)) },
+                onDismiss = { viewModel.onEvent(JobsUiEvent.DismissReschedule) },
+                sessionCount = job.sessions.size
+            )
+
             LoadingOverlay(
                 isLoading = state.isUpdating,
                 modifier = modifier
@@ -309,6 +321,34 @@ fun ProviderBookingDetailsScreen(
                     onCallCustomer = phoneUrl?.let { url -> { launch(url) } },
                     onOpenMap = mapsUrl?.let { url -> { launch(url) } },
                     onReportClick = { viewModel.onEvent(JobsUiEvent.OpenReport) },
+                    sessions = job.sessions,
+                    rescheduleContent = if (job.reschedule != null || job.canProposeReschedule) {
+                        {
+                            BookingRescheduleCard(
+                                reschedule = job.reschedule,
+                                canProposeReschedule = job.canProposeReschedule,
+                                isBusy = state.isUpdating || state.reschedule.isSubmitting,
+                                onProposeClick = {
+                                    viewModel.onEvent(
+                                        JobsUiEvent.OpenReschedule(
+                                            initialDate = job.preferredDate,
+                                            initialTime = job.timeWindow
+                                        )
+                                    )
+                                },
+                                onRespond = { rescheduleId, decision ->
+                                    viewModel.onEvent(
+                                        JobsUiEvent.RespondToReschedule(
+                                            bookingId = resolvedBookingId,
+                                            rescheduleId = rescheduleId,
+                                            decision = decision
+                                        )
+                                    )
+                                },
+                                sessionCount = job.sessions.size
+                            )
+                        }
+                    } else null,
                     bottomBarContent = when {
                         canCancel || startAction != null || reportCompleteAction != null || state.updateFailed -> {
                             {

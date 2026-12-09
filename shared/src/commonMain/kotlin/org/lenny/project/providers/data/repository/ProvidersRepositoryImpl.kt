@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import org.lenny.project.home.ProviderReview
 import org.lenny.project.providers.domain.model.ProviderMainCategory
+import org.lenny.project.providers.domain.model.ProviderSubcategory
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.home.Provider
 import org.lenny.project.providers.data.dto.PageResponseProviderReviewResponse
@@ -109,6 +110,33 @@ internal class ProvidersRepositoryImpl(
         val mainCategories = categories.asSequence().filter { it.active && it.parentId == null }.map {
             ProviderMainCategory(it.id, it.name.en.trim(), it.name.am.trim())
         }.toList()
+        val flatSubcategories = categories.asSequence()
+            .filter { it.active && !it.parentId.isNullOrBlank() }
+            .map {
+                ProviderSubcategory(
+                    id = it.id,
+                    parentId = it.parentId!!.trim(),
+                    englishName = it.name.en.trim(),
+                    amharicName = it.name.am.trim()
+                )
+            }
+        val nestedSubcategories = categories.asSequence()
+            .filter { it.active }
+            .flatMap { parent ->
+                parent.subcategories.asSequence()
+                    .filter { it.active }
+                    .map { child ->
+                        ProviderSubcategory(
+                            id = child.id,
+                            parentId = child.parentId?.trim()?.ifBlank { null } ?: parent.id,
+                            englishName = child.name.en.trim(),
+                            amharicName = child.name.am.trim()
+                        )
+                    }
+            }
+        val subcategories = (flatSubcategories + nestedSubcategories)
+            .distinctBy { it.id to it.parentId }
+            .toList()
         val mainCategory = mainCategories.firstOrNull { it.id == categoryId } ?: mainCategories.firstOrNull()
 
         val photoUrl = publicPhotoUrl(base, profilePhotoUrl)
@@ -151,7 +179,8 @@ internal class ProvidersRepositoryImpl(
                     protectedPhotoPath = protectedPhotoPath(base, resolvedUrl)
                 )
             },
-            mainCategories = mainCategories
+            mainCategories = mainCategories,
+            subcategories = subcategories
         )
     }
 }

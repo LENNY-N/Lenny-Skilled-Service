@@ -58,5 +58,5 @@ object Routes {
     const val CUSTOMER_REQUESTS = "api/v1/customers/me/requests"
     const val PROVIDERS = "api/v1/providers"
     const val PROVIDER_INVITATIONS = "api/v1/providers/me/invitations"
-    const val SUPPORT_REQUESTS = "api/v1/me/support-requests"
+    const val SUPPORT_CASES = "api/v1/me/support-cases"
 }

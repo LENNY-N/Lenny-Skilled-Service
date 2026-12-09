@@ -32,6 +32,7 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.messages_composer_placeholder
 import lenny.shared.generated.resources.messages_send
 import lenny.shared.generated.resources.right_main_icon
+import lenny.shared.generated.resources.send_icon
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.theme.background
@@ -113,7 +114,7 @@ fun MessageComposer(
                         )
                     } else {
                         Icon(
-                            painter = painterResource(Res.drawable.right_main_icon),
+                            painter = painterResource(Res.drawable.send_icon),
                             contentDescription = stringResource(Res.string.messages_send),
                             tint = if (canSend) primary else secondaryText,
                             modifier = Modifier.size(18.dp)

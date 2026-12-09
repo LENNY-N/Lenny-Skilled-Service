@@ -132,8 +132,8 @@ class ProviderSubmittedProposalTest {
         )
         val client = HttpClient(MockEngine { request ->
             when (request.url.encodedPath) {
-                "/api/v1/providers/me/jobs" -> respond(
-                    """[{
+                "/api/v1/providers/me/jobs/request-pre" -> respond(
+                    """{
                         "requestId":"request-pre",
                         "categoryId":"cat-1",
                         "customerId":"cust-1",
@@ -143,7 +143,7 @@ class ProviderSubmittedProposalTest {
                         "generalArea":"Bole",
                         "preferredDate":"2026-12-08",
                         "myProposal":{"id":"prop-pre","status":"PENDING"}
-                    }]""",
+                    }""",
                     headers = jsonHeaders
                 )
                 "/api/v1/providers/me/proposals" -> respond(
@@ -217,15 +217,15 @@ class ProviderSubmittedProposalTest {
         )
         val client = HttpClient(MockEngine { request ->
             when (request.url.encodedPath) {
-                "/api/v1/providers/me/jobs" -> respond(
-                    """[{
+                "/api/v1/providers/me/jobs/request-1" -> respond(
+                    """{
                         "requestId":"request-1",
                         "categoryId":"cat-1",
                         "title":"Kitchen sink leak",
                         "description":"Leak under sink",
                         "generalArea":"Bole",
                         "preferredDate":"2026-12-05"
-                    }]""",
+                    }""",
                     headers = jsonHeaders
                 )
                 "/api/v1/providers/me/requests/request-1/proposals" -> {

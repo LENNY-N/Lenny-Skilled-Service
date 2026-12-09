@@ -51,12 +51,12 @@ fun ProviderPricingCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = stringResource(Res.string.providers_estimated_starting_rate),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = secondaryText
-                )
+//                Text(
+//                    text = stringResource(Res.string.providers_estimated_starting_rate),
+//                    fontSize = 10.sp,
+//                    fontWeight = FontWeight.Medium,
+//                    color = secondaryText
+//                )
 
                 Text(
                     text = if (startingRate >= 0) stringResource(Res.string.jobs_etb_value, startingRate)

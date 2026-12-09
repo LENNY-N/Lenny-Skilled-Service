@@ -7,6 +7,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import org.lenny.project.jobs.domain.model.BookingActionItem
 import org.lenny.project.jobs.domain.model.BookingActionKind
+import org.lenny.project.jobs.domain.model.BookingReschedule
+import org.lenny.project.jobs.domain.model.BookingSession
+import org.lenny.project.jobs.domain.model.RescheduleActor
+import org.lenny.project.jobs.domain.model.RescheduleDecision
+import org.lenny.project.jobs.domain.model.RescheduleStatus
 
 @Serializable
 internal data class CustomerBookingResponse(
@@ -30,7 +35,31 @@ internal data class CustomerBookingResponse(
     val cancelledAt: String? = null,
     val cancellationReason: String? = null,
     val statusHistory: List<BookingStatusHistoryResponse> = emptyList(),
-    val availableActions: List<JsonElement> = emptyList()
+    val availableActions: List<JsonElement> = emptyList(),
+    val canProposeReschedule: Boolean = false,
+    val reschedule: BookingRescheduleResponse? = null,
+    val sessions: List<BookingSessionResponse> = emptyList()
+)
+
+@Serializable
+internal data class BookingSessionResponse(
+    val id: String = "",
+    val sessionNumber: Int? = null,
+    val occurrenceNumber: Int? = null,
+    val index: Int? = null,
+    val status: String = "",
+    val scheduledStart: String = "",
+    val scheduledEnd: String = "",
+    val scheduledLocalStart: String? = null,
+    val scheduledLocalEnd: String? = null
+)
+
+internal fun BookingSessionResponse.toDomain(fallbackNumber: Int): BookingSession = BookingSession(
+    id = id,
+    sessionNumber = sessionNumber ?: occurrenceNumber ?: index ?: fallbackNumber,
+    status = status,
+    scheduledStart = scheduledLocalStart?.takeIf { it.isNotBlank() } ?: scheduledStart,
+    scheduledEnd = scheduledLocalEnd?.takeIf { it.isNotBlank() } ?: scheduledEnd
 )
 
 @Serializable
@@ -52,6 +81,44 @@ internal data class BookingActionResponse(
 @Serializable
 internal data class CancelBookingRequest(
     val reason: String? = null
+)
+
+@Serializable
+internal data class ProposeBookingRescheduleRequest(
+    val scheduledStart: String,
+    val reason: String? = null
+)
+
+@Serializable
+internal data class RespondToBookingRescheduleRequest(
+    val decision: String
+)
+
+@Serializable
+internal data class BookingRescheduleResponse(
+    val id: String,
+    val status: String,
+    val proposedBy: String,
+    val allowedDecisions: List<String> = emptyList(),
+    val scheduledStart: String,
+    val scheduledEnd: String,
+    val reason: String? = null,
+    val createdAt: String = "",
+    val expiresAt: String = "",
+    val decidedAt: String? = null
+)
+
+internal fun BookingRescheduleResponse.toDomain(): BookingReschedule = BookingReschedule(
+    id = id,
+    status = RescheduleStatus.fromApi(status),
+    proposedBy = RescheduleActor.fromApi(proposedBy),
+    allowedDecisions = allowedDecisions.mapNotNull(RescheduleDecision::fromApiOrNull),
+    scheduledStart = scheduledStart,
+    scheduledEnd = scheduledEnd,
+    reason = reason,
+    createdAt = createdAt,
+    expiresAt = expiresAt,
+    decidedAt = decidedAt
 )
 
 internal fun parseAvailableActions(elements: List<JsonElement>): List<BookingActionItem> =
@@ -82,4 +149,21 @@ private fun detectBookingActionKind(raw: String): BookingActionKind? {
         normalized.endsWith("/cancel") || normalized == "cancel" || normalized == "cancel_booking" -> BookingActionKind.CANCEL
         else -> null
     }
+}
+
+/** Cancellation evidence takes precedence over a stale summary status. */
+internal fun resolvedBookingStatus(
+    status: String,
+    cancelledAt: String?,
+    cancellationReason: String?,
+    statusHistory: List<BookingStatusHistoryResponse>
+): String {
+    val normalized = status.trim().uppercase()
+    val latestHistoryStatus = statusHistory.maxByOrNull { it.occurredAt }?.toStatus?.trim()?.uppercase()
+    return if (
+        normalized in setOf("CANCELLED", "CANCELED") ||
+        !cancelledAt.isNullOrBlank() ||
+        !cancellationReason.isNullOrBlank() ||
+        latestHistoryStatus in setOf("CANCELLED", "CANCELED")
+    ) "CANCELLED" else normalized
 }

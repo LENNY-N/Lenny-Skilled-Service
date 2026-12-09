@@ -10,6 +10,8 @@ import lenny.shared.generated.resources.proposals_additional_conditions
 import lenny.shared.generated.resources.proposals_hide_details
 import lenny.shared.generated.resources.proposals_provider_s_message
 import lenny.shared.generated.resources.proposals_view_details
+import lenny.shared.generated.resources.weekly_session_count_many
+import lenny.shared.generated.resources.weekly_total_price_value
 import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -127,11 +129,28 @@ fun ProposalAccordionCard(
                 // Price + Expected Timeline + Toggle Link
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = stringResource(Res.string.jobs_etb_value, proposal.proposedPrice),
+                        text = if (proposal.weeklyOccurrences > 1) {
+                            stringResource(Res.string.weekly_total_price_value, proposal.proposedPrice)
+                        } else {
+                            stringResource(Res.string.jobs_etb_value, proposal.proposedPrice)
+                        },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = text
                     )
+
+                    if (proposal.weeklyOccurrences > 1) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(
+                                Res.string.weekly_session_count_many,
+                                proposal.weeklyOccurrences
+                            ),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primary
+                        )
+                    }
 
                     Spacer(Modifier.height(2.dp))
 

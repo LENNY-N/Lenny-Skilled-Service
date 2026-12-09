@@ -78,10 +78,14 @@ import lenny.shared.generated.resources.info_icon
 import lenny.shared.generated.resources.main_location_icon
 import lenny.shared.generated.resources.password_icon
 import lenny.shared.generated.resources.right_main_icon
+import lenny.shared.generated.resources.jobs_reschedule_section_title
+import lenny.shared.generated.resources.weekly_session_item_title
+import lenny.shared.generated.resources.weekly_sessions_section_title
 import org.lenny.project.home.ActiveJob
 import org.lenny.project.home.JobStatus
 import org.lenny.project.home.components.ActiveJobCard
 import org.lenny.project.home.components.IconText
+import org.lenny.project.jobs.domain.model.BookingSession
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TopBar
 import org.lenny.project.utils.components.LennyPullToRefreshBox
@@ -127,6 +131,8 @@ fun ActiveJobScaffold(
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     onMessage: (() -> Unit)? = null,
+    sessions: List<BookingSession> = emptyList(),
+    rescheduleContent: (@Composable () -> Unit)? = null,
 
     // Bottom navigation callback
     onBottomNavigation: (String) -> Unit = {}
@@ -282,6 +288,30 @@ fun ActiveJobScaffold(
                     agreedPriceText = agreedPriceText,
                     onViewFullInfo = onViewFullInfo
                 )
+            }
+
+            if (sessions.size > 1) {
+                item {
+                    ActiveJobSectionTitle(
+                        stringResource(Res.string.weekly_sessions_section_title, sessions.size)
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    BookingSessionsCard(sessions = sessions)
+                }
+            }
+
+            if (rescheduleContent != null) {
+                item {
+                    ActiveJobSectionTitle(
+                        stringResource(Res.string.jobs_reschedule_section_title)
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    rescheduleContent()
+                }
             }
 
             // Service location
@@ -1107,6 +1137,74 @@ private fun ActiveJobBottomBar(
                         color = if (destination == "Jobs")
                             primary else secondaryText
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookingSessionsCard(
+    sessions: List<BookingSession>,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = surface,
+        border = BorderStroke(1.dp, border),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            sessions.forEachIndexed { index, session ->
+                if (index > 0) {
+                    HorizontalDivider(color = border)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.weekly_session_item_title, session.sessionNumber),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = text
+                        )
+                        val dateText = formatDisplayDate(session.scheduledDateText)
+                            .ifBlank { session.scheduledDateText }
+                        val timeText = session.scheduledTimeRangeText
+                        val scheduleLine = listOf(dateText, timeText)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                        if (scheduleLine.isNotBlank()) {
+                            Text(
+                                text = scheduleLine,
+                                fontSize = 12.sp,
+                                color = secondaryText
+                            )
+                        }
+                    }
+                    if (session.status.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = primary.copy(alpha = 0.1f)
+                        ) {
+                            Text(
+                                text = localizedOptionLabel(session.statusOptionLabel),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

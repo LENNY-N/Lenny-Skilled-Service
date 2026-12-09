@@ -32,6 +32,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.jobs.domain.model.JobRequest
 import org.lenny.project.jobs.domain.model.JobsRole
 import org.lenny.project.jobs.domain.model.JobsTab
+import org.lenny.project.jobs.domain.model.isClosedProviderApplication
 import org.lenny.project.theme.*
 import org.lenny.project.utils.formatDisplayDate
 import org.lenny.project.utils.formatPreferredTime
@@ -39,8 +40,8 @@ import org.lenny.project.utils.localizedOptionLabel
 
 @Composable
 fun CustomerJobRequestCard(job: JobRequest, onClick: () -> Unit, modifier: Modifier = Modifier,
-    provider: Provider? = null, onProviderClick: (() -> Unit)? = null) {
-    JobRequestCard(job, JobsRole.CUSTOMER, onClick, modifier, provider, onProviderClick)
+    provider: Provider? = null, onProviderClick: (() -> Unit)? = null, isBlocked: Boolean = false) {
+    JobRequestCard(job, JobsRole.CUSTOMER, onClick, modifier, provider, onProviderClick, isBlocked = isBlocked)
 }
 
 @Composable
@@ -48,9 +49,10 @@ fun ProviderJobRequestCard(
     job: JobRequest,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    customer: CustomerProfileUiState? = null
+    customer: CustomerProfileUiState? = null,
+    isBlocked: Boolean = false
 ) {
-    JobRequestCard(job, JobsRole.PROVIDER, onClick, modifier, customer = customer)
+    JobRequestCard(job, JobsRole.PROVIDER, onClick, modifier, customer = customer, isBlocked = isBlocked)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,9 +64,10 @@ private fun JobRequestCard(
     modifier: Modifier,
     provider: Provider? = null,
     onProviderClick: (() -> Unit)? = null,
-    customer: CustomerProfileUiState? = null
+    customer: CustomerProfileUiState? = null,
+    isBlocked: Boolean = false
 ) {
-    val (statusBgColor, statusTextColor) = requestStatusColors(job)
+    val (statusBgColor, statusTextColor) = requestStatusColors(job, isBlocked)
     val (monthLabel, dayLabel) = rememberDateBadgeParts(job.preferredDate)
     val formattedTime = job.timeWindow.takeIf { it.isNotBlank() }?.let { formatPreferredTime(it) }.orEmpty()
 
@@ -158,7 +161,7 @@ private fun JobRequestCard(
                                 color = statusBgColor
                             ) {
                                 Text(
-                                    text = requestStatus(job, role),
+                                    text = requestStatus(job, role, isBlocked),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                     color = statusTextColor,
                                     fontSize = 11.sp,
@@ -258,10 +261,13 @@ private fun JobRequestCard(
 }
 
 @Composable
-internal fun requestStatusColors(job: JobRequest): Pair<Color, Color> {
+internal fun requestStatusColors(job: JobRequest, isBlocked: Boolean = false): Pair<Color, Color> {
+    if (isBlocked) return lightRed to errorRed
     val status = job.status.uppercase()
     val invitation = job.invitationStatus?.uppercase()
     return when {
+        job.isClosedProviderApplication && job.myProposalStatus?.uppercase() == "WITHDRAWN" -> softSurface to secondaryText
+        job.isClosedProviderApplication -> lightRed to errorRed
         status in setOf("CANCELLED", "CANCELED", "EXPIRED") ||
             invitation in setOf("DECLINED", "EXPIRED") -> lightRed to errorRed
 
@@ -387,7 +393,7 @@ internal fun RequestCategoryHeader(job: JobRequest, role: JobsRole) {
                 fontWeight = FontWeight.SemiBold
             )
         }
-        val negative = job.status in setOf("CANCELLED", "CANCELED") || job.invitationStatus == "DECLINED"
+        val negative = job.isClosedProviderApplication || job.status in setOf("CANCELLED", "CANCELED") || job.invitationStatus == "DECLINED"
         val positive = job.status in setOf("OPEN", "BOOKED") || job.invitationStatus == "ACCEPTED"
         Surface(
             shape = RoundedCornerShape(50),
@@ -466,8 +472,14 @@ internal fun requestCategoryIcon(category: String): DrawableResource = when (cat
 }
 
 @Composable
-internal fun requestStatus(job: JobRequest, role: JobsRole): String = stringResource(
+internal fun requestStatus(job: JobRequest, role: JobsRole, isBlocked: Boolean = false): String = stringResource(
     when {
+        isBlocked -> Res.string.messages_blocked_badge
+        role == JobsRole.PROVIDER && job.isClosedProviderApplication -> when (job.myProposalStatus?.uppercase()) {
+            "REJECTED" -> Res.string.provider_proposal_not_selected
+            "WITHDRAWN" -> Res.string.provider_job_withdrawn
+            else -> Res.string.provider_job_expired
+        }
         job.status in setOf("CANCELLED", "CANCELED") -> Res.string.marketplace_status_cancelled
         job.status == "COMPLETED" -> Res.string.provider_job_completed
         job.status.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW") -> Res.string.jobs_waiting_for_confirmation

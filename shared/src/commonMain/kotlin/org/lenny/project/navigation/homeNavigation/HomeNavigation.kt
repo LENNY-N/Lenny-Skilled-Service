@@ -44,6 +44,8 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
+import io.ktor.client.call.body
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -53,11 +55,13 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.request_photo_failed
 import lenny.shared.generated.resources.profile_action_unavailable
 import lenny.shared.generated.resources.profile_saved
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
+import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.navigation.session.MainSessionStore
 import org.lenny.project.home.components.HomeBottomBar
 import org.lenny.project.home.components.HomeTab
@@ -101,9 +105,20 @@ import org.lenny.project.messaging.presentation.ConversationsViewModel
 import org.lenny.project.navigation.appNavigation.HomeStartDestination
 import org.lenny.project.notifications.domain.InboxNotification
 import org.lenny.project.notifications.domain.NotificationCategory
+import org.lenny.project.profile.domain.CustomerProfileRepository
+import org.lenny.project.profile.domain.ProviderProfileRepository
 import org.lenny.project.profile.presentation.CustomerEditProfileScreen
 import org.lenny.project.profile.presentation.ProviderEditProfileScreen
 import org.lenny.project.profile.presentation.SettingsScreen
+import org.lenny.project.setup.components.Gender
+import org.lenny.project.setup.components.MissingPersonalInfoDialog
+import org.lenny.project.setup.components.isAtLeast18YearsOld
+import org.lenny.project.setup.components.toSetupGender
+import org.lenny.project.setup.data.dto.ProviderOnboardingStatusResponse
+import org.lenny.project.setup.data.repository.CustomerSetupRepository
+import org.lenny.project.setup.domain.model.CustomerProfile
+import org.lenny.project.setup.domain.model.CustomerProfileUpdate
+import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import org.lenny.project.proposals.AcceptedProposalDetails
 import org.lenny.project.proposals.ProposalAcceptedScreen
 import org.lenny.project.proposals.ProposalDetailsScreen
@@ -273,6 +288,63 @@ fun HomeNavigation(
         mutableStateOf(emptySet<String>())
     }
     val jobsRepository: org.lenny.project.jobs.domain.repository.JobsRepository = koinInject()
+    val apiService: Service = koinInject()
+    val customerSetupRepository: CustomerSetupRepository = koinInject()
+    val customerProfileRepository: CustomerProfileRepository = koinInject()
+    val providerProfileRepository: ProviderProfileRepository = koinInject()
+
+    var showMissingPersonalInfoDialog by remember(user?.id, startDestination) { mutableStateOf(false) }
+    var missingInfoDob by remember(user?.id, startDestination) { mutableStateOf("") }
+    var missingInfoGender by remember(user?.id, startDestination) { mutableStateOf<Gender?>(null) }
+    var missingInfoDobError by remember(user?.id, startDestination) { mutableStateOf<StringResource?>(null) }
+    var missingInfoGenderError by remember(user?.id, startDestination) { mutableStateOf<StringResource?>(null) }
+    var missingInfoSubmitError by remember(user?.id, startDestination) { mutableStateOf<String?>(null) }
+    var isSavingMissingInfo by remember(user?.id, startDestination) { mutableStateOf(false) }
+    var existingCustomerProfile by remember(user?.id, startDestination) { mutableStateOf<CustomerProfile?>(null) }
+    var existingProviderProfile by remember(user?.id, startDestination) { mutableStateOf<ProviderProfessionalProfile?>(null) }
+
+    LaunchedEffect(user?.id, startDestination) {
+        if (user == null) return@LaunchedEffect
+        when (startDestination) {
+            HomeStartDestination.CUSTOMER_HOME -> {
+                try {
+                    val onboarding = customerSetupRepository.getOnboarding()
+                    if (!onboarding.dateOfBirthProvided || !onboarding.genderProvided) {
+                        val profile = customerProfileRepository.getProfile()
+                        existingCustomerProfile = profile
+                        missingInfoDob = profile.dateOfBirth.orEmpty()
+                        missingInfoGender = profile.gender?.toSetupGender()
+                        showMissingPersonalInfoDialog = true
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+            HomeStartDestination.PROVIDER_HOME -> {
+                try {
+                    val response = apiService.getProviderOnboarding()
+                    if (response.status.isSuccess()) {
+                        val onboarding = response.body<ProviderOnboardingStatusResponse>()
+                        val requirements = onboarding.requirements
+                        if (requirements != null &&
+                            (!requirements.dateOfBirthProvided || !requirements.genderProvided)
+                        ) {
+                            val profile = providerProfileRepository.getProfile()
+                            existingProviderProfile = profile
+                            missingInfoDob = profile.dateOfBirth.orEmpty()
+                            missingInfoGender = profile.gender?.toSetupGender()
+                            showMissingPersonalInfoDialog = true
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+            else -> Unit
+        }
+    }
 
     val bottomBarPlaceholder: @Composable () -> Unit = {
         Spacer(
@@ -1081,7 +1153,15 @@ fun HomeNavigation(
                             navController.navigate(ServiceDetails) { launchSingleTop = true }
                         }
                     },
-                        onViewProvider = { navController.navigate(ProviderProfile(provider.id, allowInvite = false)) },
+                        onViewProvider = {
+                            navController.navigate(
+                                ProviderProfile(
+                                    provider.id,
+                                    allowInvite = false,
+                                    categoryId = jobDraft.categoryId.ifBlank { null }
+                                )
+                            )
+                        },
                         onSend = { sentInvitation ->
                             invitedProviderIds = invitedProviderIds + sentInvitation.provider.id
                             navController.navigate(InvitationSent(sentInvitation.id, jobDraft.title)) {
@@ -1096,6 +1176,12 @@ fun HomeNavigation(
                 JobConfirmationScreen(
                     jobTitle = route.title,
                     isInvitation = true,
+                    onHome = {
+                        navController.navigate(CustomerHome) {
+                            popUpTo<CustomerHome> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onTrackJob = { navController.navigate(JobRequestDetails(route.requestId)) },
                     onPostAnother = {
                         if (!navController.popBackStack<MatchingProviders>(inclusive = false)) {
@@ -1413,6 +1499,77 @@ fun HomeNavigation(
                 .navigationBarsPadding()
                 .padding(bottom = if (selectedTab != null) 80.dp else 0.dp)
         )
+
+        if (showMissingPersonalInfoDialog) {
+            MissingPersonalInfoDialog(
+                dateOfBirth = missingInfoDob,
+                gender = missingInfoGender,
+                dobError = missingInfoDobError,
+                genderError = missingInfoGenderError,
+                submitError = missingInfoSubmitError,
+                isSaving = isSavingMissingInfo,
+                onDateOfBirthChanged = {
+                    missingInfoDob = it
+                    missingInfoDobError = null
+                    missingInfoSubmitError = null
+                },
+                onGenderChanged = {
+                    missingInfoGender = it
+                    missingInfoGenderError = null
+                    missingInfoSubmitError = null
+                },
+                onSave = {
+                    if (isSavingMissingInfo) return@MissingPersonalInfoDialog
+                    val dobErr = when {
+                        missingInfoDob.isBlank() -> Res.string.setup_error_dob_required
+                        !isAtLeast18YearsOld(missingInfoDob) -> Res.string.setup_error_dob_underage
+                        else -> null
+                    }
+                    val genderErr = if (missingInfoGender == null) Res.string.setup_error_gender_required else null
+                    missingInfoDobError = dobErr
+                    missingInfoGenderError = genderErr
+                    if (dobErr != null || genderErr != null) return@MissingPersonalInfoDialog
+
+                    val selectedGender = missingInfoGender ?: return@MissingPersonalInfoDialog
+                    isSavingMissingInfo = true
+                    missingInfoSubmitError = null
+                    coroutineScope.launch {
+                        try {
+                            if (startDestination == HomeStartDestination.PROVIDER_HOME) {
+                                val current = existingProviderProfile ?: providerProfileRepository.getProfile()
+                                providerProfileRepository.saveProfile(
+                                    current.copy(
+                                        dateOfBirth = missingInfoDob,
+                                        gender = selectedGender.name
+                                    )
+                                )
+                            } else {
+                                val current = existingCustomerProfile ?: customerProfileRepository.getProfile()
+                                customerProfileRepository.saveProfile(
+                                    CustomerProfileUpdate(
+                                        fullName = current.fullName.orEmpty(),
+                                        email = current.email,
+                                        phone = current.phone,
+                                        preferredLanguage = current.preferredLanguage ?: "en",
+                                        serviceAreaId = current.serviceArea?.id.orEmpty(),
+                                        dateOfBirth = missingInfoDob,
+                                        gender = selectedGender.name
+                                    )
+                                )
+                            }
+                            showMissingPersonalInfoDialog = false
+                            onSetupComplete()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            missingInfoSubmitError = e.message ?: unavailableMessage
+                        } finally {
+                            isSavingMissingInfo = false
+                        }
+                    }
+                }
+            )
+        }
     }
 }
 

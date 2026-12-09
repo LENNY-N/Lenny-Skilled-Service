@@ -67,11 +67,16 @@ internal class AndroidPush(
 
     private fun createMessageChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            permissions.createNotificationChannel(NotificationChannel(
+            val channel = NotificationChannel(
                 application.getString(R.string.push_message_channel_id),
                 application.getString(R.string.push_message_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ))
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                enableLights(true)
+                lightColor = LENNY_BRAND_COLOR
+                enableVibration(true)
+            }
+            permissions.createNotificationChannel(channel)
         }
     }
 
@@ -114,4 +119,8 @@ internal class AndroidPush(
     }
 
     private data class Registration(val accountId: String?, val allowed: Boolean, val installationId: String?)
+
+    private companion object {
+        const val LENNY_BRAND_COLOR = 0xFF0D5C58.toInt()
+    }
 }

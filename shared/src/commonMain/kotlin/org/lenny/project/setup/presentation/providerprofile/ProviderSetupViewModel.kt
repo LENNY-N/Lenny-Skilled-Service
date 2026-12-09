@@ -32,6 +32,8 @@ import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.domain.validation.isValidEmail
+import org.lenny.project.setup.components.isAtLeast18YearsOld
+import org.lenny.project.setup.components.toSetupGender
 import org.lenny.project.setup.domain.model.*
 import org.lenny.project.setup.domain.repository.ProviderSetupRepository
 import org.lenny.project.setup.domain.repository.ProviderAttachmentRepository
@@ -275,6 +277,8 @@ class ProviderSetupViewModel(
                                 coversAllAreas = defaults.coversAllAreas || profile?.serviceArea == "All Addis Ababa",
                                 pricingSummary = profile?.pricingSummary.orEmpty(),
                                 bio = profile?.professionalDescription.orEmpty(),
+                                dateOfBirth = profile?.dateOfBirth.orEmpty(),
+                                gender = profile?.gender?.toSetupGender(),
                                 selectedCategoryIds = categories,
                                 isLoading = false,
                                 loadFailed = false,
@@ -396,6 +400,8 @@ class ProviderSetupViewModel(
     private fun updateForm(event: ProviderSetupUiEvent) {
         when (event) {
             is ProviderSetupUiEvent.NameChanged -> updateProfile("fullName") { it.copy(fullName = event.value) }
+            is ProviderSetupUiEvent.DateOfBirthChanged -> updateProfile("dateOfBirth") { it.copy(dateOfBirth = event.value) }
+            is ProviderSetupUiEvent.GenderChanged -> updateProfile("gender") { it.copy(gender = event.value) }
             is ProviderSetupUiEvent.EmailChanged -> updateProfile("email") {
                 if (it.emailProvidedByAuth) it else it.copy(
                     email = event.value,
@@ -776,6 +782,11 @@ class ProviderSetupViewModel(
             fun invalid(field: String, resource: StringResource) { add(SetupIssue(field, resource)) }
             if (form.photo == null && !form.hasUploadedPhoto) invalid("photo", Res.string.setup_photo_required)
             if (form.fullName.isBlank()) invalid("fullName", Res.string.setup_error_name_required)
+            when {
+                form.dateOfBirth.isBlank() -> invalid("dateOfBirth", Res.string.setup_error_dob_required)
+                !isAtLeast18YearsOld(form.dateOfBirth) -> invalid("dateOfBirth", Res.string.setup_error_dob_underage)
+            }
+            if (form.gender == null) invalid("gender", Res.string.setup_error_gender_required)
             if (years == null || years !in 0..80) invalid("experienceYears", Res.string.setup_error_years_invalid)
             if ((trimmedEmail.isNotEmpty() || !emailOptional) && !isValidEmail(trimmedEmail)) invalid("email", Res.string.setup_error_email_invalid)
             if (phone == null) invalid("phone", Res.string.setup_error_phone_invalid)
@@ -817,7 +828,9 @@ class ProviderSetupViewModel(
             coverageText, form.pricingSummary.trim(), form.bio.trim(),
             portfolioSummary = confirmedProfile?.portfolioSummary,
             qualifications = confirmedProfile?.qualifications,
-            previousWork = confirmedProfile?.previousWork
+            previousWork = confirmedProfile?.previousWork,
+            dateOfBirth = form.dateOfBirth,
+            gender = form.gender?.name
         )
         if ((request.portfolioSummary?.length ?: 0) > 4000) {
             profileError(ProviderSetupError.SUMMARY_TOO_LONG); return

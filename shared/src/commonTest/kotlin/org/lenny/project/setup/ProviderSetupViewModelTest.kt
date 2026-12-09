@@ -330,9 +330,26 @@ class ProviderSetupViewModelTest {
         } finally { model.viewModelScope.cancel(); Dispatchers.resetMain() }
     }
 
+    @Test fun dobUnder18AndMissingGenderBlockProviderContinue() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = ProviderSetupFakeRepository()
+        val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
+        try {
+            advanceUntilIdle()
+            fillProfile(model)
+            val todayYear = org.lenny.project.jobs.presentation.addisDate().substringBefore("-").toInt()
+            model.onEvent(ProviderSetupUiEvent.DateOfBirthChanged("${todayYear - 17}-01-01"))
+            model.onEvent(ProviderSetupUiEvent.ProfileContinueClicked)
+            assertTrue(model.uiState.value.profile.issues.any { it.field == "dateOfBirth" })
+            assertEquals(0, repo.profileWrites)
+        } finally { model.viewModelScope.cancel(); Dispatchers.resetMain() }
+    }
+
     private fun fillProfile(model: ProviderSetupViewModel) {
         model.onEvent(ProviderSetupUiEvent.NameChanged("Sara Tadesse"))
         model.onEvent(ProviderSetupUiEvent.PhoneChanged("0911234567"))
+        model.onEvent(ProviderSetupUiEvent.DateOfBirthChanged("1995-04-12"))
+        model.onEvent(ProviderSetupUiEvent.GenderChanged(org.lenny.project.setup.components.Gender.FEMALE))
         model.onEvent(ProviderSetupUiEvent.DistrictChanged(ServiceArea("bole", "Bole")))
         model.onEvent(ProviderSetupUiEvent.CategoryChanged("plumbing"))
         model.onEvent(ProviderSetupUiEvent.ExperienceYearsChanged("4"))

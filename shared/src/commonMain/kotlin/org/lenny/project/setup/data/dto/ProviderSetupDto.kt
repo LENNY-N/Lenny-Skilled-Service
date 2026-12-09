@@ -19,7 +19,9 @@ internal data class ProviderProfileRequest(
     val professionalDescription: String,
     val portfolioSummary: String? = null,
     val qualifications: List<ProviderQualificationDto>? = null,
-    val previousWork: List<ProviderWorkSampleDto>? = null
+    val previousWork: List<ProviderWorkSampleDto>? = null,
+    val dateOfBirth: String? = null,
+    val gender: String? = null
 )
 
 @Serializable
@@ -28,6 +30,8 @@ internal data class ProviderProfileResponse(
     val fullName: String? = null,
     val email: String? = null,
     val phone: String? = null,
+    val dateOfBirth: String? = null,
+    val gender: String? = null,
     val experienceYears: Int,
     val skills: List<String>,
     val serviceArea: String,
@@ -116,7 +120,9 @@ internal fun ProviderProfessionalProfile.toProfileRequest() = ProviderProfileReq
     },
     previousWork = previousWork?.map {
         ProviderWorkSampleDto(it.title, it.description, it.imageUrl)
-    }
+    },
+    dateOfBirth = dateOfBirth,
+    gender = gender
 )
 
 @Serializable

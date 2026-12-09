@@ -319,7 +319,7 @@ fun SettingsScreen(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            text = block.blockedAccountId,
+                                            text = block.blockedAccountName?.takeIf { it.isNotBlank() } ?: block.blockedAccountId,
                                             color = text,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold

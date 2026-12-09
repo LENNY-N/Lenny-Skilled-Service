@@ -49,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.messages_action_failed
@@ -61,6 +63,7 @@ import lenny.shared.generated.resources.messages_block_reason_safety
 import lenny.shared.generated.resources.messages_block_reason_spam
 import lenny.shared.generated.resources.messages_block_user
 import lenny.shared.generated.resources.messages_blocked_by_me_notice
+import lenny.shared.generated.resources.messages_blocked_cant_view_notice
 import lenny.shared.generated.resources.messages_blocked_notice
 import lenny.shared.generated.resources.messages_cancel
 import lenny.shared.generated.resources.messages_chat_empty_body
@@ -104,6 +107,17 @@ fun ChatScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    var wasStopped by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        wasStopped = true
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (wasStopped) {
+            wasStopped = false
+            viewModel.onForegroundResumed()
+        }
+    }
     val sendFailedText = stringResource(Res.string.messages_send_failed)
     val contactInfoRejectedText = stringResource(Res.string.messages_contact_info_rejected)
     val actionFailedText = stringResource(Res.string.messages_action_failed)
@@ -475,7 +489,8 @@ fun ChatContent(
                 }
             }
             state.error != null -> {
-                val isForbidden = state.error == MessagingError.Forbidden
+                val isBlockedError = state.error == MessagingError.UserBlocked
+                val isForbidden = state.error == MessagingError.Forbidden || isBlockedError
                 Column(
                     modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -483,8 +498,11 @@ fun ChatContent(
                 ) {
                     Text(
                         text = stringResource(
-                            if (isForbidden) Res.string.messages_forbidden_notice
-                            else Res.string.messages_chat_load_failed
+                            when {
+                                isBlockedError -> Res.string.messages_blocked_cant_view_notice
+                                state.error == MessagingError.Forbidden -> Res.string.messages_forbidden_notice
+                                else -> Res.string.messages_chat_load_failed
+                            }
                         ),
                         color = text,
                         fontSize = 15.sp,
@@ -499,6 +517,23 @@ fun ChatContent(
                             Text(stringResource(Res.string.messages_retry))
                         }
                     }
+                }
+            }
+            state.isBlocked && state.messages.isEmpty() -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (state.isBlockedByMe) Res.string.messages_blocked_by_me_notice
+                            else Res.string.messages_blocked_cant_view_notice
+                        ),
+                        color = secondaryText,
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
             state.messages.isEmpty() -> {

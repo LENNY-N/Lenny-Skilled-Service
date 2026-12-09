@@ -107,8 +107,12 @@ class ConversationsViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { state ->
-                if (isRefresh) state.copy(isRefreshing = true, error = null)
-                else state.copy(isLoading = true, error = null)
+                val showRefreshIndicator = isRefresh && !state.isLoading
+                state.copy(
+                    isLoading = !showRefreshIndicator,
+                    isRefreshing = showRefreshIndicator,
+                    error = null
+                )
             }
             when (val result = repository.loadConversations()) {
                 is MessagingResult.Success -> {

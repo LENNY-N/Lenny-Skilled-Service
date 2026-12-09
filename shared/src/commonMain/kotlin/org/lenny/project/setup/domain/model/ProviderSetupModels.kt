@@ -16,7 +16,9 @@ data class ProviderProfessionalProfile(
     val profilePhotoUrl: String? = null,
     val profilePhotoBytes: ByteArray? = null,
     val qualifications: List<ProviderQualification>? = null,
-    val previousWork: List<ProviderPreviousWork>? = null
+    val previousWork: List<ProviderPreviousWork>? = null,
+    val dateOfBirth: String? = null,
+    val gender: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -34,6 +36,8 @@ data class ProviderProfessionalProfile(
         if (profilePhotoUrl != other.profilePhotoUrl) return false
         if (qualifications != other.qualifications) return false
         if (previousWork != other.previousWork) return false
+        if (dateOfBirth != other.dateOfBirth) return false
+        if (gender != other.gender) return false
         if (profilePhotoBytes != null) {
             if (other.profilePhotoBytes == null) return false
             if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
@@ -55,6 +59,8 @@ data class ProviderProfessionalProfile(
         result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
         result = 31 * result + (qualifications?.hashCode() ?: 0)
         result = 31 * result + (previousWork?.hashCode() ?: 0)
+        result = 31 * result + (dateOfBirth?.hashCode() ?: 0)
+        result = 31 * result + (gender?.hashCode() ?: 0)
         return result
     }
 }

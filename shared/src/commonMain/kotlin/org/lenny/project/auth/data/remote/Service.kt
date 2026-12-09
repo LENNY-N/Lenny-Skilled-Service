@@ -1,6 +1,7 @@
 package org.lenny.project.auth.data.remote
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
@@ -169,6 +170,14 @@ class Service(
             url { appendPathSegments(blockedAccountId, encodeSlash = true) }
         }
 
+    internal suspend fun probeChatStream(): HttpResponse =
+        httpClient.get(Routes.CHAT_STREAM) {
+            requireSession()
+            timeout {
+                requestTimeoutMillis = 5_000
+            }
+        }
+
     internal suspend fun connectChatStream(
         accessToken: String,
         block: suspend DefaultClientWebSocketSession.() -> Unit
@@ -177,8 +186,8 @@ class Service(
             request = {
                 url(Routes.CHAT_STREAM)
                 requireSession()
-                if (accessToken.isNotBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $accessToken")
+                timeout {
+                    requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                 }
             },
             block = block
@@ -666,6 +675,58 @@ class Service(
         }
     }
 
+    internal suspend fun proposeCustomerBookingReschedule(
+        bookingId: String,
+        request: org.lenny.project.jobs.data.dto.ProposeBookingRescheduleRequest
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.post("api/v1/customers/me/bookings/$bookingId/reschedule") {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+    internal suspend fun respondToCustomerBookingReschedule(
+        bookingId: String,
+        rescheduleId: String,
+        request: org.lenny.project.jobs.data.dto.RespondToBookingRescheduleRequest
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        require(rescheduleId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.post("api/v1/customers/me/bookings/$bookingId/reschedule/$rescheduleId/respond") {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+    internal suspend fun proposeProviderBookingReschedule(
+        bookingId: String,
+        request: org.lenny.project.jobs.data.dto.ProposeBookingRescheduleRequest
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.post("api/v1/providers/me/bookings/$bookingId/reschedule") {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+    internal suspend fun respondToProviderBookingReschedule(
+        bookingId: String,
+        rescheduleId: String,
+        request: org.lenny.project.jobs.data.dto.RespondToBookingRescheduleRequest
+    ): HttpResponse {
+        require(bookingId.matches(Regex("[A-Za-z0-9-]+")))
+        require(rescheduleId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.post("api/v1/providers/me/bookings/$bookingId/reschedule/$rescheduleId/respond") {
+            requireSession()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
     internal suspend fun submitProviderFeedback(
         bookingId: String,
         feedback: org.lenny.project.jobs.data.dto.BookingFeedbackRequest
@@ -709,6 +770,11 @@ class Service(
             url.parameters.append("page", page.toString())
             url.parameters.append("size", size.toString())
         }
+
+    internal suspend fun getProviderJob(requestId: String): HttpResponse {
+        require(requestId.matches(Regex("[A-Za-z0-9-]+")))
+        return httpClient.get("api/v1/providers/me/jobs/$requestId") { requireSession() }
+    }
 
     internal suspend fun getProviderProposals(page: Int, size: Int): HttpResponse =
         httpClient.get("api/v1/providers/me/proposals") {
@@ -819,7 +885,7 @@ class Service(
 
     // Support Center
     internal suspend fun getSupportRequests(page: Int = 0, size: Int = 50): HttpResponse =
-        httpClient.get(Routes.SUPPORT_REQUESTS) {
+        httpClient.get(Routes.SUPPORT_CASES) {
             requireSession()
             url.parameters.append("page", page.toString())
             url.parameters.append("size", size.toString())
@@ -827,80 +893,22 @@ class Service(
 
     internal suspend fun getSupportRequestDetail(requestId: String): HttpResponse {
         require(requestId.matches(Regex("[A-Za-z0-9-]+")))
-        return httpClient.get(Routes.SUPPORT_REQUESTS) {
+        return httpClient.get(Routes.SUPPORT_CASES) {
             requireSession()
             url.appendPathSegments(requestId)
         }
     }
 
     internal suspend fun createSupportRequest(
-        type: String,
-        category: String,
-        subject: String,
+        type: org.lenny.project.support.domain.SupportRequestType,
         description: String,
-        bookingId: String?,
-        attachments: List<org.lenny.project.support.domain.SupportAttachmentDraft>
-    ): HttpResponse = httpClient.post(Routes.SUPPORT_REQUESTS) {
+        bookingId: String?
+    ): HttpResponse = httpClient.post(Routes.SUPPORT_CASES) {
         requireSession()
-        setBody(
-            MultiPartFormDataContent(
-                formData {
-                    append("type", type)
-                    append("category", category)
-                    append("subject", subject)
-                    append("description", description)
-                    if (!bookingId.isNullOrBlank()) {
-                        append("bookingId", bookingId)
-                    }
-                    attachments.forEachIndexed { index, attachment ->
-                        append(
-                            key = "attachments",
-                            value = attachment.bytes,
-                            headers = Headers.build {
-                                append(HttpHeaders.ContentType, attachment.mimeType)
-                                append(
-                                    HttpHeaders.ContentDisposition,
-                                    "form-data; name=\"attachments\"; filename=\"${attachment.fileName.ifBlank { "attachment_$index" }}\""
-                                )
-                            }
-                        )
-                    }
-                }
-            )
-        )
+        contentType(ContentType.Application.Json)
+        setBody(org.lenny.project.support.data.CreateSupportCaseRequestDto(type.name, description, bookingId))
     }
 
-    internal suspend fun submitSupportAdditionalInfo(
-        requestId: String,
-        message: String,
-        attachments: List<org.lenny.project.support.domain.SupportAttachmentDraft>
-    ): HttpResponse {
-        require(requestId.matches(Regex("[A-Za-z0-9-]+")))
-        return httpClient.post(Routes.SUPPORT_REQUESTS) {
-            requireSession()
-            url.appendPathSegments(requestId, "messages")
-            setBody(
-                MultiPartFormDataContent(
-                    formData {
-                        append("message", message)
-                        attachments.forEachIndexed { index, attachment ->
-                            append(
-                                key = "attachments",
-                                value = attachment.bytes,
-                                headers = Headers.build {
-                                    append(HttpHeaders.ContentType, attachment.mimeType)
-                                    append(
-                                        HttpHeaders.ContentDisposition,
-                                        "form-data; name=\"attachments\"; filename=\"${attachment.fileName.ifBlank { "attachment_$index" }}\""
-                                    )
-                                }
-                            )
-                        }
-                    }
-                )
-            )
-        }
-    }
 }
 
 @Serializable

@@ -113,7 +113,8 @@ data class Provider(
     val portfolioSummary: String? = null,
     val qualifications: List<org.lenny.project.setup.domain.model.ProviderQualification> = emptyList(),
     val previousWork: List<org.lenny.project.setup.domain.model.ProviderPreviousWork> = emptyList(),
-    val mainCategories: List<org.lenny.project.providers.domain.model.ProviderMainCategory> = emptyList()
+    val mainCategories: List<org.lenny.project.providers.domain.model.ProviderMainCategory> = emptyList(),
+    val subcategories: List<org.lenny.project.providers.domain.model.ProviderSubcategory> = emptyList()
 )
 
 data class ProviderReview(
@@ -176,7 +177,8 @@ data class Proposal(
     val isExpanded: Boolean = false,
     val priceText: String = proposedPrice.toString(),
     val canAccept: Boolean = true,
-    val requestId: String = ""
+    val requestId: String = "",
+    val weeklyOccurrences: Int = 1
 )
 
 // ─── Active Job / Status Models ───────────────────────────────────────────────

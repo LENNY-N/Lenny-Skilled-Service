@@ -56,4 +56,12 @@
     <string name="setup_unable_to_save_your_profile">የግል ማህደርዎን ማስቀመጥ አልተቻለም።</string>
     <string name="setup_language_amharic_native">አማርኛ</string>
     <string name="setup_file">ፋይል</string>
+    <string name="setup_date_of_birth">የትውልድ ቀን</string>
+    <string name="setup_select_date_of_birth">የትውልድ ቀን ይምረጡ</string>
+    <string name="setup_gender">ፆታ</string>
+    <string name="setup_gender_male">ወንድ</string>
+    <string name="setup_gender_female">ሴት</string>
+    <string name="setup_complete_personal_info_title">መገለጫዎን ያጠናቅቁ</string>
+    <string name="setup_complete_personal_info_subtitle">Lennyን መጠቀም ለመቀጠል እባክዎ የትውልድ ቀንዎን እና ፆታዎን ያስገቡ።</string>
+    <string name="setup_save_and_continue">አስቀምጥና ቀጥል</string>
 </resources>

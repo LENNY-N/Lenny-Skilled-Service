@@ -15,6 +15,7 @@ import org.lenny.project.jobs.domain.model.PostingPayment
 import org.lenny.project.jobs.domain.model.ProposalInput
 import org.lenny.project.jobs.domain.model.ReportCategory
 import org.lenny.project.jobs.domain.model.ReportEntityType
+import org.lenny.project.jobs.domain.model.RescheduleDecision
 import org.lenny.project.jobs.domain.model.ServiceRequestInput
 
 interface JobsRepository {
@@ -43,6 +44,30 @@ interface JobsRepository {
         reason: String? = null,
         actionPath: String? = null
     ): Result<BookingActionResult> = Result.failure(NotImplementedError())
+
+    suspend fun proposeCustomerBookingReschedule(
+        bookingId: String,
+        scheduledStart: String,
+        reason: String? = null
+    ): Result<CustomerBooking> = Result.failure(NotImplementedError())
+
+    suspend fun respondToCustomerBookingReschedule(
+        bookingId: String,
+        rescheduleId: String,
+        decision: RescheduleDecision
+    ): Result<CustomerBooking> = Result.failure(NotImplementedError())
+
+    suspend fun proposeProviderBookingReschedule(
+        bookingId: String,
+        scheduledStart: String,
+        reason: String? = null
+    ): Result<JobRequest> = Result.failure(NotImplementedError())
+
+    suspend fun respondToProviderBookingReschedule(
+        bookingId: String,
+        rescheduleId: String,
+        decision: RescheduleDecision
+    ): Result<JobRequest> = Result.failure(NotImplementedError())
 
     suspend fun submitProviderFeedback(
         bookingId: String,
@@ -74,6 +99,8 @@ interface JobsRepository {
     suspend fun getRequest(requestId: String, role: JobsRole, invitationId: String? = null): JobRequest? =
         null
 
+    suspend fun isWeeklyBookingCategory(categoryId: String, categoryName: String = ""): Boolean = false
+
     suspend fun cancelRequest(requestId: String): Unit = throw NotImplementedError()
     suspend fun respondToInvitation(invitationId: String, accept: Boolean): Unit = throw NotImplementedError()
     suspend fun createPosting(input: ServiceRequestInput): String = throw NotImplementedError()
@@ -87,6 +114,7 @@ interface JobsRepository {
     suspend fun withdrawProposal(proposalId: String, requestId: String? = null): JobProposal = throw NotImplementedError()
     suspend fun getSubmittedProposal(requestId: String): JobProposal? = null
     suspend fun getSubmittedProposals(): Map<String, JobProposal> = emptyMap()
+    suspend fun getProviderApplications(knownRequests: List<JobRequest> = emptyList()): List<JobRequest> = emptyList()
     suspend fun getSubmittedConflictRequestIds(): Set<String> = emptySet()
     suspend fun markProposalSubmittedConflict(requestId: String) {}
     suspend fun acceptProposal(proposalId: String, window: BookingWindow): BookingWindow = throw NotImplementedError()

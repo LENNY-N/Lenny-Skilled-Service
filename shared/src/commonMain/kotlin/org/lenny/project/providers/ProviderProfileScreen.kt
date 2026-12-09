@@ -67,6 +67,7 @@ import org.lenny.project.providers.components.ProviderQualificationsCard
 import org.lenny.project.providers.components.ProviderReviewsSection
 import org.lenny.project.providers.components.ProviderServiceAreasCard
 import org.lenny.project.providers.components.ProviderSkillsCard
+import org.lenny.project.providers.components.skillLabels
 import org.lenny.project.providers.components.ProviderWorkItem
 import org.lenny.project.providers.components.ReviewCard
 import org.lenny.project.providers.components.StarRatingRow
@@ -118,6 +119,7 @@ internal fun ProviderProfileContent(
     onDismissReport: () -> Unit = {},
     onDismissReportConfirmation: () -> Unit = {}
 ) {
+    val skills = provider.skillLabels(categoryId)
     val work = provider.previousWork.mapIndexed { index, sample ->
         ProviderWorkItem(
             id = index.toString(),
@@ -188,7 +190,8 @@ internal fun ProviderProfileContent(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // Hero header
-            item {ProviderProfileCard(
+            item {
+                ProviderProfileCard(
                     provider = provider,
                     profilePhoto = Res.drawable.image_abebe.takeIf { showSampleContent },
                     categoryId = categoryId,
@@ -210,9 +213,10 @@ internal fun ProviderProfileContent(
             }
 
 // Skills & Specializations
-            if (provider.tags.isNotEmpty()) {
-                item {ProviderSkillsCard(
-                        skills = provider.tags,
+            if (skills.isNotEmpty()) {
+                item {
+                    ProviderSkillsCard(
+                        skills = skills,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -232,7 +236,8 @@ internal fun ProviderProfileContent(
 
 
 // General Pricing
-            item {ProviderPricingCard(
+            item {
+                ProviderPricingCard(
                     startingRate = provider.hourlyRate,
                     modifier = Modifier.padding(horizontal = 16.dp),
                     headerIcon = Res.drawable.money_icon,

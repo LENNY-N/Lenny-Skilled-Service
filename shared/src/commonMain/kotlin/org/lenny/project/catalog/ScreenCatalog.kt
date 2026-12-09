@@ -1126,6 +1126,7 @@ private fun ScreenPreviewHost(
                 jobTitle = "Kitchen Sink Leak Repair",
                 isInvitation = true,
                 onTrackJob = { onNavigateToScreen(CatalogScreen.CUSTOMER_CONFIRMED_JOB) },
+                onHome = { onBackToCatalog() },
                 onPostAnother = { onNavigateToScreen(CatalogScreen.MATCHING_PROVIDERS) }
             )
         }

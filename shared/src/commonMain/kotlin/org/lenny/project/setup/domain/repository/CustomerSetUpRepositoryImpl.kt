@@ -66,7 +66,12 @@ internal class CustomerSetupRepositoryImpl(
             marketplaceEligible = dto.marketplaceEligible,
             requiredContactVerified =
                 dto.requirements.requiredContactVerified,
-            verificationStatus = dto.verificationStatus
+            verificationStatus = dto.verificationStatus,
+            fullNameProvided = dto.requirements.fullNameProvided,
+            serviceAreaSelected = dto.requirements.serviceAreaSelected,
+            preferredLanguageSelected = dto.requirements.preferredLanguageSelected,
+            dateOfBirthProvided = dto.requirements.dateOfBirthProvided,
+            genderProvided = dto.requirements.genderProvided
         )
     }
 
@@ -81,7 +86,9 @@ internal class CustomerSetupRepositoryImpl(
                 email = profile.email,
                 phone = profile.phone,
                 preferredLanguage = profile.preferredLanguage,
-                serviceAreaId = profile.serviceAreaId
+                serviceAreaId = profile.serviceAreaId,
+                dateOfBirth = profile.dateOfBirth,
+                gender = profile.gender
             )
         )
 
@@ -99,7 +106,9 @@ internal class CustomerSetupRepositoryImpl(
                 email = profile.email,
                 phone = profile.phone,
                 preferredLanguage = profile.preferredLanguage,
-                serviceAreaId = profile.serviceAreaId
+                serviceAreaId = profile.serviceAreaId,
+                dateOfBirth = profile.dateOfBirth,
+                gender = profile.gender
             )
         )
         response.requireSuccess()
@@ -209,6 +218,8 @@ internal class CustomerSetupRepositoryImpl(
                 )
             },
             preferredLanguage = preferredLanguage,
+            dateOfBirth = dateOfBirth,
+            gender = gender,
             profilePhotoUrl = resolvePhotoUrl(),
             profilePhotoBytes = resolvePhotoBytes()
         )

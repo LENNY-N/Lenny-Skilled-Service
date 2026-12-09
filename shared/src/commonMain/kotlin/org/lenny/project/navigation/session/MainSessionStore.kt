@@ -213,7 +213,9 @@ class MainSessionStore(
 }
 
 internal fun User.resolveActiveRole(savedRole: AccountRole?): AccountRole? = when {
-    savedRole != null && savedRole in roles &&
+    marketplaceMode != null && (marketplaceMode in roles || canSwitchModes) &&
+        marketplaceMode in setOf(AccountRole.CUSTOMER, AccountRole.SERVICE_PROVIDER) -> marketplaceMode
+    savedRole != null && (savedRole in roles || canSwitchModes) &&
         (savedRole == AccountRole.CUSTOMER || savedRole == AccountRole.SERVICE_PROVIDER) -> savedRole
     AccountRole.CUSTOMER in roles -> AccountRole.CUSTOMER
     AccountRole.SERVICE_PROVIDER in roles -> AccountRole.SERVICE_PROVIDER

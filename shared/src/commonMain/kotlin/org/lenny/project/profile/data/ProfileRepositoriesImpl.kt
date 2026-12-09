@@ -19,7 +19,11 @@ import org.lenny.project.auth.core.preferences.ProviderSetupPreferences
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
+import org.lenny.project.auth.data.dto.LoginResponse
+import org.lenny.project.auth.data.remote.toDomain
 import org.lenny.project.auth.domain.model.AccountRole
+import org.lenny.project.auth.domain.model.AccountStatus
+import org.lenny.project.auth.domain.model.AuthSession
 import org.lenny.project.auth.domain.model.ContactVerification
 import org.lenny.project.home.data.dto.CategoryResponse
 import org.lenny.project.core.db.DistrictDao
@@ -85,7 +89,15 @@ internal class CustomerProfileRepositoryImpl(
     override suspend fun saveProfile(profile: CustomerProfileUpdate): CustomerProfile {
         println(">>> [BACKEND UPDATE CUSTOMER PROFILE REQUEST]: name='${profile.fullName}', email='${profile.email}', phone='${profile.phone}', locationId='${profile.serviceAreaId}'")
         val response = service.updateCustomerProfile(
-            UpdateCustomerProfileRequest(profile.fullName, profile.email, profile.phone, profile.preferredLanguage, profile.serviceAreaId)
+            UpdateCustomerProfileRequest(
+                fullName = profile.fullName,
+                email = profile.email,
+                phone = profile.phone,
+                preferredLanguage = profile.preferredLanguage,
+                serviceAreaId = profile.serviceAreaId,
+                dateOfBirth = profile.dateOfBirth,
+                gender = profile.gender
+            )
         ).checked().body<CustomerProfileResponse>()
         println(">>> [BACKEND UPDATE CUSTOMER PROFILE RESPONSE]: $response")
         check(!response.fullName.isNullOrBlank() && !response.email.isNullOrBlank() &&
@@ -136,6 +148,8 @@ internal class CustomerProfileRepositoryImpl(
             phoneVerified = phoneVerified,
             serviceArea = serviceAreaId?.let { ServiceArea(it, serviceAreaName ?: it) },
             preferredLanguage = preferredLanguage,
+            dateOfBirth = dateOfBirth,
+            gender = gender,
             profilePhotoUrl = resolvePhotoUrl(),
             profilePhotoBytes = downloadedBytes ?: resolvePhotoBytes()
         )
@@ -278,7 +292,9 @@ internal class ProviderProfileRepositoryImpl(
             profilePhotoUrl = resolvePhotoUrl(),
             profilePhotoBytes = downloadedBytes ?: resolvePhotoBytes(),
             qualifications = qualifications?.map { it.toDomain() },
-            previousWork = previousWork?.map { it.toDomain() }
+            previousWork = previousWork?.map { it.toDomain() },
+            dateOfBirth = dateOfBirth,
+            gender = gender
         )
     }
 }
@@ -386,16 +402,23 @@ internal class ProfileAccountRepositoryImpl(
 
     override suspend fun switchMarketplaceMode(mode: AccountRole) {
         require(mode == AccountRole.CUSTOMER || mode == AccountRole.SERVICE_PROVIDER)
-        service.switchMarketplaceMode(mode.name).checked()
-        val current = session.currentUser.value ?: session.restoreUser() ?: return
-        if (mode !in current.roles) {
-            session.updateUser(current.copy(roles = current.roles + mode))
-        }
-        if (mode == AccountRole.CUSTOMER) {
-            customerPreferences?.setCustomerIdUploadPending(current.id, false)
-            appPreferences?.setSetupComplete(current.id, AccountRole.CUSTOMER, true)
-        }
-        appPreferences?.saveSelectedRole(current.id, mode)
+        val expected = session.snapshot() ?: error("No authenticated session")
+        check(expected.user.canSwitchModes)
+        val response = service.switchMarketplaceMode(mode.name).checked().body<LoginResponse>()
+        val updated = response.user.toDomain()
+        check(updated.id == expected.user.id && updated.status == AccountStatus.ACTIVE)
+        check(updated.marketplaceMode == mode || updated.marketplaceMode == null && mode in updated.roles)
+        check(response.accessToken.isNotBlank() && response.refreshToken.isNotBlank())
+        val tokens = AuthSession(response.tokenType, response.accessToken, response.accessTokenExpiresAt,
+            response.refreshToken, response.refreshTokenExpiresAt)
+        val current = session.snapshot() ?: error("Session changed during mode switch")
+        check(current.revision == expected.revision && current.user.id == expected.user.id)
+        check(session.replaceIfCurrent(current, updated.copy(
+            fullName = updated.fullName ?: current.user.fullName,
+            profilePhotoUrl = updated.profilePhotoUrl ?: current.user.profilePhotoUrl,
+            profilePhotoBytes = updated.profilePhotoBytes ?: current.user.profilePhotoBytes
+        ), tokens))
+        appPreferences?.saveSelectedRole(updated.id, mode)
     }
 
     override suspend fun deleteAccount() {

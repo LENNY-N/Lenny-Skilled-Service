@@ -200,7 +200,7 @@ internal fun BookingScheduleScreen(
                     )
 
                     state.error?.let { error ->
-                        BookingErrorBanner(error = error)
+                        BookingErrorBanner(error = error, detail = state.errorDetail)
                     }
                 }
             }
@@ -410,7 +410,7 @@ internal fun BookingScheduleScreen(
                     }
 
                     state.error?.let { error ->
-                        BookingErrorBanner(error = error)
+                        BookingErrorBanner(error = error, detail = state.errorDetail)
                     }
                 }
             }
@@ -492,27 +492,27 @@ private fun BookingSummaryCard(proposal: Proposal) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.star_icon),
-                            contentDescription = null,
-                            tint = starYellow,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = pluralStringResource(
-                                Res.plurals.ui_rating_reviews_experience,
-                                provider.reviewCount,
-                                provider.rating,
-                                provider.reviewCount
-                            ),
-                            fontSize = 11.sp,
-                            color = secondaryText
-                        )
-                    }
+//                    Row(
+//                        verticalAlignment = Alignment.CenterVertically,
+//                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+//                    ) {
+//                        Icon(
+//                            painter = painterResource(Res.drawable.star_icon),
+//                            contentDescription = null,
+//                            tint = starYellow,
+//                            modifier = Modifier.size(12.dp)
+//                        )
+//                        Text(
+//                            text = pluralStringResource(
+//                                Res.plurals.ui_rating_reviews_experience,
+//                                provider.reviewCount,
+//                                provider.rating,
+//                                provider.reviewCount
+//                            ),
+//                            fontSize = 11.sp,
+//                            color = secondaryText
+//                        )
+//                    }
                 }
 
                 Surface(
@@ -520,7 +520,11 @@ private fun BookingSummaryCard(proposal: Proposal) {
                     color = tealTint
                 ) {
                     Text(
-                        text = stringResource(Res.string.marketplace_price, proposal.priceText),
+                        text = if (proposal.weeklyOccurrences > 1) {
+                            stringResource(Res.string.weekly_total_price_value, proposal.priceText)
+                        } else {
+                            stringResource(Res.string.marketplace_price, proposal.priceText)
+                        },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -529,7 +533,7 @@ private fun BookingSummaryCard(proposal: Proposal) {
                 }
             }
 
-            if (proposal.jobTitle.isNotBlank() || proposal.expectedTimeline.isNotBlank()) {
+            if (proposal.jobTitle.isNotBlank() || proposal.expectedTimeline.isNotBlank() || proposal.weeklyOccurrences > 1) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = softSurface,
@@ -545,6 +549,17 @@ private fun BookingSummaryCard(proposal: Proposal) {
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = text
+                            )
+                        }
+                        if (proposal.weeklyOccurrences > 1) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.weekly_session_count_many,
+                                    proposal.weeklyOccurrences
+                                ),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primary
                             )
                         }
                         if (proposal.expectedTimeline.isNotBlank()) {
@@ -862,7 +877,7 @@ private fun BookingNoticeCard(message: String, isWarning: Boolean) {
 }
 
 @Composable
-private fun BookingErrorBanner(error: ProposalError) {
+private fun BookingErrorBanner(error: ProposalError, detail: String? = null) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = lightRed,
@@ -881,7 +896,7 @@ private fun BookingErrorBanner(error: ProposalError) {
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = stringResource(proposalErrorRes(error)),
+                text = detail?.takeIf { it.isNotBlank() } ?: stringResource(proposalErrorRes(error)),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = errorRed

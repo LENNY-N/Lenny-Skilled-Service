@@ -11,10 +11,124 @@ enum class BookingActionKind {
     CANCEL
 }
 
+enum class RescheduleStatus {
+    PENDING,
+    ACCEPTED,
+    DECLINED,
+    WITHDRAWN,
+    EXPIRED;
+
+    companion object {
+        fun fromApi(raw: String): RescheduleStatus =
+            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: PENDING
+    }
+}
+
+enum class RescheduleDecision {
+    ACCEPT,
+    DECLINE,
+    WITHDRAW;
+
+    companion object {
+        fun fromApiOrNull(raw: String): RescheduleDecision? =
+            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
+    }
+}
+
+enum class RescheduleActor {
+    CUSTOMER,
+    PROVIDER,
+    SYSTEM;
+
+    companion object {
+        fun fromApi(raw: String): RescheduleActor =
+            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: SYSTEM
+    }
+}
+
+data class BookingReschedule(
+    val id: String,
+    val status: RescheduleStatus,
+    val proposedBy: RescheduleActor,
+    val allowedDecisions: List<RescheduleDecision> = emptyList(),
+    val scheduledStart: String,
+    val scheduledEnd: String,
+    val reason: String? = null,
+    val createdAt: String = "",
+    val expiresAt: String = "",
+    val decidedAt: String? = null
+) {
+    val localStartIso: String
+        get() = toAddisLocalIso(scheduledStart)
+
+    val localEndIso: String
+        get() = toAddisLocalIso(scheduledEnd)
+
+    val scheduledDateText: String
+        get() = localStartIso.substringBefore('T').trim()
+
+    val scheduledTimeRangeText: String
+        get() {
+            val start = localStartIso.substringAfter('T', "").take(5)
+            val end = localEndIso.substringAfter('T', "").take(5)
+            return when {
+                start.isNotBlank() && end.isNotBlank() -> "$start – $end"
+                start.isNotBlank() -> start
+                else -> ""
+            }
+        }
+
+    val expiresAtLocalText: String
+        get() {
+            val local = toAddisLocalIso(expiresAt)
+            val date = local.substringBefore('T').trim()
+            val time = local.substringAfter('T', "").take(5)
+            return listOf(date, time).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+}
+
 data class BookingActionItem(
     val kind: BookingActionKind,
     val path: String? = null
 )
+
+data class BookingSession(
+    val id: String = "",
+    val sessionNumber: Int,
+    val status: String = "",
+    val scheduledStart: String,
+    val scheduledEnd: String = ""
+) {
+    val localStartIso: String
+        get() = toAddisLocalIso(scheduledStart)
+
+    val localEndIso: String
+        get() = toAddisLocalIso(scheduledEnd)
+
+    val scheduledDateText: String
+        get() = localStartIso.substringBefore('T').trim()
+
+    val scheduledTimeRangeText: String
+        get() {
+            val start = localStartIso.substringAfter('T', "").take(5)
+            val end = localEndIso.substringAfter('T', "").take(5)
+            return when {
+                start.isNotBlank() && end.isNotBlank() -> "$start – $end"
+                start.isNotBlank() -> start
+                else -> ""
+            }
+        }
+
+    val statusOptionLabel: String
+        get() = when (status.uppercase()) {
+            "IN_PROGRESS" -> "In Progress"
+            "COMPLETED" -> "Completed"
+            "CANCELLED", "CANCELED" -> "Cancelled"
+            "SCHEDULED" -> "Scheduled"
+            "CONFIRMED" -> "Confirmed"
+            else -> status.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+        }
+}
 
 data class BookingActionResult(
     val status: String,
@@ -42,7 +156,10 @@ data class CustomerBooking(
     val specialInstructions: String = "",
     val locationUrl: String? = null,
     val cancellationReason: String? = null,
-    val availableActions: List<BookingActionItem> = emptyList()
+    val availableActions: List<BookingActionItem> = emptyList(),
+    val canProposeReschedule: Boolean = false,
+    val reschedule: BookingReschedule? = null,
+    val sessions: List<BookingSession> = emptyList()
 ) {
     val isActiveForCustomerHome: Boolean
         get() = status.uppercase() !in setOf("COMPLETED", "CANCELLED", "CANCELED")

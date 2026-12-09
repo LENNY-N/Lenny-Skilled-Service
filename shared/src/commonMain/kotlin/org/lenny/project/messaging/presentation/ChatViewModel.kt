@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.messaging.domain.BlockReasonCategory
 import org.lenny.project.messaging.domain.ChatMessage
@@ -110,6 +112,9 @@ class ChatViewModel(
 
     private var currentPage = 0
     private var streamJob: Job? = null
+    private var syncJob: Job? = null
+    private val syncMutex = Mutex()
+    private var syncPending = false
     private var localMessageSequence = 0L
 
     init {
@@ -133,8 +138,23 @@ class ChatViewModel(
         }
     }
 
+    fun onForegroundResumed() {
+        val state = _uiState.value
+        val convId = state.conversationId
+        if (convId.isNullOrBlank()) {
+            if (!state.isLoading) initializeChat()
+            return
+        }
+        startChatStream(convId)
+        viewModelScope.launch {
+            refreshConversationAndBlockState(convId)
+            requestSync(convId)
+        }
+    }
+
     private fun initializeChat() {
         streamJob?.cancel()
+        syncJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
@@ -186,7 +206,12 @@ class ChatViewModel(
                 }
                 is MessagingResult.Failure -> {
                     println("[ChatViewModel] loadMessages failed for conversationId=$conversationId: ${pageResult.error}")
-                    _uiState.update { it.copy(isLoading = false, error = pageResult.error) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = if (it.isBlocked) null else pageResult.error
+                        )
+                    }
                 }
             }
         }
@@ -322,6 +347,18 @@ class ChatViewModel(
                         }
                         _effects.send(ChatEffect.ContactInfoRejected)
                     }
+                    MessagingError.UserBlocked -> {
+                        _uiState.update { current ->
+                            current.copy(
+                                isSending = false,
+                                isBlocked = true,
+                                isBlockedByMe = false,
+                                messages = current.messages.map { msg ->
+                                    if (msg.id == localId) msg.copy(deliveryStatus = MessageDeliveryStatus.FAILED) else msg
+                                }
+                            )
+                        }
+                    }
                     MessagingError.Forbidden -> {
                         _uiState.update { current ->
                             current.copy(
@@ -351,21 +388,16 @@ class ChatViewModel(
 
     private fun startChatStream(conversationId: String) {
         streamJob?.cancel()
-        var isInitialConnect = true
         streamJob = viewModelScope.launch {
             repository.observeChatStream().collect { signal ->
                 when (signal) {
                     ChatStreamSignal.Connected -> {
-                        if (isInitialConnect) {
-                            isInitialConnect = false
-                        } else {
-                            refreshConversationAndBlockState(conversationId)
-                            syncLatestMessages(conversationId)
-                        }
+                        refreshConversationAndBlockState(conversationId)
+                        requestSync(conversationId)
                     }
                     is ChatStreamSignal.MessageCreated -> {
                         if (signal.conversationId == conversationId) {
-                            syncLatestMessages(conversationId)
+                            requestSync(conversationId)
                         }
                     }
                     is ChatStreamSignal.ConversationClosed -> {
@@ -499,12 +531,33 @@ class ChatViewModel(
         }
     }
 
+    private fun requestSync(conversationId: String) {
+        val currentJob = syncJob
+        if (currentJob?.isActive == true) {
+            syncPending = true
+            return
+        }
+        syncPending = false
+        syncJob = viewModelScope.launch {
+            syncMutex.withLock {
+                do {
+                    syncPending = false
+                    syncLatestMessages(conversationId)
+                } while (syncPending)
+            }
+        }
+    }
+
     private suspend fun syncLatestMessages(conversationId: String) {
         when (val result = repository.loadMessages(conversationId, page = 0, size = PAGE_SIZE)) {
             is MessagingResult.Success -> {
                 val incoming = result.data.items.sortedBy { it.sentAt }.map(::toUi)
-                val previousCount = _uiState.value.messages.size
-                var addedNew = false
+                val existingIdsBefore = _uiState.value.messages
+                    .asSequence()
+                    .filterNot { it.id.startsWith(LOCAL_MESSAGE_PREFIX) }
+                    .map { it.id }
+                    .toSet()
+                val addedNew = incoming.any { it.id !in existingIdsBefore }
                 _uiState.update { state ->
                     val localPending = state.messages.filter { it.id.startsWith(LOCAL_MESSAGE_PREFIX) }
                     val byId = state.messages
@@ -512,11 +565,10 @@ class ChatViewModel(
                         .associateBy { it.id }
                         .toMutableMap()
                     incoming.forEach { msg ->
-                        if (msg.id !in byId) addedNew = true
                         byId[msg.id] = msg
                     }
-                    if (byId.size == previousCount - localPending.size && !addedNew) state
-                    else state.copy(messages = byId.values.toList() + localPending)
+                    val merged = byId.values.toList() + localPending
+                    if (merged == state.messages) state else state.copy(messages = merged)
                 }
                 if (addedNew) {
                     _effects.send(ChatEffect.ScrollToBottom)
@@ -546,6 +598,7 @@ class ChatViewModel(
 
     override fun onCleared() {
         streamJob?.cancel()
+        syncJob?.cancel()
         super.onCleared()
     }
 }

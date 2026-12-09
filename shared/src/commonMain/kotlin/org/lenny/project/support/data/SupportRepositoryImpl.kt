@@ -11,9 +11,7 @@ import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.jobs.domain.repository.JobsRepository
-import org.lenny.project.support.domain.SupportAttachmentDraft
 import org.lenny.project.support.domain.SupportBookingSummary
-import org.lenny.project.support.domain.SupportCategory
 import org.lenny.project.support.domain.SupportFailure
 import org.lenny.project.support.domain.SupportRepository
 import org.lenny.project.support.domain.SupportRequestDetail
@@ -36,7 +34,7 @@ internal class SupportRepositoryImpl(
             if (response.page != page || (response.hasNext && response.items.isEmpty())) {
                 throw InvalidSupportResponse()
             }
-            items += response.items.map { it.toDomain() }
+            items += response.items.map { mapCase(it) }
             page++
         } while (response.hasNext)
         items.distinctBy { it.id }.sortedByDescending { it.updatedAt }
@@ -45,84 +43,51 @@ internal class SupportRepositoryImpl(
     override suspend fun getRequestDetail(requestId: String): SupportResult<SupportRequestDetail> = request {
         require(requestId.isNotBlank())
         checked { service.getSupportRequestDetail(requestId) }
-            .body<SupportRequestDetailDto>()
-            .toDomain()
+            .body<SupportCaseDto>().let { mapCase(it) }
     }
 
     override suspend fun createRequest(
         type: SupportRequestType,
-        category: SupportCategory,
-        subject: String,
         description: String,
-        bookingId: String?,
-        attachments: List<SupportAttachmentDraft>
+        bookingId: String?
     ): SupportResult<SupportRequestDetail> = request {
-        require(subject.isNotBlank())
-        require(description.isNotBlank())
-        if (type == SupportRequestType.BOOKING) {
-            require(!bookingId.isNullOrBlank())
-        }
+        require(description.isNotBlank() && description.trim().length <= 4000)
         checked {
             service.createSupportRequest(
-                type = type.name,
-                category = category.name,
-                subject = subject.trim(),
+                type = type,
                 description = description.trim(),
-                bookingId = bookingId?.takeIf { it.isNotBlank() },
-                attachments = attachments
+                bookingId = bookingId?.takeIf { it.isNotBlank() }
             )
-        }.body<SupportRequestDetailDto>().toDomain()
+        }.body<SupportCaseDto>().let { mapCase(it) }
     }
 
-    override suspend fun submitAdditionalInfo(
-        requestId: String,
-        message: String,
-        attachments: List<SupportAttachmentDraft>
-    ): SupportResult<SupportRequestDetail> = request {
-        require(requestId.isNotBlank())
-        require(message.isNotBlank() || attachments.isNotEmpty())
-        checked {
-            service.submitSupportAdditionalInfo(
-                requestId = requestId,
-                message = message.trim(),
-                attachments = attachments
-            )
-        }.body<SupportRequestDetailDto>().toDomain()
-    }
-
-    override suspend fun loadUserBookings(): List<SupportBookingSummary> {
-        val user = session.currentUser.value ?: return emptyList()
-        return try {
-            val combined = mutableListOf<SupportBookingSummary>()
-            if (AccountRole.SERVICE_PROVIDER in user.roles) {
-                combined += jobsRepository.getProviderBookings().mapNotNull { job ->
-                    val bookingId = job.bookingId ?: job.id.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    SupportBookingSummary(
-                        bookingId = bookingId,
-                        title = job.title.ifBlank { job.category },
-                        counterpartyName = job.customerName,
-                        scheduledDate = job.preferredDate,
-                        status = job.status
-                    )
-                }
+    override suspend fun loadUserBookings(): SupportResult<List<SupportBookingSummary>> = request {
+        val user = session.currentUser.value ?: throw SupportHttpFailure(401)
+        val combined = mutableListOf<SupportBookingSummary>()
+        if (AccountRole.SERVICE_PROVIDER in user.roles) {
+            combined += jobsRepository.getProviderBookings().mapNotNull { job ->
+                val bookingId = job.bookingId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                SupportBookingSummary(
+                    bookingId = bookingId,
+                    title = job.title.ifBlank { job.category },
+                    counterpartyName = job.customerName,
+                    scheduledDate = job.preferredDate,
+                    status = job.status
+                )
             }
-            if (AccountRole.CUSTOMER in user.roles || combined.isEmpty()) {
-                combined += jobsRepository.getCustomerBookings().map { booking ->
-                    SupportBookingSummary(
-                        bookingId = booking.id,
-                        title = booking.title.ifBlank { booking.category },
-                        counterpartyName = "",
-                        scheduledDate = booking.scheduledStart.take(10),
-                        status = booking.status
-                    )
-                }
-            }
-            combined.distinctBy { it.bookingId }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            emptyList()
         }
+        if (AccountRole.CUSTOMER in user.roles) {
+            combined += jobsRepository.getCustomerBookings().map { booking ->
+                SupportBookingSummary(
+                    bookingId = booking.id,
+                    title = booking.title.ifBlank { booking.category },
+                    counterpartyName = "",
+                    scheduledDate = booking.scheduledStart.take(10),
+                    status = booking.status
+                )
+            }
+        }
+        combined.distinctBy { it.bookingId }
     }
 
     private suspend fun checked(call: suspend () -> HttpResponse): HttpResponse {
@@ -167,6 +132,12 @@ internal class SupportRepositoryImpl(
         SupportResult.Failure(SupportFailure.INVALID_RESPONSE)
     } catch (_: Exception) {
         SupportResult.Failure(SupportFailure.NETWORK)
+    }
+
+    private fun mapCase(dto: SupportCaseDto): SupportRequestDetail = try {
+        dto.toDomain()
+    } catch (_: IllegalArgumentException) {
+        throw InvalidSupportResponse()
     }
 
     private class SupportHttpFailure(val status: Int) : Exception()

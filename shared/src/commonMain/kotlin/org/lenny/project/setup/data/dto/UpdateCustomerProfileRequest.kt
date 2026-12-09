@@ -8,5 +8,7 @@ data class UpdateCustomerProfileRequest(
     val email: String? = null,
     val phone: String?,
     val preferredLanguage: String,
-    val serviceAreaId: String
+    val serviceAreaId: String,
+    val dateOfBirth: String? = null,
+    val gender: String? = null
 )

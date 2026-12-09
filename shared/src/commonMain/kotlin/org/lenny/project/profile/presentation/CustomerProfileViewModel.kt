@@ -187,7 +187,9 @@ class CustomerProfileViewModel(
                         requireNotNull(original.email),
                         original.phone,
                         requireNotNull(original.preferredLanguage),
-                        requireNotNull(current.draft.serviceAreaId)
+                        requireNotNull(current.draft.serviceAreaId),
+                        dateOfBirth = original.dateOfBirth,
+                        gender = original.gender
                     )
                 )
                 check(session.currentUser.value?.id == accountId)

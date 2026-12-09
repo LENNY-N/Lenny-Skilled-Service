@@ -5,6 +5,7 @@ import org.lenny.project.setup.presentation.SetupIssue
 import io.github.vinceglb.filekit.PlatformFile
 import org.lenny.project.auth.core.preferences.ProviderSetupStep
 import org.lenny.project.auth.core.preferences.ServiceArea
+import org.lenny.project.setup.components.Gender
 import org.lenny.project.setup.domain.model.*
 
 enum class ProviderSetupError {
@@ -22,6 +23,8 @@ data class ProviderProfileState(
     val emailProvidedByAuth: Boolean = false,
     val phoneProvidedByAuth: Boolean = false,
     val language: String = "en",
+    val dateOfBirth: String = "",
+    val gender: Gender? = null,
     val serviceArea: ServiceArea? = null,
     val districtOptions: List<ServiceArea> = emptyList(),
     val categoryOptions: List<ProviderSetupCategory> = emptyList(),
@@ -154,6 +157,8 @@ sealed interface ProviderSetupUiEvent {
     data class EmailChanged(val value: String) : ProviderSetupUiEvent
     data class PhoneChanged(val value: String) : ProviderSetupUiEvent
     data class LanguageChanged(val value: String) : ProviderSetupUiEvent
+    data class DateOfBirthChanged(val value: String) : ProviderSetupUiEvent
+    data class GenderChanged(val value: Gender) : ProviderSetupUiEvent
     data class DistrictChanged(val value: ServiceArea) : ProviderSetupUiEvent
     data class CategoryChanged(val id: String) : ProviderSetupUiEvent
     data class SkillsChanged(val value: List<String>) : ProviderSetupUiEvent

@@ -23,5 +23,11 @@ internal data class ProviderBookingResponse(
     val currency: String = "ETB",
     val customerPhone: String? = null,
     val locationUrl: String? = null,
-    val availableActions: List<JsonElement> = emptyList()
+    val availableActions: List<JsonElement> = emptyList(),
+    val canProposeReschedule: Boolean = false,
+    val reschedule: BookingRescheduleResponse? = null,
+    val sessions: List<BookingSessionResponse> = emptyList(),
+    val cancelledAt: String? = null,
+    val cancellationReason: String? = null,
+    val statusHistory: List<BookingStatusHistoryResponse> = emptyList()
 )

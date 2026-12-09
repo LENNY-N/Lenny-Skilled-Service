@@ -101,14 +101,17 @@ internal data class BlockUserRequest(
 internal data class UserBlockResponse(
     val blockedAccountId: String,
     val reasonCategory: String = "OTHER",
-    val createdAt: String
+    val createdAt: String,
+    val blockedAccountName: String? = null,
+    val name: String? = null
 ) {
     fun toDomain(): UserBlock = UserBlock(
         blockedAccountId = blockedAccountId,
         reasonCategory = BlockReasonCategory.entries.firstOrNull {
             it.name.equals(reasonCategory, ignoreCase = true)
         } ?: BlockReasonCategory.OTHER,
-        createdAt = parseIsoTimestampOrNull(createdAt) ?: Instant.DISTANT_PAST
+        createdAt = parseIsoTimestampOrNull(createdAt) ?: Instant.DISTANT_PAST,
+        blockedAccountName = (blockedAccountName ?: name)?.trim()?.takeIf { it.isNotEmpty() }
     )
 }
 

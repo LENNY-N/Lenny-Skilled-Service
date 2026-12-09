@@ -66,6 +66,8 @@ import org.lenny.project.home.JobStatus
 import org.lenny.project.jobs.components.ActiveJobScaffold
 import org.lenny.project.jobs.components.BookingFeedbackActionBar
 import org.lenny.project.jobs.components.BookingFeedbackSheet
+import org.lenny.project.jobs.components.BookingRescheduleCard
+import org.lenny.project.jobs.components.BookingRescheduleSheet
 import org.lenny.project.jobs.components.JobRequestDetailsSkeleton
 import org.lenny.project.jobs.components.ReportIssueSheet
 import org.lenny.project.jobs.domain.model.BookingActionKind
@@ -147,6 +149,15 @@ fun CustomerBookingDetailsContent(
                 onDismiss = { onEvent(CustomerBookingDetailsUiEvent.DismissReport) },
                 onDismissConfirmation = { onEvent(CustomerBookingDetailsUiEvent.DismissReportConfirmation) }
             )
+            BookingRescheduleSheet(
+                state = state.reschedule,
+                onDateChanged = { onEvent(CustomerBookingDetailsUiEvent.UpdateRescheduleDate(it)) },
+                onTimeChanged = { onEvent(CustomerBookingDetailsUiEvent.UpdateRescheduleTime(it)) },
+                onReasonChanged = { onEvent(CustomerBookingDetailsUiEvent.UpdateRescheduleReason(it)) },
+                onSubmit = { onEvent(CustomerBookingDetailsUiEvent.SubmitReschedule) },
+                onDismiss = { onEvent(CustomerBookingDetailsUiEvent.DismissReschedule) },
+                sessionCount = state.booking?.sessions?.size ?: 1
+            )
             if (state.showCancelDialog) {
                 AlertDialog(
                     onDismissRequest = { onEvent(CustomerBookingDetailsUiEvent.DismissCancelDialog) },
@@ -222,6 +233,21 @@ fun CustomerBookingDetailsContent(
                         { onProviderProfile(id) }
                     },
                     onReportClick = { onEvent(CustomerBookingDetailsUiEvent.OpenReport) },
+                    sessions = data.sessions,
+                    rescheduleContent = if (data.reschedule != null || data.canProposeReschedule) {
+                        {
+                            BookingRescheduleCard(
+                                reschedule = data.reschedule,
+                                canProposeReschedule = data.canProposeReschedule,
+                                isBusy = state.isActionLoading || state.reschedule.isSubmitting,
+                                onProposeClick = { onEvent(CustomerBookingDetailsUiEvent.OpenReschedule) },
+                                onRespond = { rescheduleId, decision ->
+                                    onEvent(CustomerBookingDetailsUiEvent.RespondToReschedule(rescheduleId, decision))
+                                },
+                                sessionCount = data.sessions.size
+                            )
+                        }
+                    } else null,
                     bottomBarContent = when {
                         canConfirm || canCancel || state.actionFailed -> {
                             {

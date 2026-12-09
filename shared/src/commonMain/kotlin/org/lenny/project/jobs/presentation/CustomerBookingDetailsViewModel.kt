@@ -16,13 +16,21 @@ import org.lenny.project.jobs.components.BookingFeedbackUiState
 import org.lenny.project.jobs.components.BookingReportUiState
 import org.lenny.project.jobs.components.FeedbackErrorReason
 import org.lenny.project.jobs.components.MAX_REPORT_DESCRIPTION_LENGTH
+import org.lenny.project.jobs.components.MAX_RESCHEDULE_REASON_LENGTH
 import org.lenny.project.jobs.components.ReportErrorReason
+import org.lenny.project.jobs.components.RescheduleErrorReason
+import org.lenny.project.jobs.components.RescheduleUiState
+import org.lenny.project.jobs.components.buildAddisScheduledStartIso
 import org.lenny.project.jobs.components.toFeedbackErrorReason
+import org.lenny.project.jobs.components.toRescheduleError
 import org.lenny.project.jobs.domain.model.BookingActionItem
 import org.lenny.project.jobs.domain.model.BookingActionKind
+import org.lenny.project.jobs.domain.model.BookingReschedule
+import org.lenny.project.jobs.domain.model.BookingSession
 import org.lenny.project.jobs.domain.model.CustomerBooking
 import org.lenny.project.jobs.domain.model.ReportCategory
 import org.lenny.project.jobs.domain.model.ReportEntityType
+import org.lenny.project.jobs.domain.model.RescheduleDecision
 import org.lenny.project.jobs.domain.repository.JobsRepository
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 
@@ -37,7 +45,8 @@ data class CustomerBookingDetailsUiState(
     val isActionLoading: Boolean = false,
     val actionFailed: Boolean = false,
     val showCancelDialog: Boolean = false,
-    val cancelReason: String = ""
+    val cancelReason: String = "",
+    val reschedule: RescheduleUiState = RescheduleUiState()
 )
 
 sealed interface CustomerBookingDetailsUiEvent {
@@ -58,6 +67,13 @@ sealed interface CustomerBookingDetailsUiEvent {
     data class UpdateReportDescription(val description: String) : CustomerBookingDetailsUiEvent
     data object SubmitReport : CustomerBookingDetailsUiEvent
     data object DismissReportConfirmation : CustomerBookingDetailsUiEvent
+    data object OpenReschedule : CustomerBookingDetailsUiEvent
+    data object DismissReschedule : CustomerBookingDetailsUiEvent
+    data class UpdateRescheduleDate(val date: String) : CustomerBookingDetailsUiEvent
+    data class UpdateRescheduleTime(val time: String) : CustomerBookingDetailsUiEvent
+    data class UpdateRescheduleReason(val reason: String) : CustomerBookingDetailsUiEvent
+    data object SubmitReschedule : CustomerBookingDetailsUiEvent
+    data class RespondToReschedule(val rescheduleId: String, val decision: RescheduleDecision) : CustomerBookingDetailsUiEvent
 }
 
 data class CustomerBookingDetailsData(
@@ -70,7 +86,10 @@ data class CustomerBookingDetailsData(
     val generalArea: String,
     val durationLabel: String?,
     val provider: Provider?,
-    val availableActions: List<BookingActionItem> = emptyList()
+    val availableActions: List<BookingActionItem> = emptyList(),
+    val canProposeReschedule: Boolean = false,
+    val reschedule: BookingReschedule? = null,
+    val sessions: List<BookingSession> = emptyList()
 )
 
 class CustomerBookingDetailsViewModel(
@@ -151,6 +170,31 @@ class CustomerBookingDetailsViewModel(
             CustomerBookingDetailsUiEvent.DismissReportConfirmation -> _state.update {
                 it.copy(report = it.report.copy(showSubmittedConfirmation = false))
             }
+            CustomerBookingDetailsUiEvent.OpenReschedule -> _state.update { current ->
+                if (current.isActionLoading || current.booking?.canProposeReschedule != true) current
+                else current.copy(
+                    reschedule = RescheduleUiState(
+                        isSheetOpen = true,
+                        selectedDate = current.booking.activeJob.scheduledDate.ifBlank { addisDate() },
+                        selectedTime = current.booking.activeJob.scheduledTime.substringBefore('–').trim().take(5)
+                    )
+                )
+            }
+            CustomerBookingDetailsUiEvent.DismissReschedule -> _state.update {
+                if (it.reschedule.isSubmitting) it
+                else it.copy(reschedule = it.reschedule.copy(isSheetOpen = false, errorReason = null, serverErrorDetail = null))
+            }
+            is CustomerBookingDetailsUiEvent.UpdateRescheduleDate -> _state.update {
+                it.copy(reschedule = it.reschedule.copy(selectedDate = event.date, errorReason = null, serverErrorDetail = null))
+            }
+            is CustomerBookingDetailsUiEvent.UpdateRescheduleTime -> _state.update {
+                it.copy(reschedule = it.reschedule.copy(selectedTime = event.time, errorReason = null, serverErrorDetail = null))
+            }
+            is CustomerBookingDetailsUiEvent.UpdateRescheduleReason -> _state.update {
+                it.copy(reschedule = it.reschedule.copy(reason = event.reason, errorReason = null, serverErrorDetail = null))
+            }
+            CustomerBookingDetailsUiEvent.SubmitReschedule -> submitReschedule()
+            is CustomerBookingDetailsUiEvent.RespondToReschedule -> respondToReschedule(event.rescheduleId, event.decision)
         }
     }
 
@@ -185,6 +229,69 @@ class CustomerBookingDetailsViewModel(
                 reason = current.cancelReason,
                 actionPath = actionPath
             )
+            if (result.isSuccess) {
+                fetchSync(bookingId)
+                _state.update { it.copy(isActionLoading = false, actionFailed = false) }
+            } else {
+                _state.update { it.copy(isActionLoading = false, actionFailed = true) }
+            }
+        }
+    }
+
+    private fun submitReschedule() {
+        val bookingId = currentBookingId ?: return
+        val current = _state.value.reschedule
+        if (current.isSubmitting) return
+        val scheduledStartIso = buildAddisScheduledStartIso(current.selectedDate, current.selectedTime)
+        if (scheduledStartIso == null) {
+            _state.update {
+                it.copy(reschedule = it.reschedule.copy(errorReason = RescheduleErrorReason.INVALID_DATE_TIME, serverErrorDetail = null))
+            }
+            return
+        }
+        val trimmedReason = current.reason.trim()
+        if (trimmedReason.length > MAX_RESCHEDULE_REASON_LENGTH) {
+            _state.update {
+                it.copy(reschedule = it.reschedule.copy(errorReason = RescheduleErrorReason.REASON_TOO_LONG, serverErrorDetail = null))
+            }
+            return
+        }
+        viewModelScope.launch {
+            _state.update {
+                it.copy(reschedule = it.reschedule.copy(isSubmitting = true, errorReason = null, serverErrorDetail = null))
+            }
+            val result = jobsRepository.proposeCustomerBookingReschedule(
+                bookingId = bookingId,
+                scheduledStart = scheduledStartIso,
+                reason = trimmedReason.takeIf { it.isNotEmpty() }
+            )
+            result.fold(
+                onSuccess = {
+                    fetchSync(bookingId)
+                    _state.update { it.copy(reschedule = RescheduleUiState()) }
+                },
+                onFailure = { error ->
+                    val (reason, detail) = error.toRescheduleError()
+                    _state.update {
+                        it.copy(
+                            reschedule = it.reschedule.copy(
+                                isSubmitting = false,
+                                errorReason = reason,
+                                serverErrorDetail = detail
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    private fun respondToReschedule(rescheduleId: String, decision: RescheduleDecision) {
+        val bookingId = currentBookingId ?: return
+        if (_state.value.isActionLoading) return
+        viewModelScope.launch {
+            _state.update { it.copy(isActionLoading = true, actionFailed = false) }
+            val result = jobsRepository.respondToCustomerBookingReschedule(bookingId, rescheduleId, decision)
             if (result.isSuccess) {
                 fetchSync(bookingId)
                 _state.update { it.copy(isActionLoading = false, actionFailed = false) }
@@ -366,7 +473,10 @@ class CustomerBookingDetailsViewModel(
             generalArea = generalArea,
             durationLabel = expectedTimeline.trim().takeIf { it.isNotBlank() },
             provider = provider,
-            availableActions = availableActions
+            availableActions = availableActions,
+            canProposeReschedule = canProposeReschedule,
+            reschedule = reschedule,
+            sessions = sessions
         )
     }
 }

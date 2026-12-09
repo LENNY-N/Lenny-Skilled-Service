@@ -10,8 +10,13 @@ data class User(
     val profilePhotoUrl: String? = null,
     val profilePhotoBytes: ByteArray? = null,
     val contactVerification: ContactVerification =
-        ContactVerification()
+        ContactVerification(),
+    val marketplaceMode: AccountRole? = null,
+    val canSwitchMarketplaceMode: Boolean? = null
 ) {
+    val canSwitchModes: Boolean
+        get() = canSwitchMarketplaceMode ?: (AccountRole.SERVICE_PROVIDER in roles)
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other == null || this::class != other::class) return false
@@ -28,6 +33,8 @@ data class User(
             if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
         } else if (other.profilePhotoBytes != null) return false
         if (contactVerification != other.contactVerification) return false
+        if (marketplaceMode != other.marketplaceMode) return false
+        if (canSwitchMarketplaceMode != other.canSwitchMarketplaceMode) return false
         return true
     }
 
@@ -41,6 +48,8 @@ data class User(
         result = 31 * result + (profilePhotoUrl?.hashCode() ?: 0)
         result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
         result = 31 * result + contactVerification.hashCode()
+        result = 31 * result + (marketplaceMode?.hashCode() ?: 0)
+        result = 31 * result + (canSwitchMarketplaceMode?.hashCode() ?: 0)
         return result
     }
 }

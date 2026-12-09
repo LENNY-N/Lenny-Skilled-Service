@@ -44,6 +44,9 @@ import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.domain.validation.isValidEmail
 import org.lenny.project.setup.data.repository.CustomerSetupRepository
+import org.lenny.project.setup.components.Gender
+import org.lenny.project.setup.components.isAtLeast18YearsOld
+import org.lenny.project.setup.components.toSetupGender
 import org.lenny.project.setup.domain.model.CustomerProfileCreate
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
 import kotlin.coroutines.cancellation.CancellationException
@@ -62,6 +65,8 @@ data class CustomerProfileSetupUiState(
     val isLoadingDistricts: Boolean = false,
     val districtLoadFailed: Boolean = false,
     val preferredLanguage: String? = null,
+    val dateOfBirth: String = "",
+    val gender: Gender? = null,
 
     val photo: PlatformFile? = null,
     val profilePhotoUrl: String? = null,
@@ -103,6 +108,8 @@ data class CustomerProfileSetupUiState(
                 !isLoadingDistricts && !districtLoadFailed &&
                 serviceArea != null && districtOptions.any { it.id == serviceArea.id } &&
                 !preferredLanguage.isNullOrBlank() &&
+                dateOfBirth.isNotBlank() && isAtLeast18YearsOld(dateOfBirth) &&
+                gender != null &&
                 ((phoneProvidedByAuth && email.isBlank()) || isValidEmail(email.trim())) &&
                 (emailProvidedByAuth ||
                         phoneProvidedByAuth ||
@@ -125,6 +132,14 @@ sealed interface CustomerProfileSetupUiEvent {
 
     data class LanguageChanged(
         val code: String
+    ) : CustomerProfileSetupUiEvent
+
+    data class DateOfBirthChanged(
+        val value: String
+    ) : CustomerProfileSetupUiEvent
+
+    data class GenderChanged(
+        val value: Gender
     ) : CustomerProfileSetupUiEvent
 
     data object RetryDistrictsClicked : CustomerProfileSetupUiEvent
@@ -241,6 +256,8 @@ class CustomerProfileSetupViewModel(
                             preferredLanguage = savedProfile.preferredLanguage?.trim()?.lowercase()
                                 ?.takeIf { code -> code in setOf("en", "am") }
                                 ?: defaults.preferredLanguage,
+                            dateOfBirth = savedProfile.dateOfBirth.orEmpty(),
+                            gender = savedProfile.gender?.toSetupGender(),
                             profilePhotoUrl = savedProfile.profilePhotoUrl,
                             profilePhotoBytes = savedProfile.profilePhotoBytes,
                             hasUploadedPhoto = !savedProfile.profilePhotoUrl.isNullOrBlank() ||
@@ -376,6 +393,12 @@ class CustomerProfileSetupViewModel(
                 is CustomerProfileSetupUiEvent.LanguageChanged ->
                     state.copy(preferredLanguage = event.code)
 
+                is CustomerProfileSetupUiEvent.DateOfBirthChanged ->
+                    state.copy(dateOfBirth = event.value)
+
+                is CustomerProfileSetupUiEvent.GenderChanged ->
+                    state.copy(gender = event.value)
+
                 is CustomerProfileSetupUiEvent.PhotoChanged ->
                     state.copy(photo = event.file)
 
@@ -393,6 +416,8 @@ class CustomerProfileSetupViewModel(
                 is CustomerProfileSetupUiEvent.PhoneChanged -> "phone"
                 is CustomerProfileSetupUiEvent.DistrictChanged -> "serviceAreaId"
                 is CustomerProfileSetupUiEvent.LanguageChanged -> "preferredLanguage"
+                is CustomerProfileSetupUiEvent.DateOfBirthChanged -> "dateOfBirth"
+                is CustomerProfileSetupUiEvent.GenderChanged -> "gender"
                 is CustomerProfileSetupUiEvent.PhotoChanged -> "photo"
                 else -> ""
             }
@@ -423,6 +448,11 @@ class CustomerProfileSetupViewModel(
                 form.districtOptions.none { it.id == form.serviceArea.id } -> invalid("serviceAreaId", Res.string.setup_error_district_invalid)
             }
             if (form.preferredLanguage.isNullOrBlank()) invalid("preferredLanguage", Res.string.setup_error_language_required)
+            when {
+                form.dateOfBirth.isBlank() -> invalid("dateOfBirth", Res.string.setup_error_dob_required)
+                !isAtLeast18YearsOld(form.dateOfBirth) -> invalid("dateOfBirth", Res.string.setup_error_dob_underage)
+            }
+            if (form.gender == null) invalid("gender", Res.string.setup_error_gender_required)
         }
         _uiState.update { it.copy(issues = issues, errorMessage = null, errorResource = null) }
         if (issues.isNotEmpty() || form.isLoadingDistricts || form.districtLoadFailed) return
@@ -453,7 +483,9 @@ class CustomerProfileSetupViewModel(
                         preferredLanguage =
                             requireNotNull(form.preferredLanguage),
                         serviceAreaId =
-                            requireNotNull(form.serviceArea).id
+                            requireNotNull(form.serviceArea).id,
+                        dateOfBirth = form.dateOfBirth,
+                        gender = form.gender?.name
                     )
                 )
 

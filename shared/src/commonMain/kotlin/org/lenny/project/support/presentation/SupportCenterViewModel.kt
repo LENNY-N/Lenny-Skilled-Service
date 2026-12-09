@@ -16,7 +16,6 @@ import org.lenny.project.support.domain.SupportResult
 enum class SupportListFilter {
     ALL,
     ACTIVE,
-    NEEDS_INFO,
     RESOLVED
 }
 
@@ -32,10 +31,8 @@ data class SupportCenterUiState(
             SupportListFilter.ALL -> requests
             SupportListFilter.ACTIVE -> requests.filter {
                 it.status == SupportRequestStatus.OPEN ||
-                    it.status == SupportRequestStatus.IN_REVIEW ||
-                    it.status == SupportRequestStatus.NEEDS_INFO
+                    it.status == SupportRequestStatus.IN_REVIEW
             }
-            SupportListFilter.NEEDS_INFO -> requests.filter { it.status == SupportRequestStatus.NEEDS_INFO }
             SupportListFilter.RESOLVED -> requests.filter {
                 it.status == SupportRequestStatus.RESOLVED || it.status == SupportRequestStatus.CLOSED
             }

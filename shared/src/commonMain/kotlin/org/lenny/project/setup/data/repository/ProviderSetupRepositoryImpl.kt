@@ -197,7 +197,8 @@ internal class ProviderSetupRepositoryImpl(
     private fun ProviderProfileResponse.toDomain() = ProviderProfessionalProfile(
         fullName.orEmpty(), email.orEmpty(), phone, experienceYears, skills, serviceArea,
         pricingSummary, professionalDescription, portfolioSummary, resolvePhotoUrl(), resolvePhotoBytes(),
-        qualifications?.map { it.toDomain() }, previousWork?.map { it.toDomain() }
+        qualifications?.map { it.toDomain() }, previousWork?.map { it.toDomain() },
+        dateOfBirth, gender
     )
 
     private fun ProviderAvailabilityDto.toDomain() = ProviderWeeklyAvailability(

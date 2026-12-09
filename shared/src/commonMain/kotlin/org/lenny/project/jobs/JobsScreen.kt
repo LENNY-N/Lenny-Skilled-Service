@@ -86,6 +86,8 @@ fun JobsContent(
     val visibleJobs =
         if (role == JobsRole.PROVIDER) state.visibleProviderJobs else state.visibleCustomerJobs
     val failed = state.loadFailed ||
+            (role == JobsRole.PROVIDER && state.applicationsFailed &&
+                    state.providerTab == org.lenny.project.jobs.domain.model.ProviderJobsTab.HISTORY) ||
             (role == JobsRole.PROVIDER && state.bookingsFailed &&
                     state.providerTab != org.lenny.project.jobs.domain.model.ProviderJobsTab.PENDING) ||
             (role == JobsRole.CUSTOMER && state.bookingsFailed &&
@@ -186,6 +188,7 @@ fun JobsContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(visibleJobs, key = { it.bookingId ?: it.id }) { job ->
+                            val isBlocked = state.isJobBlocked(job, role)
                             if (role == JobsRole.CUSTOMER) {
                                 CustomerJobRequestCard(
                                     job,
@@ -203,7 +206,8 @@ fun JobsContent(
                                                 id
                                             )
                                         }
-                                    }
+                                    },
+                                    isBlocked = isBlocked
                                 )
                             } else {
                                 ProviderJobRequestCard(
@@ -218,7 +222,8 @@ fun JobsContent(
                                     customer = state.customers[CustomerProfileTarget(
                                         job.id,
                                         job.invitationId
-                                    )]
+                                    )],
+                                    isBlocked = isBlocked
                                 )
                             }
                         }

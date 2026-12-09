@@ -55,4 +55,12 @@
     <string name="setup_unable_to_save_your_profile">Unable to save your profile.</string>
     <string name="setup_language_amharic_native">አማርኛ</string>
     <string name="setup_file">File</string>
+    <string name="setup_date_of_birth">Date of Birth</string>
+    <string name="setup_select_date_of_birth">Select date of birth</string>
+    <string name="setup_gender">Gender</string>
+    <string name="setup_gender_male">Male</string>
+    <string name="setup_gender_female">Female</string>
+    <string name="setup_complete_personal_info_title">Complete Your Profile</string>
+    <string name="setup_complete_personal_info_subtitle">Please add your date of birth and gender to continue using Lenny.</string>
+    <string name="setup_save_and_continue">Save &amp; Continue</string>
 </resources>

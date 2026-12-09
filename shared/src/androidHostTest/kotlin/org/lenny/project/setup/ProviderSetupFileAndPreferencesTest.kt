@@ -32,6 +32,8 @@ class ProviderSetupFileAndPreferencesTest {
             advanceUntilIdle()
             model.onEvent(ProviderSetupUiEvent.NameChanged("Sara Tadesse"))
             model.onEvent(ProviderSetupUiEvent.PhoneChanged("0911234567"))
+            model.onEvent(ProviderSetupUiEvent.DateOfBirthChanged("1995-04-12"))
+            model.onEvent(ProviderSetupUiEvent.GenderChanged(org.lenny.project.setup.components.Gender.FEMALE))
             model.onEvent(ProviderSetupUiEvent.DistrictChanged(ServiceArea("bole", "Bole")))
             model.onEvent(ProviderSetupUiEvent.CategoryChanged("plumbing"))
             model.onEvent(ProviderSetupUiEvent.ExperienceYearsChanged("4"))
@@ -137,7 +139,8 @@ class ProviderSetupFileAndPreferencesTest {
         val invalid = File.createTempFile("provider-invalid-", ".exe").apply { writeText("invalid") }
         val repo = ProviderSetupFakeRepository().apply {
             profile = ProviderProfessionalProfile("Sara Tadesse", "provider@example.com", "+251911234567", 4,
-                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.")
+                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.",
+                dateOfBirth = "1995-04-12", gender = "FEMALE")
             progress = ProviderSetupProgress(ProviderSetupStep.VERIFICATION)
         }
         val model = ProviderSetupViewModel(repo, ProviderSetupFakeSession())
@@ -220,7 +223,8 @@ class ProviderSetupFileAndPreferencesTest {
         val invalid = File.createTempFile("provider-not-photo-", ".pdf").apply { writeText("%PDF") }
         val repo = ProviderSetupFakeRepository().apply {
             profile = ProviderProfessionalProfile("Sara Tadesse", "provider@example.com", "+251911234567", 4,
-                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.")
+                listOf("Repairs"), "Bole", "ETB 450", "Experienced professional providing repairs.",
+                dateOfBirth = "1995-04-12", gender = "FEMALE")
             selectedCategories = setOf("plumbing")
             defaults = ProviderSetupDefaults("en", "bole", "Bole")
         }
