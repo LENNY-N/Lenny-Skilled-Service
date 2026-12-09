@@ -55,7 +55,6 @@ class SessionManagerImpl(
     override suspend fun restoreSession(): AuthSession? =
         mutex.withLock {
             val session = tokenStorage.getSession()
-            println(">>> [SESSION MANAGER: RESTORE] Session token: ${if (session != null) "${session.accessToken.take(15)}..." else "NULL (none)"}")
             session
         }
 
@@ -81,7 +80,6 @@ class SessionManagerImpl(
         println("    - Status:        ${user.status}")
         println("    - Token Type:    ${session.tokenType}")
         println("    - Expires In:    ${session.accessTokenExpiresAt}s")
-        println("    - Token Preview: ${session.accessToken.take(15)}...")
         println("================================================================")
         mutex.withLock {
             tokenStorage.saveSession(session, user)
