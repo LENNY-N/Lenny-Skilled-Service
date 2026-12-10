@@ -41,6 +41,8 @@ fun Provider.matchesFilters(filters: FilterState): Boolean {
         distanceKm.isFinite() && distanceKm <= filters.maxDistanceKm
     val maxRateMatches = filters.maxHourlyRate >= FilterState().maxHourlyRate ||
         hourlyRate >= 0 && hourlyRate <= filters.maxHourlyRate
+    val genderMatches = filters.gender == null || gender == filters.gender
     return areaMatches && availabilityMatches && experienceMatches && rateMatches &&
-        rating >= filters.minRating && distanceMatches && maxRateMatches && (!filters.availableOnly || isAvailable)
+        rating >= filters.minRating && distanceMatches && maxRateMatches && genderMatches &&
+        (!filters.availableOnly || isAvailable)
 }

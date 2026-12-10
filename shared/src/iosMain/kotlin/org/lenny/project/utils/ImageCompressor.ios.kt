@@ -27,15 +27,27 @@ actual suspend fun compressImageIfNeeded(
     maxBytes: Int
 ): CompressedImage = withContext(Dispatchers.IO) {
     require(bytes.isNotEmpty()) { "Image is empty" }
-    if (bytes.size <= maxBytes && mimeType in setOf("image/jpeg", "image/png")) {
-        return@withContext CompressedImage(bytes = bytes, fileName = fileName, mimeType = mimeType)
-    }
 
     val nsData = bytes.usePinned { pinned ->
         NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
     }
     val image = UIImage(data = nsData)
         ?: throw IllegalArgumentException("Unable to decode image")
+
+    var width = 0.0
+    var height = 0.0
+    image.size.useContents {
+        width = this.width
+        height = this.height
+    }
+    val longestOriginal = max(width, height)
+    if (
+        bytes.size <= maxBytes &&
+        longestOriginal <= DEFAULT_MAX_IMAGE_DIMENSION &&
+        mimeType in setOf("image/jpeg", "image/png")
+    ) {
+        return@withContext CompressedImage(bytes = bytes, fileName = fileName, mimeType = mimeType)
+    }
 
     for (maxDim in listOf(1600.0, 1200.0, 800.0, 600.0)) {
         val scaled = scaleIosImageIfNeeded(image, maxDim = maxDim)

@@ -9,7 +9,7 @@
     <string name="home_standard_broadcast_fee">Standard broadcast fee</string>
     <string name="home_non_refundable_marketplace_fee_to_broadcast_your_request_to_vetted_technici">Non-refundable marketplace fee to broadcast your request to vetted technicians nearby.</string>
     <string name="home_payment_info">Payment info</string>
-    <string name="home_pay_via_telebirr_or_cbe_birr">Pay via Telebirr or CBE Birr</string>
+    <string name="home_pay_via_telebirr_or_cbe_birr">Pay via CBE</string>
     <string name="home_confirmed">Confirmed</string>
     <string name="home_scheduled">Scheduled</string>
     <string name="home_in_progress">In Progress</string>

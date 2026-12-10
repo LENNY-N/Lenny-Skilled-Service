@@ -28,7 +28,8 @@ expect fun KycSelfieCameraPreview(
 expect fun KycLocalImagePreview(
     filePath: String,
     contentDescription: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fitContent: Boolean = false
 )
 
 expect suspend fun readKycMediaBytes(filePath: String): ByteArray

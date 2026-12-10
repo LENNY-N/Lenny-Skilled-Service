@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import org.lenny.project.auth.domain.model.*
 import org.lenny.project.auth.domain.repository.AuthRepository
 import org.lenny.project.auth.domain.validation.isValidEthiopianPhone
-import org.lenny.project.auth.domain.validation.normalizeEthiopianPhone
+import org.lenny.project.auth.domain.validation.normalizeAndCapEthiopianPhone
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -39,7 +39,7 @@ internal class PhoneAuthController(
         if (current.isLocked) return
         when (event) {
             is PhoneAuthEvent.PhoneChanged -> if (current.challenge == null) {
-                mutableState.update { it.copy(phone = normalizeEthiopianPhone(event.phone), error = null) }
+                mutableState.update { it.copy(phone = normalizeAndCapEthiopianPhone(event.phone), error = null) }
             }
             is PhoneAuthEvent.CodeChanged -> mutableState.update {
                 it.copy(code = event.code.filter { digit -> digit in '0'..'9' }.take(6), error = null)

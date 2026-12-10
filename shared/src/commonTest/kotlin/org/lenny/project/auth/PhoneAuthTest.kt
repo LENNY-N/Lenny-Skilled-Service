@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.*
 import org.lenny.project.auth.domain.model.*
 import org.lenny.project.auth.domain.repository.AuthRepository
 import org.lenny.project.auth.domain.validation.isValidEthiopianPhone
+import org.lenny.project.auth.domain.validation.normalizeAndCapEthiopianPhone
 import org.lenny.project.auth.domain.validation.normalizeEthiopianPhone
 import org.lenny.project.auth.presentation.login.LoginViewModel
 import org.lenny.project.auth.presentation.phone.*
@@ -28,6 +29,15 @@ class PhoneAuthTest {
         for (input in listOf("812345678", "91234567", "9123456789", "+254912345678", "٩١٢٣٤٥٦٧٨")) {
             assertFalse(isValidEthiopianPhone(normalizeEthiopianPhone(input)))
         }
+    }
+
+    @Test fun capsNormalizedPhoneInputAtNineLocalDigits() = runTest {
+        assertEquals("912345678", normalizeAndCapEthiopianPhone("+251 912 345 67899"))
+        assertEquals("712345678", normalizeAndCapEthiopianPhone("07123456789"))
+        val controller = controller(PhoneRepository(), true)
+        controller.onEvent(PhoneAuthEvent.PhoneChanged("091234567899"))
+        runCurrent()
+        assertEquals("912345678", controller.state.value.phone)
     }
 
     @Test fun signupPreservesBothRolesAndLoginOmitsRequestedRole() = runTest {

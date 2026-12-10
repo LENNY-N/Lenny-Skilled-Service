@@ -31,21 +31,20 @@ fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel
 
     val verification = state.verification
     val editable = !state.isBusy && !state.initializationFailed
-    // val onPickIdentity = { onEvent(ProviderSetupUiEvent.PickDocument(ProviderDocumentKind.IDENTITY)) }
-    var showKycCameraFlow by remember { mutableStateOf(false) }
 
-    if (showKycCameraFlow) {
+    if (verification.showKycFlow) {
         Dialog(
-            onDismissRequest = { showKycCameraFlow = false },
+            onDismissRequest = { onEvent(ProviderSetupUiEvent.DismissKycFlow) },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             KycFlowScreen(
                 role = ProfileRole.PROVIDER,
                 startAtStatusIfSubmitted = true,
-                onExit = { showKycCameraFlow = false },
-                onCompleted = {
-                    showKycCameraFlow = false
-                    onEvent(ProviderSetupUiEvent.KycVerificationCompleted)
+                extraProviderEvidence = verification.preparedEvidence,
+                onExit = { onEvent(ProviderSetupUiEvent.DismissKycFlow) },
+                onCompleted = {},
+                onCompletedWithSubmissionStatus = { submittedInSession ->
+                    onEvent(ProviderSetupUiEvent.KycVerificationCompletedWithStatus(submittedInSession))
                 }
             )
         }
@@ -56,9 +55,10 @@ fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel
         subtitle = stringResource(Res.string.provider_setup_verification),
         onBack = { onEvent(ProviderSetupUiEvent.BackClicked(ProviderSetupStep.VERIFICATION)) },
         buttonText = stringResource(
-            if (verification.isSubmitting) Res.string.setup_submitting else Res.string.kyc_start_button
+            if (verification.isSubmitting || verification.isPreparingKyc) Res.string.setup_submitting
+            else Res.string.kyc_start_button
         ),
-        onContinue = { showKycCameraFlow = true },
+        onContinue = { onEvent(ProviderSetupUiEvent.StartKycClicked) },
         continueEnabled = editable && state.profile.hasUploadedPhoto
     ) {
         ProviderSetupStatus(state, verification.error, onEvent)

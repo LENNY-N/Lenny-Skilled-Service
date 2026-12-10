@@ -120,7 +120,8 @@ actual fun KycSelfieCameraPreview(
 actual fun KycLocalImagePreview(
     filePath: String,
     contentDescription: String?,
-    modifier: Modifier
+    modifier: Modifier,
+    fitContent: Boolean
 ) {
     var bitmap by remember(filePath) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(filePath) {
@@ -133,7 +134,7 @@ actual fun KycLocalImagePreview(
         Image(
             bitmap = currentBitmap.asImageBitmap(),
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = if (fitContent) ContentScale.Fit else ContentScale.Crop,
             modifier = modifier
         )
     } else {
@@ -335,6 +336,9 @@ private fun AndroidCameraHost(
         val kycDir = File(context.cacheDir, "kyc").apply { mkdirs() }
         val rawFile = File(kycDir, "raw-${UUID.randomUUID()}.jpg")
         val outputOptions = ImageCapture.OutputFileOptions.Builder(rawFile).build()
+        val previewW = previewView.width
+        val previewH = previewView.height
+        val cropToDocumentFrame = lensFacing == CameraSelector.LENS_FACING_BACK
         capture.takePicture(
             outputOptions,
             ContextCompat.getMainExecutor(context),
@@ -346,7 +350,10 @@ private fun AndroidCameraHost(
                                 compressAndOrientImage(
                                     sourceFile = rawFile,
                                     targetDir = kycDir,
-                                    mirrorHorizontally = lensFacing == CameraSelector.LENS_FACING_FRONT
+                                    mirrorHorizontally = lensFacing == CameraSelector.LENS_FACING_FRONT,
+                                    cropToDocumentFrame = cropToDocumentFrame,
+                                    previewWidth = previewW,
+                                    previewHeight = previewH
                                 )
                             }
                             rawFile.delete()
@@ -462,32 +469,53 @@ private fun evaluateFaces(
 private fun compressAndOrientImage(
     sourceFile: File,
     targetDir: File,
-    mirrorHorizontally: Boolean
+    mirrorHorizontally: Boolean,
+    cropToDocumentFrame: Boolean = false,
+    previewWidth: Int = 0,
+    previewHeight: Int = 0
 ): KycCapturedMedia {
     val exif = ExifInterface(sourceFile.absolutePath)
     val orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     val decoded = BitmapFactory.decodeFile(sourceFile.absolutePath)
         ?: error("Unable to decode captured image")
 
-    val matrix = Matrix()
+    val orientMatrix = Matrix()
     when (orientation) {
-        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_ROTATE_90 -> orientMatrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> orientMatrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> orientMatrix.postRotate(270f)
     }
     if (mirrorHorizontally) {
-        matrix.postScale(-1f, 1f)
+        orientMatrix.postScale(-1f, 1f)
+    }
+
+    val uprightBitmap = if (!orientMatrix.isIdentity) {
+        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, orientMatrix, true).also {
+            if (it !== decoded) decoded.recycle()
+        }
+    } else {
+        decoded
+    }
+
+    val croppedBitmap = if (cropToDocumentFrame) {
+        cropBitmapToDocumentFrame(uprightBitmap, previewWidth, previewHeight).also {
+            if (it !== uprightBitmap) uprightBitmap.recycle()
+        }
+    } else {
+        uprightBitmap
     }
 
     val maxDim = 1600f
-    val longest = max(decoded.width, decoded.height).toFloat()
-    if (longest > maxDim) {
+    val longest = max(croppedBitmap.width, croppedBitmap.height).toFloat()
+    val finalBitmap = if (longest > maxDim) {
         val ratio = maxDim / longest
-        matrix.postScale(ratio, ratio)
+        val scaleMatrix = Matrix().apply { postScale(ratio, ratio) }
+        Bitmap.createBitmap(croppedBitmap, 0, 0, croppedBitmap.width, croppedBitmap.height, scaleMatrix, true).also {
+            if (it !== croppedBitmap) croppedBitmap.recycle()
+        }
+    } else {
+        croppedBitmap
     }
-
-    val finalBitmap = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-    if (finalBitmap !== decoded) decoded.recycle()
 
     val outFile = File(targetDir, "kyc-${UUID.randomUUID()}.jpg")
     var quality = 85
@@ -502,4 +530,33 @@ private fun compressAndOrientImage(
     finalBitmap.recycle()
 
     return KycCapturedMedia(filePath = outFile.absolutePath, sizeBytes = outFile.length())
+}
+
+private fun cropBitmapToDocumentFrame(
+    bitmap: Bitmap,
+    previewWidth: Int,
+    previewHeight: Int
+): Bitmap {
+    val imgW = bitmap.width.toFloat()
+    val imgH = bitmap.height.toFloat()
+    if (imgW <= 1f || imgH <= 1f) return bitmap
+
+    val (cropW, cropH) = if (previewWidth > 0 && previewHeight > 0) {
+        val viewW = previewWidth.toFloat()
+        val viewH = previewHeight.toFloat()
+        val scale = max(viewW / imgW, viewH / imgH)
+        val frameW = viewW * 0.86f
+        val frameH = frameW / 1.586f
+        (frameW / scale) to (frameH / scale)
+    } else {
+        val w = imgW * 0.86f
+        w to (w / 1.586f)
+    }
+
+    val clampedW = cropW.toInt().coerceIn(1, bitmap.width)
+    val clampedH = cropH.toInt().coerceIn(1, bitmap.height)
+    val left = ((bitmap.width - clampedW) / 2).coerceIn(0, bitmap.width - clampedW)
+    val top = ((bitmap.height - clampedH) / 2).coerceIn(0, bitmap.height - clampedH)
+
+    return Bitmap.createBitmap(bitmap, left, top, clampedW, clampedH)
 }

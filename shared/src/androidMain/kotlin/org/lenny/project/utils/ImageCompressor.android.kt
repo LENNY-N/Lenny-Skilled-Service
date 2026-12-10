@@ -17,12 +17,17 @@ actual suspend fun compressImageIfNeeded(
     maxBytes: Int
 ): CompressedImage = withContext(Dispatchers.IO) {
     require(bytes.isNotEmpty()) { "Image is empty" }
-    if (bytes.size <= maxBytes && mimeType in setOf("image/jpeg", "image/png")) {
-        return@withContext CompressedImage(bytes = bytes, fileName = fileName, mimeType = mimeType)
-    }
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+
+    val longestOriginal = max(bounds.outWidth, bounds.outHeight)
+    val canSkipCompression = bytes.size <= maxBytes &&
+        mimeType in setOf("image/jpeg", "image/png") &&
+        (longestOriginal <= DEFAULT_MAX_IMAGE_DIMENSION)
+    if (canSkipCompression) {
+        return@withContext CompressedImage(bytes = bytes, fileName = fileName, mimeType = mimeType)
+    }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
         throw IllegalArgumentException("Unable to decode image")
     }

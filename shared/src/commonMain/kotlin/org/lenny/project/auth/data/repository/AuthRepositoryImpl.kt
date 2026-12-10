@@ -161,6 +161,9 @@ internal class AuthRepositoryImpl(
                     "GoogleAuth: backend_rejected" +
                         (requestId?.let { "; requestId=$it" } ?: ""))
                 when {
+                    response.status == HttpStatusCode.Conflict ->
+                        LoginResult.Failure.CONTACT_ALREADY_REGISTERED
+
                     response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.NotFound ->
                         LoginResult.Failure.INVALID_CREDENTIALS
 

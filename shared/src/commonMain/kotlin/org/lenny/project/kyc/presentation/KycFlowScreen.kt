@@ -79,6 +79,7 @@ fun KycFlowScreen(
     onCompleted: () -> Unit,
     startAtStatusIfSubmitted: Boolean = true,
     extraProviderEvidence: List<ProviderEvidence> = emptyList(),
+    onCompletedWithSubmissionStatus: ((Boolean) -> Unit)? = null,
     viewModel: KycViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,7 +103,13 @@ fun KycFlowScreen(
         extraProviderEvidence = extraProviderEvidence,
         onEvent = viewModel::onEvent,
         onBack = handleBack,
-        onDone = onCompleted
+        onDone = {
+            if (onCompletedWithSubmissionStatus != null) {
+                onCompletedWithSubmissionStatus(state.submittedInSession)
+            } else {
+                onCompleted()
+            }
+        }
     )
 }
 
@@ -358,7 +365,8 @@ private fun KycDocumentCaptureStep(
             KycLocalImagePreview(
                 filePath = pendingMedia.filePath,
                 contentDescription = title,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 72.dp),
+                fitContent = true
             )
         }
 

@@ -148,18 +148,25 @@ actual fun KycSelfieCameraPreview(
 actual fun KycLocalImagePreview(
     filePath: String,
     contentDescription: String?,
-    modifier: Modifier
+    modifier: Modifier,
+    fitContent: Boolean
 ) {
+    val targetContentMode = if (fitContent) {
+        UIViewContentMode.UIViewContentModeScaleAspectFit
+    } else {
+        UIViewContentMode.UIViewContentModeScaleAspectFill
+    }
     UIKitView(
         factory = {
             UIImageView(frame = CGRectZero.readValue()).apply {
-                contentMode = UIViewContentMode.UIViewContentModeScaleAspectFill
+                contentMode = targetContentMode
                 clipsToBounds = true
                 backgroundColor = UIColor.blackColor
                 image = UIImage.imageWithContentsOfFile(filePath)
             }
         },
         update = { imageView ->
+            imageView.contentMode = targetContentMode
             imageView.image = UIImage.imageWithContentsOfFile(filePath)
         },
         modifier = modifier
@@ -286,8 +293,11 @@ private fun IosCameraHost(
     val analysisQueue = remember { dispatch_queue_create("org.lenny.kyc.vision", null) }
 
     var lastHandledTrigger by remember { mutableStateOf(captureTrigger) }
+    var lastPreviewWidth by remember { mutableStateOf(0.0) }
+    var lastPreviewHeight by remember { mutableStateOf(0.0) }
+    val cropToDocumentFrame = position == AVCaptureDevicePositionBack
 
-    val photoDelegate = remember {
+    val photoDelegate = remember(cropToDocumentFrame) {
         object : NSObject(), AVCapturePhotoCaptureDelegateProtocol {
             override fun captureOutput(
                 output: AVCapturePhotoOutput,
@@ -307,7 +317,12 @@ private fun IosCameraHost(
                     }
                     return
                 }
-                val compressed = compressIosPhoto(rawData)
+                val compressed = compressIosPhoto(
+                    rawData = rawData,
+                    cropToDocumentFrame = cropToDocumentFrame,
+                    previewWidth = lastPreviewWidth,
+                    previewHeight = lastPreviewHeight
+                )
                 dispatch_async(dispatch_get_main_queue()) {
                     if (compressed != null) {
                         currentOnCaptured(compressed)
@@ -435,6 +450,10 @@ private fun IosCameraHost(
     LaunchedEffect(captureTrigger) {
         if (captureTrigger <= 0 || captureTrigger == lastHandledTrigger) return@LaunchedEffect
         lastHandledTrigger = captureTrigger
+        previewLayer.bounds.useContents {
+            lastPreviewWidth = size.width
+            lastPreviewHeight = size.height
+        }
         val settings = AVCapturePhotoSettings.photoSettings()
         photoOutput.capturePhotoWithSettings(settings, delegate = photoDelegate)
     }
@@ -489,9 +508,19 @@ private fun evaluateVisionFaces(
     return FaceValidationState.Valid(pose)
 }
 
-private fun compressIosPhoto(rawData: NSData): KycCapturedMedia? {
+private fun compressIosPhoto(
+    rawData: NSData,
+    cropToDocumentFrame: Boolean = false,
+    previewWidth: Double = 0.0,
+    previewHeight: Double = 0.0
+): KycCapturedMedia? {
     val image = UIImage(data = rawData) ?: return null
-    val scaled = scaleImageIfNeeded(image, maxDim = 1600.0)
+    val cropped = if (cropToDocumentFrame) {
+        cropIosImageToDocumentFrame(image, previewWidth, previewHeight)
+    } else {
+        image
+    }
+    val scaled = scaleImageIfNeeded(cropped, maxDim = 1600.0)
     var quality = 0.85
     var jpegData: NSData? = UIImageJPEGRepresentation(scaled, quality)
     while (jpegData != null && jpegData.length.toLong() > 4L * 1024 * 1024 && quality >= 0.45) {
@@ -502,6 +531,41 @@ private fun compressIosPhoto(rawData: NSData): KycCapturedMedia? {
     val path = "${NSTemporaryDirectory()}kyc-${NSUUID().UUIDString}.jpg"
     if (!finalData.writeToFile(path, atomically = true)) return null
     return KycCapturedMedia(filePath = path, sizeBytes = finalData.length.toLong())
+}
+
+private fun cropIosImageToDocumentFrame(
+    image: UIImage,
+    previewWidth: Double,
+    previewHeight: Double
+): UIImage {
+    var imgW = 0.0
+    var imgH = 0.0
+    image.size.useContents {
+        imgW = this.width
+        imgH = this.height
+    }
+    if (imgW <= 1.0 || imgH <= 1.0) return image
+
+    val (rawCropW, rawCropH) = if (previewWidth > 0.0 && previewHeight > 0.0) {
+        val scale = max(previewWidth / imgW, previewHeight / imgH)
+        val frameW = previewWidth * 0.86
+        val frameH = frameW / 1.586
+        (frameW / scale) to (frameH / scale)
+    } else {
+        val w = imgW * 0.86
+        w to (w / 1.586)
+    }
+
+    val cropW = rawCropW.coerceIn(1.0, imgW)
+    val cropH = rawCropH.coerceIn(1.0, imgH)
+    val cropLeft = ((imgW - cropW) / 2.0).coerceIn(0.0, imgW - cropW)
+    val cropTop = ((imgH - cropH) / 2.0).coerceIn(0.0, imgH - cropH)
+
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(cropW, cropH), false, 1.0)
+    image.drawInRect(CGRectMake(-cropLeft, -cropTop, imgW, imgH))
+    val cropped = UIGraphicsGetImageFromCurrentImageContext()
+    UIGraphicsEndImageContext()
+    return cropped ?: image
 }
 
 private fun scaleImageIfNeeded(image: UIImage, maxDim: Double): UIImage {

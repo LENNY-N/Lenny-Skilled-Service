@@ -119,6 +119,9 @@ data class ProviderVerificationState(
     val supportingDocuments: List<ProviderSelectedDocument> = emptyList(),
     val isSubmitting: Boolean = false,
     val isStaging: Boolean = false,
+    val isPreparingKyc: Boolean = false,
+    val showKycFlow: Boolean = false,
+    val preparedEvidence: List<ProviderEvidence> = emptyList(),
     val issues: List<SetupIssue> = emptyList(),
     val error: ProviderSetupError? = null
 )
@@ -135,7 +138,7 @@ data class ProviderSetupUiState(
     val fileRequest: ProviderFileRequest? = null
 ) {
     val isBusy: Boolean get() = isInitializing || profile.isSaving || availability.isSaving ||
-        experience.isSaving || verification.isSubmitting || verification.isStaging
+        experience.isSaving || verification.isSubmitting || verification.isStaging || verification.isPreparingKyc
 }
 
 sealed interface ProviderSetupNavigation {
@@ -201,6 +204,9 @@ sealed interface ProviderSetupUiEvent {
     data class DocumentPickerFailed(val kind: ProviderDocumentKind, val editorId: Int? = null) : ProviderSetupUiEvent
     data class RemoveDocument(val index: Int? = null) : ProviderSetupUiEvent
     data object VerificationSubmitClicked : ProviderSetupUiEvent
+    data object StartKycClicked : ProviderSetupUiEvent
+    data object DismissKycFlow : ProviderSetupUiEvent
     data object KycVerificationCompleted : ProviderSetupUiEvent
+    data class KycVerificationCompletedWithStatus(val submittedInSession: Boolean) : ProviderSetupUiEvent
     data class BackClicked(val from: ProviderSetupStep) : ProviderSetupUiEvent
 }

@@ -3,6 +3,7 @@ package org.lenny.project.providers
 import org.lenny.project.home.FilterState
 import org.lenny.project.home.Provider
 import org.lenny.project.jobs.domain.model.ProviderBookingHours
+import org.lenny.project.setup.components.Gender
 import kotlin.test.*
 
 class ProviderFiltersTest {
@@ -29,5 +30,23 @@ class ProviderFiltersTest {
         assertFalse(scheduled.copy(isAvailable = false).matchesFilters(FilterState(availability = "Tomorrow")))
         assertFalse(scheduled.copy(bookingHours = listOf(ProviderBookingHours(addisWeekday(2), "09:00", "12:00")))
             .matchesFilters(FilterState(availability = "Tomorrow")))
+    }
+
+    @Test fun filtersByGenderWhenSelected() {
+        val maleProvider = provider.copy(gender = Gender.MALE)
+        val femaleProvider = provider.copy(gender = Gender.FEMALE)
+        val undisclosedProvider = provider.copy(gender = null)
+
+        assertTrue(maleProvider.matchesFilters(FilterState(gender = null)))
+        assertTrue(femaleProvider.matchesFilters(FilterState(gender = null)))
+        assertTrue(undisclosedProvider.matchesFilters(FilterState(gender = null)))
+
+        assertTrue(maleProvider.matchesFilters(FilterState(gender = Gender.MALE)))
+        assertFalse(femaleProvider.matchesFilters(FilterState(gender = Gender.MALE)))
+        assertFalse(undisclosedProvider.matchesFilters(FilterState(gender = Gender.MALE)))
+
+        assertTrue(femaleProvider.matchesFilters(FilterState(gender = Gender.FEMALE)))
+        assertFalse(maleProvider.matchesFilters(FilterState(gender = Gender.FEMALE)))
+        assertFalse(undisclosedProvider.matchesFilters(FilterState(gender = Gender.FEMALE)))
     }
 }

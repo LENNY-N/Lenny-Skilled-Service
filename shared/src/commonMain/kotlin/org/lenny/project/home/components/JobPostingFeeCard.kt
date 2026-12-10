@@ -9,6 +9,8 @@ import lenny.shared.generated.resources.home_one_time
 import lenny.shared.generated.resources.home_pay_via_telebirr_or_cbe_birr
 import lenny.shared.generated.resources.home_payment_info
 import lenny.shared.generated.resources.home_standard_broadcast_fee
+import lenny.shared.generated.resources.marketplace_cbe_account_label
+import lenny.shared.generated.resources.marketplace_cbe_account_number
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -193,11 +195,22 @@ fun JobPostingFeeCard(
                         modifier = Modifier.size(14.dp)
                     )
 
-                    Text(
-                        text = stringResource(Res.string.home_pay_via_telebirr_or_cbe_birr),
-                        fontSize = 11.sp,
-                        color = secondaryText
-                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.home_pay_via_telebirr_or_cbe_birr),
+                            fontSize = 11.sp,
+                            color = secondaryText
+                        )
+
+                        Text(
+                            text = "${stringResource(Res.string.marketplace_cbe_account_label)}: ${stringResource(Res.string.marketplace_cbe_account_number)}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = text
+                        )
+                    }
                 }
             }
         }

@@ -14,7 +14,9 @@ import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.auth.data.repository.AuthRepositoryImpl
 import org.lenny.project.auth.domain.model.*
 import org.lenny.project.auth.domain.repository.AuthRepository
+import org.lenny.project.auth.presentation.google.GoogleSignInError
 import org.lenny.project.auth.presentation.login.LoginViewModel
+import org.lenny.project.auth.presentation.signup.SignUpViewModel
 import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -130,6 +132,39 @@ class GoogleAuthTest {
             assertFalse(vm.state.value.isInteractionLocked)
             assertNotNull(vm.state.value.googleError)
         } finally { vm.viewModelScope.cancel(); Dispatchers.resetMain() }
+    }
+
+    @Test fun conflictMapsToAccountExistsWithDifferentCredential() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val session = SessionManagerImpl(GoogleMemoryStorage())
+        val client = HttpClient(MockEngine {
+            respond(
+                """{"code":"auth.email_already_registered","detail":"Email already registered"}""",
+                HttpStatusCode.Conflict,
+                headersOf(HttpHeaders.ContentType, "application/json")
+            )
+        }) { install(ContentNegotiation) { json() } }
+        val repo = AuthRepositoryImpl(Service(client, session), session)
+        val loginVm = LoginViewModel(repo)
+        val signUpVm = SignUpViewModel(repo)
+        try {
+            assertEquals(LoginResult.Failure.CONTACT_ALREADY_REGISTERED, repo.loginWithGoogle("google-token", null))
+
+            assertTrue(loginVm.beginGoogleSignIn())
+            loginVm.loginWithGoogle("google-token")
+            advanceUntilIdle()
+            assertEquals(GoogleSignInError.ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL, loginVm.state.value.googleError)
+
+            assertTrue(signUpVm.beginGoogleSignIn())
+            signUpVm.loginWithGoogle("google-token", AccountRole.CUSTOMER)
+            advanceUntilIdle()
+            assertEquals(GoogleSignInError.ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL, signUpVm.state.value.googleError)
+        } finally {
+            loginVm.viewModelScope.cancel()
+            signUpVm.viewModelScope.cancel()
+            Dispatchers.resetMain()
+            client.close()
+        }
     }
 }
 

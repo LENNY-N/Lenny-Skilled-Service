@@ -373,9 +373,10 @@ class CustomerProfileSetupViewModel(
 
                 is CustomerProfileSetupUiEvent.PhoneChanged ->
                     if (state.phoneEditable) {
+                        val normalizedPhone = org.lenny.project.auth.domain.validation.normalizeAndCapEthiopianPhone(event.value)
                         state.copy(
-                            phone = event.value,
-                            phoneVerified = if (state.phone == event.value) {
+                            phone = normalizedPhone,
+                            phoneVerified = if (state.phone == normalizedPhone) {
                                 state.phoneVerified
                             } else {
                                 false

@@ -25,6 +25,7 @@ import org.lenny.project.auth.domain.model.EmailVerificationError
 import org.lenny.project.auth.domain.model.EmailVerificationResult
 import org.lenny.project.auth.presentation.google.GoogleSignInError
 import org.lenny.project.auth.presentation.google.GoogleSignInEvent
+import org.lenny.project.auth.presentation.google.toGoogleSignInError
 import org.lenny.project.auth.presentation.verification.VerifyEmailOperation
 import org.lenny.project.auth.presentation.verification.VerifyEmailUiEvent
 import org.lenny.project.auth.presentation.verification.VerifyEmailUiState
@@ -82,11 +83,7 @@ class SignUpViewModel(
                     is LoginResult.Success -> _state.update {
                         it.copy(isSubmitting = false, password = "", confirmPassword = "", navigation = SignUpNavigation.Registered(SignUpResult.Success(result.user, result.session)))
                     }
-                    is LoginResult.Failure -> failGoogleSignIn(
-                        if (result == LoginResult.Failure.NETWORK_FAILURE)
-                            GoogleSignInError.NETWORK
-                        else GoogleSignInError.BACKEND
-                    )
+                    is LoginResult.Failure -> failGoogleSignIn(result.toGoogleSignInError())
                 }
             } catch (exception: CancellationException) {
                 _state.update { it.copy(isSubmitting = false) }

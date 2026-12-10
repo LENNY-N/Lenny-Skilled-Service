@@ -39,6 +39,7 @@ internal data class PublicProviderResponse(
     val displayName: String? = null,
     val fullName: String? = null,
     val name: String? = null,
+    val gender: String? = null,
     val districtName: String? = null,
     val locationName: String? = null,
     val qualifications: List<ProviderQualificationDto>? = null,

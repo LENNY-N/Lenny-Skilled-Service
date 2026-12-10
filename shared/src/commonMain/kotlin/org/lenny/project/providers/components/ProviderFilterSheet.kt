@@ -17,6 +17,9 @@ import lenny.shared.generated.resources.providers_refine_results_for_addis_ababa
 import lenny.shared.generated.resources.providers_service_area_sub_city
 import lenny.shared.generated.resources.providers_standard_certified
 import lenny.shared.generated.resources.providers_starting_rate_range
+import lenny.shared.generated.resources.setup_gender
+import lenny.shared.generated.resources.setup_gender_female
+import lenny.shared.generated.resources.setup_gender_male
 import lenny.shared.generated.resources.Res
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.lenny.project.home.FilterState
+import org.lenny.project.setup.components.Gender
 import org.lenny.project.theme.*
 import org.lenny.project.utils.TextScale
 
@@ -379,6 +383,44 @@ fun ProviderFilterSheet(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // 6. Gender
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilterSectionTitle(stringResource(Res.string.setup_gender))
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            FilterChipItem(
+                                label = stringResource(Res.string.providers_any),
+                                selected = filters.gender == null,
+                                onClick = {
+                                    filters = filters.copy(gender = null)
+                                }
+                            )
+                            FilterChipItem(
+                                label = stringResource(Res.string.setup_gender_male),
+                                selected = filters.gender == Gender.MALE,
+                                onClick = {
+                                    filters = filters.copy(
+                                        gender = if (filters.gender == Gender.MALE) null else Gender.MALE
+                                    )
+                                }
+                            )
+                            FilterChipItem(
+                                label = stringResource(Res.string.setup_gender_female),
+                                selected = filters.gender == Gender.FEMALE,
+                                onClick = {
+                                    filters = filters.copy(
+                                        gender = if (filters.gender == Gender.FEMALE) null else Gender.FEMALE
+                                    )
+                                }
+                            )
                         }
                     }
                 }

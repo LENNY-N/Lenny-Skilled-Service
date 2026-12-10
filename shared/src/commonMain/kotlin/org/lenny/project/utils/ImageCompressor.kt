@@ -21,7 +21,8 @@ data class CompressedImage(
     }
 }
 
-const val DEFAULT_MAX_IMAGE_BYTES = 4 * 1024 * 1024
+const val DEFAULT_MAX_IMAGE_BYTES = 1024 * 1024
+const val DEFAULT_MAX_IMAGE_DIMENSION = 1600
 
 expect suspend fun compressImageIfNeeded(
     bytes: ByteArray,

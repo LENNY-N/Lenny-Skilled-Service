@@ -10,7 +10,7 @@
     <string name="home_standard_broadcast_fee">መደበኛ የማስታወቂያ ክፍያ</string>
     <string name="home_non_refundable_marketplace_fee_to_broadcast_your_request_to_vetted_technici">ጥያቄዎን በአቅራቢያ ላሉ የተረጋገጡ ባለሙያዎች ለማሳወቅ የሚከፈል የማይመለስ ክፍያ።</string>
     <string name="home_payment_info">የክፍያ መረጃ</string>
-    <string name="home_pay_via_telebirr_or_cbe_birr">በቴሌብር ወይም በሲቢኢ ብር ይክፈሉ</string>
+    <string name="home_pay_via_telebirr_or_cbe_birr">በሲቢኢ ይክፈሉ</string>
     <string name="home_confirmed">ተረጋግጧል</string>
     <string name="home_scheduled">ቀጠሮ ተይዟል</string>
     <string name="home_in_progress">በሂደት ላይ</string>

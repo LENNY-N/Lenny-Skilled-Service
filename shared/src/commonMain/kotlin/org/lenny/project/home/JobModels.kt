@@ -114,7 +114,8 @@ data class Provider(
     val qualifications: List<org.lenny.project.setup.domain.model.ProviderQualification> = emptyList(),
     val previousWork: List<org.lenny.project.setup.domain.model.ProviderPreviousWork> = emptyList(),
     val mainCategories: List<org.lenny.project.providers.domain.model.ProviderMainCategory> = emptyList(),
-    val subcategories: List<org.lenny.project.providers.domain.model.ProviderSubcategory> = emptyList()
+    val subcategories: List<org.lenny.project.providers.domain.model.ProviderSubcategory> = emptyList(),
+    val gender: org.lenny.project.setup.components.Gender? = null
 )
 
 data class ProviderReview(
@@ -140,7 +141,8 @@ data class FilterState(
     val selectedAreas: Set<String> = emptySet(),
     val availability: String? = null,
     val experienceLevel: String? = null,
-    val startingRate: String? = null
+    val startingRate: String? = null,
+    val gender: org.lenny.project.setup.components.Gender? = null
 
 )
 

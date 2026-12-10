@@ -180,7 +180,12 @@ internal class ProvidersRepositoryImpl(
                 )
             },
             mainCategories = mainCategories,
-            subcategories = subcategories
+            subcategories = subcategories,
+            gender = gender?.let { raw ->
+                org.lenny.project.setup.components.Gender.entries.firstOrNull {
+                    it.name.equals(raw.trim(), ignoreCase = true)
+                }
+            }
         )
     }
 }

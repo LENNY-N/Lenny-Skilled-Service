@@ -16,6 +16,7 @@ import org.lenny.project.auth.domain.repository.AuthRepository
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.auth.presentation.google.GoogleSignInError
 import org.lenny.project.auth.presentation.google.GoogleSignInEvent
+import org.lenny.project.auth.presentation.google.toGoogleSignInError
 
 class LoginViewModel(
     private val authRepository: AuthRepository
@@ -109,12 +110,7 @@ class LoginViewModel(
                     is LoginResult.Failure -> {
                         println("GoogleLogin: Login failed: $result")
 
-                        failGoogleSignIn(
-                            if (result == LoginResult.Failure.NETWORK_FAILURE)
-                                GoogleSignInError.NETWORK
-                            else
-                                GoogleSignInError.BACKEND
-                        )
+                        failGoogleSignIn(result.toGoogleSignInError())
                     }
                 }
 

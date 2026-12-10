@@ -110,6 +110,8 @@ fun AuthMethodScreen(
                     GoogleSignInError.NO_ACCOUNT -> Res.string.google_no_account
                     GoogleSignInError.MISSING_TOKEN -> Res.string.google_missing_token
                     GoogleSignInError.NETWORK -> Res.string.google_network_error
+                    GoogleSignInError.ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL ->
+                        Res.string.google_account_exists_with_email
                     GoogleSignInError.BACKEND -> Res.string.google_backend_error
                     GoogleSignInError.SDK_FAILURE -> Res.string.google_sdk_error
                 }), color = MaterialTheme.colorScheme.error)

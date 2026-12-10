@@ -23,7 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import org.lenny.project.auth.domain.model.PhoneAuthError
-import org.lenny.project.auth.domain.validation.normalizeEthiopianPhone
+import org.lenny.project.auth.domain.validation.normalizeAndCapEthiopianPhone
 import org.lenny.project.auth.domain.validation.isValidEthiopianPhone
 import org.lenny.project.auth.ErrorMessage
 import lenny.shared.generated.resources.*
@@ -64,7 +64,7 @@ fun PhoneNumberScreen(
             error = if (showError) PhoneAuthError.INVALID_PHONE else null
         ),
         onPhoneChanged = {
-            phone = normalizeEthiopianPhone(it)
+            phone = normalizeAndCapEthiopianPhone(it)
             showError = false
         },
         onSendCode = {

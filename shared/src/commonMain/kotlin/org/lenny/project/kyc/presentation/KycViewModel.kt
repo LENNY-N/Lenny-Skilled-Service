@@ -48,7 +48,8 @@ data class KycUiState(
     val isLoadingStatus: Boolean = false,
     val errorMessage: String? = null,
     val verificationRecord: KycVerificationRecord = KycVerificationRecord(),
-    val singleCaptureRetakeTarget: KycStep? = null
+    val singleCaptureRetakeTarget: KycStep? = null,
+    val submittedInSession: Boolean = false
 ) {
     val activeLivenessStep: LivenessChallengeStep
         get() = livenessSteps.getOrElse(currentLivenessIndex) { LivenessChallengeStep.LOOK_STRAIGHT }
@@ -308,6 +309,7 @@ class KycViewModel(
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
+                        submittedInSession = true,
                         verificationRecord = record,
                         frontMedia = null,
                         backMedia = null,

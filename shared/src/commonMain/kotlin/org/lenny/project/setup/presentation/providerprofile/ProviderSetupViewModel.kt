@@ -93,7 +93,13 @@ class ProviderSetupViewModel(
             ProviderSetupUiEvent.AvailabilityContinueClicked -> saveAvailability()
             ProviderSetupUiEvent.ExperienceContinueClicked -> saveExperience()
             ProviderSetupUiEvent.VerificationSubmitClicked -> finish()
-            ProviderSetupUiEvent.KycVerificationCompleted -> finishKycOnly()
+            ProviderSetupUiEvent.StartKycClicked -> prepareAndOpenKyc()
+            ProviderSetupUiEvent.DismissKycFlow -> _uiState.update {
+                it.copy(verification = it.verification.copy(showKycFlow = false))
+            }
+            ProviderSetupUiEvent.KycVerificationCompleted -> finishKycOnly(submittedInSession = true)
+            is ProviderSetupUiEvent.KycVerificationCompletedWithStatus ->
+                finishKycOnly(submittedInSession = event.submittedInSession)
             is ProviderSetupUiEvent.BackClicked -> {
                 val previous = when (event.from) {
                     ProviderSetupStep.PROFILE -> null
@@ -411,7 +417,7 @@ class ProviderSetupViewModel(
 
             is ProviderSetupUiEvent.PhoneChanged -> updateProfile("phone") {
                 if (it.phoneProvidedByAuth) it else it.copy(
-                    phone = event.value,
+                    phone = org.lenny.project.auth.domain.validation.normalizeAndCapEthiopianPhone(event.value),
                     phoneError = null
                 )
             }
@@ -1245,11 +1251,68 @@ class ProviderSetupViewModel(
         }
     }
 
-    private fun finishKycOnly() {
-        if (_uiState.value.isBusy) return
+    private fun prepareAndOpenKyc() {
+        val state = _uiState.value
+        if (confirmedProfile == null || state.currentStep != ProviderSetupStep.VERIFICATION) {
+            documentError(ProviderSetupError.PROFILE_REQUIRED); return
+        }
+        if (!state.profile.hasUploadedPhoto) {
+            documentError(ProviderSetupError.PHOTO_REQUIRED); return
+        }
+        if (state.initializationFailed || state.profile.loadFailed || state.availability.loadFailed) {
+            documentError(ProviderSetupError.LOAD_FAILED); return
+        }
+        val supportingDocs = supportingEvidenceDocuments(state)
+        if (supportingDocs.size > MAX_SUPPORTING_KYC_EVIDENCE) {
+            documentError(ProviderSetupError.TOO_MANY_DOCUMENTS); return
+        }
         _uiState.update {
             it.copy(
                 verification = it.verification.copy(
+                    isPreparingKyc = true,
+                    issues = emptyList(),
+                    error = null
+                )
+            )
+        }
+        viewModelScope.launch {
+            try {
+                confirmAttachmentDraft()
+                val evidence = withContext(Dispatchers.IO) {
+                    buildSupportingEvidence(supportingDocs)
+                }
+                _uiState.update {
+                    it.copy(
+                        verification = it.verification.copy(
+                            isPreparingKyc = false,
+                            preparedEvidence = evidence,
+                            showKycFlow = true
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ProviderSetupException) {
+                _uiState.update { it.copy(verification = it.verification.copy(isPreparingKyc = false)) }
+                documentError(
+                    if (e.reason == ProviderSetupException.Reason.INVALID_INPUT) ProviderSetupError.INVALID_DOCUMENT
+                    else errorFor(e)
+                )
+            } catch (_: Exception) {
+                _uiState.update { it.copy(verification = it.verification.copy(isPreparingKyc = false)) }
+                documentError(ProviderSetupError.DOCUMENT_READ_FAILED)
+            }
+        }
+    }
+
+    private fun finishKycOnly(submittedInSession: Boolean) {
+        if (_uiState.value.isBusy) return
+        val state = _uiState.value
+        val supportingDocs = supportingEvidenceDocuments(state)
+        _uiState.update {
+            it.copy(
+                verification = it.verification.copy(
+                    showKycFlow = false,
                     isSubmitting = true,
                     issues = emptyList(),
                     error = null
@@ -1258,9 +1321,21 @@ class ProviderSetupViewModel(
         }
         viewModelScope.launch {
             try {
+                if (!submittedInSession && supportingDocs.isNotEmpty() && submittedDocuments != supportingDocs) {
+                    val evidence = withContext(Dispatchers.IO) {
+                        buildSupportingEvidence(supportingDocs)
+                    }
+                    repository.submitVerification(evidence)
+                    submittedDocuments = supportingDocs
+                }
                 repository.finishSetup()
                 attachmentMutex.withLock { attachments?.clear(accountId) }
-                _uiState.update { it.copy(navigation = ProviderSetupNavigation.Finished) }
+                _uiState.update {
+                    it.copy(
+                        verification = it.verification.copy(preparedEvidence = emptyList()),
+                        navigation = ProviderSetupNavigation.Finished
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1273,51 +1348,127 @@ class ProviderSetupViewModel(
         }
     }
 
+    private fun supportingEvidenceDocuments(state: ProviderSetupUiState): List<ProviderSelectedDocument> =
+        state.verification.supportingDocuments.filter {
+            it.kind == ProviderDocumentKind.CV || it.kind == ProviderDocumentKind.QUALIFICATION
+        }
+
+    private suspend fun buildSupportingEvidence(documents: List<ProviderSelectedDocument>): List<ProviderEvidence> =
+        documents.mapIndexed { index, document ->
+            prepareDocumentEvidence(
+                document = document,
+                type = document.kind.name,
+                identifier = "supporting-evidence-$index"
+            )
+        }
+
     private suspend fun buildEvidence(): List<ProviderEvidence> {
         val state = _uiState.value.verification
         val documents = listOfNotNull(state.identity) + state.supportingDocuments
         println(">>> [buildEvidence] processing ${documents.size} documents, docType='${state.documentType}'")
         return documents.mapIndexed { index, document ->
-            val extension = document.name.substringAfterLast('.').lowercase()
-            val size = document.file.size()
-            println(">>> [buildEvidence] doc #$index: name='${document.name}', kind=${document.kind}, ext='$extension', size=$size bytes")
-            val allowedExtensions = if (document.kind == ProviderDocumentKind.WORK_PHOTO) {
-                setOf("jpg", "jpeg", "png", "heic", "heif", "webp")
-            } else {
-                setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp")
-            }
-            if (extension !in allowedExtensions || size <= 0 ||
-                (extension == "pdf" && size > 5L * 1024 * 1024)
-            ) {
-                println(">>> [buildEvidence] REJECTED doc #$index validation: ext='$extension', size=$size")
-                throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
-            }
-            val rawBytes = document.file.readBytes()
-            val (finalBytes, finalName, finalMime) = if (extension == "pdf") {
-                Triple(rawBytes, document.name, "application/pdf")
-            } else {
-                val rawMime = when (extension) {
-                    "png" -> "image/png"
-                    "heic", "heif" -> "image/heic"
-                    "webp" -> "image/webp"
-                    else -> "image/jpeg"
-                }
-                val compressed = compressImageIfNeeded(rawBytes, document.name, rawMime)
-                Triple(compressed.bytes, compressed.fileName, compressed.mimeType)
-            }
-            println(">>> [buildEvidence] doc #$index: prepared ${finalBytes.size} bytes ($finalMime)")
-            if (finalBytes.size !in 1..5 * 1024 * 1024) {
-                println(">>> [buildEvidence] REJECTED doc #$index byte size: ${finalBytes.size}")
-                throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
-            }
-            ProviderEvidence(
+            prepareDocumentEvidence(
+                document = document,
                 type = if (document.kind == ProviderDocumentKind.IDENTITY) state.documentType else document.kind.name,
-                identifier = "provider-evidence-$index",
-                fileName = finalName,
-                mimeType = finalMime,
-                bytes = finalBytes
+                identifier = "provider-evidence-$index"
             )
         }
+    }
+
+    private suspend fun prepareDocumentEvidence(
+        document: ProviderSelectedDocument,
+        type: String,
+        identifier: String
+    ): ProviderEvidence {
+        val extension = document.name.substringAfterLast('.', "").lowercase()
+        val size = document.file.size()
+        val allowedExtensions = if (document.kind == ProviderDocumentKind.WORK_PHOTO) {
+            setOf("jpg", "jpeg", "png", "heic", "heif", "webp")
+        } else {
+            setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp")
+        }
+        if (extension !in allowedExtensions || size <= 0 ||
+            (extension == "pdf" && size > 5L * 1024 * 1024)
+        ) {
+            throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+        }
+        val rawBytes = document.file.readBytes()
+        val detectedMime = detectDocumentMimeType(rawBytes)
+            ?: throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+        if (document.kind == ProviderDocumentKind.WORK_PHOTO && detectedMime == "application/pdf") {
+            throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+        }
+        val normalizedName = normalizeFileNameForMime(document.name, detectedMime)
+        val (finalBytes, finalName, finalMime) = if (detectedMime == "application/pdf") {
+            if (rawBytes.size > 5L * 1024 * 1024) {
+                throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+            }
+            Triple(rawBytes, normalizedName, "application/pdf")
+        } else {
+            val compressed = compressImageIfNeeded(rawBytes, normalizedName, detectedMime)
+            Triple(compressed.bytes, compressed.fileName, compressed.mimeType)
+        }
+        if (finalBytes.size !in 1..5 * 1024 * 1024) {
+            throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
+        }
+        return ProviderEvidence(
+            type = type,
+            identifier = identifier,
+            fileName = finalName,
+            mimeType = finalMime,
+            bytes = finalBytes
+        )
+    }
+
+    private fun detectDocumentMimeType(bytes: ByteArray): String? {
+        if (bytes.size >= 5 &&
+            bytes[0] == 0x25.toByte() && bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x44.toByte() && bytes[3] == 0x46.toByte() && bytes[4] == 0x2D.toByte()
+        ) return "application/pdf"
+        if (bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
+        ) return "image/jpeg"
+        if (bytes.size >= 8 &&
+            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte() &&
+            bytes[4] == 0x0D.toByte() && bytes[5] == 0x0A.toByte() &&
+            bytes[6] == 0x1A.toByte() && bytes[7] == 0x0A.toByte()
+        ) return "image/png"
+        if (bytes.size >= 12 &&
+            bytes[0] == 0x52.toByte() && bytes[1] == 0x49.toByte() &&
+            bytes[2] == 0x46.toByte() && bytes[3] == 0x46.toByte() &&
+            bytes[8] == 0x57.toByte() && bytes[9] == 0x45.toByte() &&
+            bytes[10] == 0x42.toByte() && bytes[11] == 0x50.toByte()
+        ) return "image/webp"
+        if (bytes.size >= 12 &&
+            bytes[4] == 0x66.toByte() && bytes[5] == 0x74.toByte() &&
+            bytes[6] == 0x79.toByte() && bytes[7] == 0x70.toByte()
+        ) {
+            val brand = bytes.copyOfRange(8, 12).decodeToString()
+            if (brand in setOf("heic", "heix", "hevc", "hevx", "mif1", "msf1")) {
+                return "image/heic"
+            }
+        }
+        return null
+    }
+
+    private fun normalizeFileNameForMime(fileName: String, mimeType: String): String {
+        val ext = when (mimeType) {
+            "application/pdf" -> "pdf"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/heic" -> "heic"
+            else -> "jpg"
+        }
+        val trimmed = fileName.trim().ifBlank { "document" }
+        val dotIndex = trimmed.lastIndexOf('.')
+        val base = if (dotIndex > 0) trimmed.substring(0, dotIndex) else trimmed
+        return "$base.$ext"
+    }
+
+    private companion object {
+        // Leave room for identity-front, optional identity-back, and selfie within the 10-file backend limit.
+        const val MAX_SUPPORTING_KYC_EVIDENCE = 7
     }
 
     private fun navigate(step: ProviderSetupStep) {

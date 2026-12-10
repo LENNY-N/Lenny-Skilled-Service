@@ -95,7 +95,7 @@
     <string name="marketplace_transfer_instruction">Transfer %1$s %2$s to the CBE account below</string>
     <string name="marketplace_cbe_account_label">CBE Account</string>
     <string name="marketplace_cbe_account_name">Lenny Marketplace</string>
-    <string name="marketplace_cbe_account_number">1000 0000 0000 0</string>
+    <string name="marketplace_cbe_account_number">1000264140653</string>
     <string name="marketplace_ft_instruction">Insert the transaction FT number below</string>
     <string name="marketplace_ft_placeholder">e.g. FT24123ABC45</string>
     <string name="marketplace_ft_required">Enter an FT number of up to 64 characters.</string>

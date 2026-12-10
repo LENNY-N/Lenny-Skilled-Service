@@ -153,7 +153,7 @@ fun DateOfBirthField(
                 enabled = enabled,
                 readOnly = true,
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().height(55.dp),
                 shape = RoundedCornerShape(8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = primary,
