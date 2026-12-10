@@ -2,6 +2,10 @@ package org.lenny.project.profile.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
+import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -11,6 +15,7 @@ import org.lenny.project.profile.domain.*
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import org.lenny.project.language.domain.AppLanguageRepository
 import org.lenny.project.navigation.session.MainSessionStore
+import org.lenny.project.utils.compressImageIfNeeded
 
 class ProviderProfileViewModel(
     private val repository: ProviderProfileRepository,
@@ -157,6 +162,8 @@ class ProviderProfileViewModel(
                     )
                 }
             }
+
+            is ProviderProfileUiEvent.UploadPreviousWork -> uploadPreviousWork(event.title, event.description, event.file)
         }
     }
 
@@ -330,6 +337,51 @@ class ProviderProfileViewModel(
             } catch (e: Exception) {
                 println(">>> [PROVIDER PROFILE SAVE ERROR]: ${e.message}")
                 state.update { it.copy(isSaving = false, error = e.profileError(saving = true)) }
+            }
+        }
+    }
+
+    private fun uploadPreviousWork(title: String, description: String, file: PlatformFile) {
+        val current = state.value
+        if (current.isUploadingWork || current.isSaving || current.isLoading) return
+        state.update { it.copy(isUploadingWork = true, workUploadError = null) }
+        viewModelScope.launch {
+            try {
+                require(file.size() > 0)
+                val extension = file.name.substringAfterLast('.', "").lowercase()
+                val mimeType = when (extension) {
+                    "png" -> "image/png"
+                    "jpg", "jpeg" -> "image/jpeg"
+                    "heic", "heif" -> "image/heic"
+                    "webp" -> "image/webp"
+                    else -> throw IllegalArgumentException("Unsupported image format")
+                }
+                val rawBytes = file.readBytes()
+                val compressed = compressImageIfNeeded(rawBytes, file.name, mimeType)
+                require(compressed.bytes.size in 1..5 * 1024 * 1024)
+                val safeTitle = title.trim().ifBlank { file.name.substringBeforeLast('.').ifBlank { "Project" } }
+                val uploaded = repository.uploadPreviousWork(
+                    title = safeTitle,
+                    description = description.trim(),
+                    bytes = compressed.bytes,
+                    fileName = compressed.fileName,
+                    mimeType = compressed.mimeType
+                )
+                state.update { s ->
+                    val orig = s.original
+                    val updatedOrig = orig?.copy(previousWork = orig.previousWork.orEmpty() + uploaded)
+                    s.copy(original = updatedOrig, isUploadingWork = false, workUploadError = null)
+                }
+                effectChannel.send(ProfileEffect.Saved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.update {
+                    it.copy(
+                        isUploadingWork = false,
+                        workUploadError = if (e is IllegalArgumentException) ProfileError.INVALID_DOCUMENT else e.profileError(saving = true, missingProfile = false)
+                    )
+                }
             }
         }
     }

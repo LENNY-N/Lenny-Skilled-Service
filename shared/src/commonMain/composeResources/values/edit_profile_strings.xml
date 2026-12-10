@@ -49,7 +49,7 @@
     <string name="edit_profile_no_identity_document_submitted">No identity document submitted</string>
     <string name="edit_profile_upload_document">Upload document ›</string>
     <string name="edit_profile_document_symbol"> </string>
-    <string name="edit_profile_verified_badge">✓ VERIFIED</string>
+    <string name="edit_profile_verified_badge">VERIFIED</string>
     <string name="edit_profile_view_document">View Document</string>
     <string name="edit_profile_replace_document">  %1$s</string>
     <string name="edit_profile_settings">Settings</string>

@@ -240,14 +240,15 @@ internal fun ProviderProfileContent(
                 ProviderPricingCard(
                     startingRate = provider.hourlyRate,
                     modifier = Modifier.padding(horizontal = 16.dp),
-                    headerIcon = Res.drawable.money_icon,
+                    headerIcon = Res.drawable.price_icon,
                     rateIcon = Res.drawable.cash_icon,
                     infoIcon = Res.drawable.info_icon
                 )
             }
 
 // Upcoming Availability
-            if (showSampleContent) item {ProviderAvailabilityCard(
+            if (showSampleContent) item {
+                ProviderAvailabilityCard(
                     slots = listOf(ProviderAvailabilitySlot(
                             id = "1",
                             date = "Oct 13",
@@ -399,7 +400,8 @@ private fun WorkSampleDialog(work: ProviderWorkItem, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.public_provider_close_work)) }
-        }
+        },
+        containerColor = surface
     )
 }
 

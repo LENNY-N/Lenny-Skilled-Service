@@ -1,5 +1,6 @@
 package org.lenny.project.profile.presentation
 
+import io.github.vinceglb.filekit.PlatformFile
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.profile.domain.ProfileRequestException
 import org.lenny.project.profile.domain.ProfileSaveUnconfirmedException
@@ -52,7 +53,9 @@ data class ProviderProfileUiState(
     val isRefreshing: Boolean = false,
     val isLoadingDetails: Boolean = false,
     val isSaving: Boolean = false,
+    val isUploadingWork: Boolean = false,
     val error: ProfileError? = null,
+    val workUploadError: ProfileError? = null,
     val fieldErrors: Map<String, ProfileError> = emptyMap()
 ) {
     val hasUnsavedChanges: Boolean get() = original?.let { draft != it.draft() } ?: false
@@ -73,7 +76,9 @@ data class ProviderProfileUiState(
         if (isRefreshing != other.isRefreshing) return false
         if (isLoadingDetails != other.isLoadingDetails) return false
         if (isSaving != other.isSaving) return false
+        if (isUploadingWork != other.isUploadingWork) return false
         if (error != other.error) return false
+        if (workUploadError != other.workUploadError) return false
         if (fieldErrors != other.fieldErrors) return false
         return true
     }
@@ -88,7 +93,9 @@ data class ProviderProfileUiState(
         result = 31 * result + isRefreshing.hashCode()
         result = 31 * result + isLoadingDetails.hashCode()
         result = 31 * result + isSaving.hashCode()
+        result = 31 * result + isUploadingWork.hashCode()
         result = 31 * result + (error?.hashCode() ?: 0)
+        result = 31 * result + (workUploadError?.hashCode() ?: 0)
         result = 31 * result + fieldErrors.hashCode()
         return result
     }
@@ -100,6 +107,7 @@ sealed interface ProviderProfileUiEvent {
     data object Retry : ProviderProfileUiEvent
     data object Refresh : ProviderProfileUiEvent
     data object Discard : ProviderProfileUiEvent
+    data class UploadPreviousWork(val title: String, val description: String, val file: PlatformFile) : ProviderProfileUiEvent
 }
 
 internal fun ProviderProfessionalProfile.draft() = ProviderProfileDraft(fullName, phone.orEmpty(), email.orEmpty(), serviceArea,

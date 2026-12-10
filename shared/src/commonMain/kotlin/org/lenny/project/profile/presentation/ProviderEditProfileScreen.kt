@@ -14,9 +14,11 @@ import androidx.compose.ui.unit.dp
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.add_photo_icon
 import lenny.shared.generated.resources.call_icon
+import lenny.shared.generated.resources.certificate3_icon
 import lenny.shared.generated.resources.certificate_icon
 import lenny.shared.generated.resources.document_icon
 import lenny.shared.generated.resources.document_icon_2
+import lenny.shared.generated.resources.document_icon_single
 import lenny.shared.generated.resources.edit_icon
 import lenny.shared.generated.resources.edit_profile_additional_information
 import lenny.shared.generated.resources.edit_profile_certificate_qualification
@@ -212,7 +214,7 @@ fun ProviderEditProfileContent(
                 ErrorText(verificationError)
             } else {
                 ProfileNavigationRow(
-                    icon = Res.drawable.document_icon_2,
+                    icon = Res.drawable.document_icon_single,
                     title = stringResource(Res.string.edit_profile_cv_resume),
                     subtitle = if (cvFileName != null) stringResource(Res.string.edit_profile_document_one) else notProvided,
                     onClick = onCvClick
@@ -230,7 +232,7 @@ fun ProviderEditProfileContent(
                 )
                 HorizontalDivider(color = profileBorder)
                 ProfileNavigationRow(
-                    icon = Res.drawable.add_photo_icon,
+                    icon = Res.drawable.certificate3_icon,
                     title = stringResource(Res.string.edit_profile_portfolio_projects),
                     subtitle = if (portfolioCount > 0) {
                         stringResource(Res.string.edit_profile_photos_count, portfolioCount)

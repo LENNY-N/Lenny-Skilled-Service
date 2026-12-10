@@ -4,6 +4,7 @@ import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
+import org.lenny.project.setup.domain.model.ProviderPreviousWork
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import org.lenny.project.setup.domain.model.ProviderSetupCategory
 import org.lenny.project.setup.domain.model.ProviderWeeklyAvailability
@@ -18,6 +19,13 @@ interface ProviderProfileRepository {
     suspend fun getProfile(): ProviderProfessionalProfile
     suspend fun saveProfile(profile: ProviderProfessionalProfile): ProviderProfessionalProfile
     suspend fun getDistricts(): List<ServiceArea> = emptyList()
+    suspend fun uploadPreviousWork(
+        title: String,
+        description: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): ProviderPreviousWork = throw UnsupportedOperationException()
 }
 
 enum class ProfileRole { CUSTOMER, PROVIDER }

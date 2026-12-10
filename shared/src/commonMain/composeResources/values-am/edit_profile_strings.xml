@@ -50,7 +50,7 @@
     <string name="edit_profile_no_identity_document_submitted">የመታወቂያ ሰነድ አልቀረበም</string>
     <string name="edit_profile_upload_document">ሰነድ ይጫኑ ›</string>
     <string name="edit_profile_document_symbol">▣</string>
-    <string name="edit_profile_verified_badge">✓ ተረጋግጧል</string>
+    <string name="edit_profile_verified_badge">ተረጋግጧል</string>
     <string name="edit_profile_view_document">◉ ሰነድ ይመልከቱ</string>
     <string name="edit_profile_replace_document">↻ %1$s</string>
     <string name="edit_profile_settings">ቅንብሮች</string>

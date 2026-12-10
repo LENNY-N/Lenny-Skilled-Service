@@ -33,7 +33,8 @@ fun ProviderPricingCard(
     headerIcon: DrawableResource,
     rateIcon: DrawableResource,
     infoIcon: DrawableResource
-) {ProviderDetailCard(
+) {
+    ProviderDetailCard(
         title = stringResource(Res.string.providers_general_pricing),
         icon = headerIcon,
         modifier = modifier

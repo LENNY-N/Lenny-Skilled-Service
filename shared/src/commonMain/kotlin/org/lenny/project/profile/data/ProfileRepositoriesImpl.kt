@@ -257,6 +257,21 @@ internal class ProviderProfileRepositoryImpl(
         return saved
     }
 
+    override suspend fun uploadPreviousWork(
+        title: String,
+        description: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String
+    ): ProviderPreviousWork {
+        require(bytes.size in 1..5 * 1024 * 1024)
+        require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "image/heic"))
+        val dto = service.uploadPreviousWork(title, description, bytes, fileName, mimeType)
+            .checked()
+            .body<ProviderWorkSampleDto>()
+        return dto.toDomain()
+    }
+
     private fun Exception.isProfileSaveTimeout() = when (this) {
         is HttpRequestTimeoutException, is ConnectTimeoutException, is SocketTimeoutException -> true
         is ProfileRequestException -> status == HttpStatusCode.RequestTimeout.value ||
@@ -361,10 +376,16 @@ internal class ProfileAccountRepositoryImpl(
     override suspend fun submitEvidence(role: ProfileRole, type: String, fileName: String, mimeType: String, bytes: ByteArray): ProfileVerification {
         require(type.trim().length in 2..100 && bytes.size in 1..5 * 1024 * 1024)
         require(mimeType in setOf("application/pdf", "image/jpeg", "image/png"))
-        val response = if (role == ProfileRole.PROVIDER) {
-            service.submitProviderVerification(listOf(ProviderEvidence(type.trim(), "identity-front", fileName, mimeType, bytes)))
+        val normalizedType = type.trim()
+        val identifier = if (normalizedType.uppercase() in setOf("NATIONAL_ID", "PASSPORT", "KEBELE_ID", "IDENTITY-FRONT")) {
+            "identity-front"
         } else {
-            service.submitCustomerVerification(VerificationSubmissionRequest(listOf(EvidenceDescriptorRequest(type.trim(), "identity-front"))),
+            normalizedType.lowercase()
+        }
+        val response = if (role == ProfileRole.PROVIDER) {
+            service.submitProviderVerification(listOf(ProviderEvidence(normalizedType, identifier, fileName, mimeType, bytes)))
+        } else {
+            service.submitCustomerVerification(VerificationSubmissionRequest(listOf(EvidenceDescriptorRequest(normalizedType, "identity-front"))),
                 bytes, fileName, mimeType)
         }
         val result = response.checked().body<ProfileVerificationDto>().domain()

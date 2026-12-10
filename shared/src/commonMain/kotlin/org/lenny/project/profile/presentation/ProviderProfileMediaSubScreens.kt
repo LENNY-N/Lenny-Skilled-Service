@@ -1,6 +1,7 @@
 package org.lenny.project.profile.presentation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,10 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.rememberAsyncImagePainter
 import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.add_icon
 import lenny.shared.generated.resources.add_photo_icon
@@ -73,7 +79,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.profile.components.ProfileSubScreenScaffold
 import org.lenny.project.profile.components.SaveButton
 import org.lenny.project.profile.domain.ProfileEvidence
+import org.lenny.project.profile.domain.ProfileVerification
 import org.lenny.project.setup.components.TimePicker
+import org.lenny.project.setup.domain.model.ProviderPreviousWork
+import org.lenny.project.setup.domain.model.ProviderQualification
 import org.lenny.project.setup.domain.model.ProviderTimeRange
 import org.lenny.project.setup.domain.model.ProviderWeekday
 import org.lenny.project.setup.domain.model.ProviderWeeklyAvailability
@@ -284,9 +293,11 @@ internal fun ProviderWorkingHoursSubScreen(
 @Composable
 internal fun ProviderCvResumeSubScreen(
     cvDocument: ProfileEvidence?,
+    verificationSection: ProfileSection<ProfileVerification>,
     isBusy: Boolean,
     onViewCv: () -> Unit,
     onReplaceCv: () -> Unit,
+    onRetry: () -> Unit,
     onBack: () -> Unit
 ) {
     ProfileSubScreenScaffold(
@@ -294,6 +305,8 @@ internal fun ProviderCvResumeSubScreen(
         subtitle = stringResource(Res.string.edit_profile_cv_subtitle),
         onBack = onBack
     ) {
+        ProfileSectionStatus(verificationSection, onRetry)
+
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = surface,
@@ -396,9 +409,12 @@ internal fun ProviderCvResumeSubScreen(
 @Composable
 internal fun ProviderQualificationsSubScreen(
     certificates: List<ProfileEvidence>,
+    qualifications: List<ProviderQualification>,
+    verificationSection: ProfileSection<ProfileVerification>,
     isBusy: Boolean,
     onViewCertificate: (ProfileEvidence) -> Unit,
     onAddCertificate: () -> Unit,
+    onRetry: () -> Unit,
     onBack: () -> Unit
 ) {
     ProfileSubScreenScaffold(
@@ -406,7 +422,9 @@ internal fun ProviderQualificationsSubScreen(
         subtitle = stringResource(Res.string.edit_profile_qualifications_subtitle),
         onBack = onBack
     ) {
-        if (certificates.isEmpty()) {
+        ProfileSectionStatus(verificationSection, onRetry)
+
+        if (certificates.isEmpty() && qualifications.isEmpty()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = surface,
@@ -421,6 +439,55 @@ internal fun ProviderQualificationsSubScreen(
                 )
             }
         } else {
+            qualifications.forEach { qual ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = surface,
+                    border = BorderStroke(1.dp, border),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).background(tealTint),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(Res.drawable.certificate_icon),
+                                contentDescription = null,
+                                tint = primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = qual.title,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val details = listOfNotNull(
+                                qual.issuer.takeIf { it.isNotBlank() },
+                                qual.awardedYear?.toString()
+                            ).joinToString(" · ")
+                            if (details.isNotBlank()) {
+                                Text(
+                                    text = details,
+                                    fontSize = 12.sp,
+                                    color = secondaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             certificates.forEach { cert ->
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -493,19 +560,35 @@ internal fun ProviderQualificationsSubScreen(
     }
 }
 
+private sealed interface PortfolioGridItem {
+    data class Work(val work: ProviderPreviousWork) : PortfolioGridItem
+    data class Evidence(val evidence: ProfileEvidence) : PortfolioGridItem
+}
+
 @Composable
 internal fun ProviderPortfolioSubScreen(
+    previousWork: List<ProviderPreviousWork>,
     portfolioItems: List<ProfileEvidence>,
+    verificationSection: ProfileSection<ProfileVerification>,
+    isUploading: Boolean,
+    uploadError: ProfileError?,
     isBusy: Boolean,
     onViewItem: (ProfileEvidence) -> Unit,
     onAddPhoto: () -> Unit,
+    onRetry: () -> Unit,
     onBack: () -> Unit
 ) {
+    val combinedItems: List<PortfolioGridItem> = previousWork.map { PortfolioGridItem.Work(it) } +
+        portfolioItems.map { PortfolioGridItem.Evidence(it) }
+
     ProfileSubScreenScaffold(
         title = stringResource(Res.string.edit_profile_portfolio_title),
         subtitle = stringResource(Res.string.edit_profile_portfolio_subtitle),
         onBack = onBack
     ) {
+        ProfileSectionStatus(verificationSection, onRetry)
+        uploadError?.let { ProfileFieldError(it) }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -518,82 +601,144 @@ internal fun ProviderPortfolioSubScreen(
                 color = text
             )
             Text(
-                text = stringResource(Res.string.edit_profile_photos_count, portfolioItems.size),
+                text = stringResource(Res.string.edit_profile_photos_count, combinedItems.size),
                 fontSize = 12.sp,
                 color = secondaryText
             )
         }
 
-        val rows = (portfolioItems.map<ProfileEvidence, ProfileEvidence?> { it } + null).chunked(2)
+        val rows = (combinedItems + null).chunked(2)
         rows.forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 pair.forEach { item ->
-                    if (item != null) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = surface,
-                            border = BorderStroke(1.dp, border),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(enabled = !isBusy) { onViewItem(item) }
-                        ) {
-                            Column {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1.1f)
-                                        .background(softSurface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.add_photo_icon),
-                                        contentDescription = null,
-                                        tint = secondaryText,
-                                        modifier = Modifier.size(28.dp)
+                    when (item) {
+                        is PortfolioGridItem.Work -> {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = surface,
+                                border = BorderStroke(1.dp, border),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                            ) {
+                                Column {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1.1f)
+                                            .background(softSurface),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        val imageUrl = item.work.imageUrl?.takeIf {
+                                            it.startsWith("http://", ignoreCase = true) ||
+                                                it.startsWith("https://", ignoreCase = true)
+                                        }
+                                        if (imageUrl != null) {
+                                            Image(
+                                                painter = rememberAsyncImagePainter(imageUrl),
+                                                contentDescription = item.work.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(
+                                                painter = painterResource(Res.drawable.add_photo_icon),
+                                                contentDescription = null,
+                                                tint = secondaryText,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = item.work.title,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(10.dp)
                                     )
                                 }
-                                Text(
-                                    text = item.fileName,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(10.dp)
-                                )
                             }
                         }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(0.92f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, primary, RoundedCornerShape(12.dp))
-                                .background(surface)
-                                .clickable(enabled = !isBusy, onClick = onAddPhoto),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+
+                        is PortfolioGridItem.Evidence -> {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = surface,
+                                border = BorderStroke(1.dp, border),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !isBusy) { onViewItem(item.evidence) }
                             ) {
-                                Icon(
-                                    painter = painterResource(Res.drawable.add_photo_icon),
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Text(
-                                    text = stringResource(Res.string.edit_profile_add_photo),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = primary
-                                )
+                                Column {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1.1f)
+                                            .background(softSurface),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.add_photo_icon),
+                                            contentDescription = null,
+                                            tint = secondaryText,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = item.evidence.fileName,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        null -> {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(0.92f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(1.dp, primary, RoundedCornerShape(12.dp))
+                                    .background(surface)
+                                    .clickable(enabled = !isBusy && !isUploading, onClick = onAddPhoto),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isUploading) {
+                                    CircularProgressIndicator(
+                                        color = primary,
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.add_photo_icon),
+                                            contentDescription = null,
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(54.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.edit_profile_add_photo),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = primary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

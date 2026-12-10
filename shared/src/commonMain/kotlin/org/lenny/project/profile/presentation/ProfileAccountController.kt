@@ -220,7 +220,8 @@ class ProfileAccountController(
 
     private fun submitDocument(event: ProfileAccountUiEvent.SubmitDocument) {
         val current = state.value.verification
-        val isAllowed = current.original == null || current.original.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")
+        val isIdentityDoc = event.type.trim().uppercase() in setOf("NATIONAL_ID", "PASSPORT", "KEBELE_ID", "IDENTITY-FRONT")
+        val isAllowed = !isIdentityDoc || current.original == null || current.original.status in setOf("NOT_SUBMITTED", "UNVERIFIED", "REJECTED")
         if (current.isLoading || current.isSaving || !isAllowed) return
         state.update { it.copy(verification = it.verification.copy(isSaving = true, error = null)) }
         scope.launch {

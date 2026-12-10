@@ -241,7 +241,13 @@ fun ProviderEditProfileScreen(
     }
     val portfolioPicker = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
         if (file != null) {
-            viewModel.account.onEvent(ProfileAccountUiEvent.SubmitDocument("work_photo", file))
+            viewModel.onEvent(
+                ProviderProfileUiEvent.UploadPreviousWork(
+                    title = "",
+                    description = "",
+                    file = file
+                )
+            )
         }
     }
     LaunchedEffect(accountState.photo.original) {
@@ -356,6 +362,7 @@ fun ProviderEditProfileScreen(
 
                         ProviderProfileSubScreen.CV_RESUME -> ProviderCvResumeSubScreen(
                             cvDocument = accountState.verification.original?.cvDocument,
+                            verificationSection = accountState.verification,
                             isBusy = accountState.isBusy,
                             onViewCv = {
                                 accountState.verification.original?.cvDocument?.let { cvDoc ->
@@ -367,11 +374,14 @@ fun ProviderEditProfileScreen(
                                 }
                             },
                             onReplaceCv = { cvPicker.launch() },
+                            onRetry = { viewModel.account.onEvent(ProfileAccountUiEvent.Retry) },
                             onBack = { activeSubScreen = null }
                         )
 
                         ProviderProfileSubScreen.QUALIFICATIONS -> ProviderQualificationsSubScreen(
                             certificates = accountState.verification.original?.certificates.orEmpty(),
+                            qualifications = state.original?.qualifications.orEmpty(),
+                            verificationSection = accountState.verification,
                             isBusy = accountState.isBusy,
                             onViewCertificate = { certDoc ->
                                 viewModel.account.onEvent(
@@ -381,12 +391,17 @@ fun ProviderEditProfileScreen(
                                 )
                             },
                             onAddCertificate = { certPicker.launch() },
+                            onRetry = { viewModel.account.onEvent(ProfileAccountUiEvent.Retry) },
                             onBack = { activeSubScreen = null }
                         )
 
                         ProviderProfileSubScreen.PORTFOLIO -> ProviderPortfolioSubScreen(
+                            previousWork = state.original?.previousWork.orEmpty(),
                             portfolioItems = accountState.verification.original?.portfolioItems.orEmpty(),
-                            isBusy = accountState.isBusy,
+                            verificationSection = accountState.verification,
+                            isUploading = state.isUploadingWork,
+                            uploadError = state.workUploadError,
+                            isBusy = accountState.isBusy || state.isUploadingWork,
                             onViewItem = { item ->
                                 viewModel.account.onEvent(
                                     ProfileAccountUiEvent.DownloadEvidence(
@@ -395,6 +410,7 @@ fun ProviderEditProfileScreen(
                                 )
                             },
                             onAddPhoto = { portfolioPicker.launch() },
+                            onRetry = { viewModel.account.onEvent(ProfileAccountUiEvent.Retry) },
                             onBack = { activeSubScreen = null }
                         )
 
@@ -439,10 +455,10 @@ fun ProviderEditProfileScreen(
                                 selectedCategorySummary = selectedCategoryNames.ifBlank { state.draft.serviceCategory },
                                 selectedSkillsCount = selectedIds.size,
                                 cvFileName = accountState.verification.original?.cvDocument?.fileName,
-                                certificatesCount = accountState.verification.original?.certificates?.size
-                                    ?: 0,
-                                portfolioCount = accountState.verification.original?.portfolioItems?.size
-                                    ?: 0,
+                                certificatesCount = (accountState.verification.original?.certificates?.size ?: 0) +
+                                    (state.original?.qualifications?.size ?: 0),
+                                portfolioCount = (accountState.verification.original?.portfolioItems?.size ?: 0) +
+                                    (state.original?.previousWork?.size ?: 0),
                                 isSaving = state.isSaving,
                                 errorMessage = state.error?.let { stringResource(it.resource()) },
                                 hasUnsavedChanges = state.hasUnsavedChanges,
