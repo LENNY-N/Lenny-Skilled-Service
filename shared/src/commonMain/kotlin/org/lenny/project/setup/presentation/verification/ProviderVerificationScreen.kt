@@ -6,8 +6,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import org.lenny.project.setup.domain.model.ProviderEvidence
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -33,6 +36,8 @@ fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel
     val editable = !state.isBusy && !state.initializationFailed
     // val onPickIdentity = { onEvent(ProviderSetupUiEvent.PickDocument(ProviderDocumentKind.IDENTITY)) }
     var showKycCameraFlow by remember { mutableStateOf(false) }
+    var supportingEvidence by remember { mutableStateOf(emptyList<ProviderEvidence>()) }
+    val scope = rememberCoroutineScope()
 
     if (showKycCameraFlow) {
         Dialog(
@@ -41,6 +46,7 @@ fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel
         ) {
             KycFlowScreen(
                 role = ProfileRole.PROVIDER,
+                extraProviderEvidence = supportingEvidence,
                 startAtStatusIfSubmitted = true,
                 onExit = { showKycCameraFlow = false },
                 onCompleted = {
@@ -58,7 +64,13 @@ fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel
         buttonText = stringResource(
             if (verification.isSubmitting) Res.string.setup_submitting else Res.string.kyc_start_button
         ),
-        onContinue = { showKycCameraFlow = true },
+        onContinue = {
+            scope.launch {
+                val prepared = viewModel.prepareKycSupportingEvidence() ?: return@launch
+                supportingEvidence = prepared
+                showKycCameraFlow = true
+            }
+        },
         continueEnabled = editable && state.profile.hasUploadedPhoto
     ) {
         ProviderSetupStatus(state, verification.error, onEvent)
@@ -91,9 +103,10 @@ fun ProviderVerificationScreen(viewModel: ProviderSetupViewModel = koinViewModel
             )
         }
         */
-        if (verification.supportingDocuments.isNotEmpty()) {
+        if (verification.supportingDocuments.any { it.kind == ProviderDocumentKind.CV || it.kind == ProviderDocumentKind.QUALIFICATION }) {
             Section(stringResource(Res.string.provider_setup_supporting))
-            ProviderSupportingDocuments(state, onEvent)
+            ProviderSupportingDocuments(state, onEvent, ProviderDocumentKind.CV)
+            ProviderSupportingDocuments(state, onEvent, ProviderDocumentKind.QUALIFICATION)
         }
         VerificationDataProtectionNotice()
 

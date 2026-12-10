@@ -19,7 +19,8 @@ internal data class VerificationResponse(
     val reviewerAdminId: String? = null,
     val submittedAt: String? = null,
     val decisions: List<VerificationDecisionResponse> = emptyList(),
-    val submissions: List<VerificationSubmissionResponse> = emptyList()
+    val submissions: List<VerificationSubmissionResponse> = emptyList(),
+    val currentSubmissionId: String? = null
 )
 
 @Serializable

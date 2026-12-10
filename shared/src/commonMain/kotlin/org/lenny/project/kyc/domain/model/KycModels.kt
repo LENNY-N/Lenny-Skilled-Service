@@ -100,5 +100,6 @@ data class KycVerificationRecord(
     val decisionReason: String? = null,
     val submittedAt: String? = null,
     val reviewedAt: String? = null,
-    val evidenceCount: Int = 0
+    val evidenceCount: Int = 0,
+    val evidenceIdentifiers: Set<String> = emptySet()
 )

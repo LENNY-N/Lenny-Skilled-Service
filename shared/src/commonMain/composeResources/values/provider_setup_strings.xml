@@ -97,7 +97,7 @@
     <string name="provider_setup_error_save">Unable to save this step. Your entries are retained. Please retry.</string>
     <string name="provider_setup_error_session">Your session is unavailable or expired. Sign in again.</string>
     <string name="provider_setup_error_file">Select a PDF, JPG or PNG up to 5 MB. Work photos must be JPG or PNG.</string>
-    <string name="provider_setup_error_file_count">Select no more than 9 supporting documents plus one identity document.</string>
+    <string name="provider_setup_error_file_count">Verification accepts at most 10 files in total, including your identity photos and selfie.</string>
     <string name="provider_setup_error_file_read">Unable to read the selected document. Please select it again.</string>
     <string name="provider_setup_error_id">Select an identity document and document type before continuing.</string>
     <string name="provider_setup_error_profile">Save your professional profile before continuing.</string>

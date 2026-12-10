@@ -112,7 +112,7 @@ class ProviderSetupFileAndPreferencesTest {
             pick(photo)
             model.onEvent(ProviderSetupUiEvent.AddWork)
             model.onEvent(ProviderSetupUiEvent.ExperienceContinueClicked)
-            advanceUntilIdle()
+            model.uiState.first { !it.experience.isSaving }
             assertEquals(1, repo.previousWorkUploads)
             assertEquals(
                 listOf(ProviderPreviousWork("Sink install", "Installed new sink.", "https://example.test/previous-work/1.jpg")),
@@ -170,7 +170,7 @@ class ProviderSetupFileAndPreferencesTest {
             assertEquals("%PDF-test-document", repo.uploadedEvidence.first().bytes.decodeToString())
             assertEquals(ProviderSetupNavigation.Finished, model.takeNavigation())
         } finally {
-            model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain()
+            model.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); advanceUntilIdle(); Dispatchers.resetMain()
             file.delete(); invalid.delete()
         }
     }
@@ -211,7 +211,7 @@ class ProviderSetupFileAndPreferencesTest {
             assertEquals(2, repo.finishes)
             assertEquals(ProviderSetupNavigation.Finished, model.takeNavigation())
         } finally {
-            model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain()
+            model.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); advanceUntilIdle(); Dispatchers.resetMain()
             file.delete()
         }
     }
@@ -247,7 +247,7 @@ class ProviderSetupFileAndPreferencesTest {
             assertNull(model.uiState.value.profile.photo)
             assertNull(model.uiState.value.profile.photoError)
         } finally {
-            model.viewModelScope.cancel(); advanceUntilIdle(); Dispatchers.resetMain()
+            model.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); advanceUntilIdle(); Dispatchers.resetMain()
             photo.delete(); invalid.delete()
         }
     }

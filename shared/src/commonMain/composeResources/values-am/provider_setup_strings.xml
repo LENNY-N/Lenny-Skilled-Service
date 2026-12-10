@@ -98,7 +98,7 @@
     <string name="provider_setup_error_save">ይህን ደረጃ ማስቀመጥ አልተቻለም። ያስገቡት መረጃ ተጠብቋል። እንደገና ይሞክሩ።</string>
     <string name="provider_setup_error_session">ክፍለ ጊዜዎ አይገኝም ወይም ጊዜው አልፏል። እንደገና ይግቡ።</string>
     <string name="provider_setup_error_file">እስከ5 MB የሆነ PDF፣ JPG ወይም PNG ይምረጡ። የሥራ ፎቶዎች JPG ወይም PNG ይሁኑ።</string>
-    <string name="provider_setup_error_file_count">ከአንድ የመታወቂያ ሰነድ በተጨማሪ ከ9 ያልበለጡ ደጋፊ ሰነዶችን ይምረጡ።</string>
+    <string name="provider_setup_error_file_count">የመታወቂያ ፎቶዎችንና የፊት ፎቶዎን ጨምሮ ለማረጋገጫ በጠቅላላ ከ10 ያልበለጡ ፋይሎችን ይላኩ።</string>
     <string name="provider_setup_error_file_read">የተመረጠውን ሰነድ ማንበብ አልተቻለም። እንደገና ይምረጡት።</string>
     <string name="provider_setup_error_id">ከመቀጠልዎ በፊት የመታወቂያ ሰነድና የሰነድ ዓይነት ይምረጡ።</string>
     <string name="provider_setup_error_profile">ከመቀጠልዎ በፊት የሙያ ማህደርዎን ያስቀምጡ።</string>

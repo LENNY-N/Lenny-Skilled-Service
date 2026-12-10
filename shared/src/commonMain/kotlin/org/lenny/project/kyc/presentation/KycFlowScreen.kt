@@ -157,6 +157,7 @@ fun KycFlowContent(
         )
         KycStep.STATUS -> KycStatusStep(
             state = state,
+            expectedEvidenceIdentifiers = extraProviderEvidence.map { it.identifier }.toSet(),
             onRefresh = { onEvent(KycUiEvent.RefreshStatus) },
             onResubmit = { onEvent(KycUiEvent.StartResubmission) },
             onDone = onDone,
@@ -714,12 +715,14 @@ private fun ReviewEvidenceCard(
 @Composable
 private fun KycStatusStep(
     state: KycUiState,
+    expectedEvidenceIdentifiers: Set<String>,
     onRefresh: () -> Unit,
     onResubmit: () -> Unit,
     onDone: () -> Unit,
     onBack: () -> Unit
 ) {
     val record = state.verificationRecord
+    val missingSupportingDocuments = !state.canFinishWithSupportingEvidence(expectedEvidenceIdentifiers)
     KycScaffold(
         title = stringResource(Res.string.kyc_status_title),
         onBack = onBack,
@@ -741,8 +744,12 @@ private fun KycStatusStep(
                             )
                         }
                     } else {
+                        if (missingSupportingDocuments) {
+                            Text(stringResource(Res.string.kyc_supporting_not_submitted))
+                        }
                         Button(
                             onClick = onDone,
+                            enabled = !missingSupportingDocuments,
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
