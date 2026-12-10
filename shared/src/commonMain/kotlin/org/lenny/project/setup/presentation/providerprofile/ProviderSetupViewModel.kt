@@ -13,6 +13,7 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import io.github.vinceglb.filekit.PlatformFile
 import org.lenny.project.utils.compressImageIfNeeded
+import org.lenny.project.utils.sanitizePdfIfNeeded
 import io.github.vinceglb.filekit.exists
 import io.github.vinceglb.filekit.startAccessingSecurityScopedResource
 import io.github.vinceglb.filekit.stopAccessingSecurityScopedResource
@@ -1095,7 +1096,7 @@ class ProviderSetupViewModel(
                             if (scopedAccess) event.file.stopAccessingSecurityScopedResource()
                         }
                         val (stagedName, stagedBytes) = if (extension == "pdf") {
-                            name to rawBytes
+                            name to sanitizePdfIfNeeded(rawBytes)
                         } else {
                             val rawMime = when (extension) {
                                 "png" -> "image/png"
@@ -1116,6 +1117,7 @@ class ProviderSetupViewModel(
                         // Do not enable Continue until the new file is durably referenced.
                         confirmAttachmentDraft()
                     } catch (e: CancellationException) { throw e
+                    } catch (_: IllegalArgumentException) { documentError(ProviderSetupError.INVALID_DOCUMENT, event.editorId)
                     } catch (_: Exception) { documentError(ProviderSetupError.DOCUMENT_READ_FAILED, event.editorId)
                     } finally {
                         _uiState.update { it.copy(verification = it.verification.copy(isStaging = false)) }
@@ -1400,10 +1402,14 @@ class ProviderSetupViewModel(
         }
         val normalizedName = normalizeFileNameForMime(document.name, detectedMime)
         val (finalBytes, finalName, finalMime) = if (detectedMime == "application/pdf") {
-            if (rawBytes.size > 5L * 1024 * 1024) {
+            val sanitized = try {
+                sanitizePdfIfNeeded(rawBytes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
             }
-            Triple(rawBytes, normalizedName, "application/pdf")
+            Triple(sanitized, normalizedName, "application/pdf")
         } else {
             val compressed = compressImageIfNeeded(rawBytes, normalizedName, detectedMime)
             Triple(compressed.bytes, compressed.fileName, compressed.mimeType)

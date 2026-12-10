@@ -158,7 +158,7 @@ fun VerifyEmailCodeContent(
                     text = state.email,
                     fontWeight = FontWeight.SemiBold,
                     color = text,
-                    fontSize = 14.sp
+                    fontSize = 10.sp
                 )
             }
 
