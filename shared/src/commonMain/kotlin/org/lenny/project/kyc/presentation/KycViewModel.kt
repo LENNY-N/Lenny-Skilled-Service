@@ -48,8 +48,13 @@ data class KycUiState(
     val isLoadingStatus: Boolean = false,
     val errorMessage: String? = null,
     val verificationRecord: KycVerificationRecord = KycVerificationRecord(),
+    val hasSubmittedInCurrentFlow: Boolean = false,
     val singleCaptureRetakeTarget: KycStep? = null
 ) {
+    fun canFinishWithSupportingEvidence(expectedIdentifiers: Set<String>): Boolean =
+        expectedIdentifiers.isEmpty() ||
+            (hasSubmittedInCurrentFlow && verificationRecord.evidenceIdentifiers.containsAll(expectedIdentifiers))
+
     val activeLivenessStep: LivenessChallengeStep
         get() = livenessSteps.getOrElse(currentLivenessIndex) { LivenessChallengeStep.LOOK_STRAIGHT }
 
@@ -205,6 +210,7 @@ class KycViewModel(
     }
 
     private fun initialize(role: ProfileRole, startAtStatusIfSubmitted: Boolean) {
+        _uiState.update { it.copy(hasSubmittedInCurrentFlow = false) }
         val currentAccountId = sessionManager.currentUser.value?.id
         val accountOrRoleChanged = initializedRole != role || initializedAccountId != currentAccountId
         initializedRole = role
@@ -309,6 +315,7 @@ class KycViewModel(
                     it.copy(
                         isSubmitting = false,
                         verificationRecord = record,
+                        hasSubmittedInCurrentFlow = true,
                         frontMedia = null,
                         backMedia = null,
                         selfieMedia = null,

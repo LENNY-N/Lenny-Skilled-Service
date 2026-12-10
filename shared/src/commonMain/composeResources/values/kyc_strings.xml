@@ -70,4 +70,5 @@
     <string name="kyc_refresh_button">Refresh Status</string>
     <string name="kyc_done_button">Done</string>
     <string name="kyc_start_button">Start Identity Verification</string>
+    <string name="kyc_supporting_not_submitted">The selected supporting documents are not in the current submission. They remain saved on this device. If verification is already under review, contact support or resubmit after rejection.</string>
 </resources>

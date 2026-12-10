@@ -1273,14 +1273,36 @@ class ProviderSetupViewModel(
         }
     }
 
-    private suspend fun buildEvidence(): List<ProviderEvidence> {
+    suspend fun prepareKycSupportingEvidence(): List<ProviderEvidence>? {
+        if (_uiState.value.isBusy) return null
+        _uiState.update { it.copy(verification = it.verification.copy(isStaging = true, error = null)) }
+        return try {
+            confirmAttachmentDraft()
+            val documents = _uiState.value.verification.supportingDocuments.filter {
+                it.kind == ProviderDocumentKind.CV || it.kind == ProviderDocumentKind.QUALIFICATION
+            }
+            // Reserve front/back/selfie slots. Previous work uses its own public upload flow.
+            if (documents.size > 7) {
+                documentError(ProviderSetupError.TOO_MANY_DOCUMENTS)
+                null
+            } else buildEvidence(documents)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            documentError(ProviderSetupError.DOCUMENT_READ_FAILED)
+            null
+        } finally {
+            _uiState.update { it.copy(verification = it.verification.copy(isStaging = false)) }
+        }
+    }
+
+    private suspend fun buildEvidence(documents: List<ProviderSelectedDocument> =
+        listOfNotNull(_uiState.value.verification.identity) + _uiState.value.verification.supportingDocuments
+    ): List<ProviderEvidence> {
         val state = _uiState.value.verification
-        val documents = listOfNotNull(state.identity) + state.supportingDocuments
-        println(">>> [buildEvidence] processing ${documents.size} documents, docType='${state.documentType}'")
         return documents.mapIndexed { index, document ->
             val extension = document.name.substringAfterLast('.').lowercase()
             val size = document.file.size()
-            println(">>> [buildEvidence] doc #$index: name='${document.name}', kind=${document.kind}, ext='$extension', size=$size bytes")
             val allowedExtensions = if (document.kind == ProviderDocumentKind.WORK_PHOTO) {
                 setOf("jpg", "jpeg", "png", "heic", "heif", "webp")
             } else {
@@ -1289,7 +1311,6 @@ class ProviderSetupViewModel(
             if (extension !in allowedExtensions || size <= 0 ||
                 (extension == "pdf" && size > 5L * 1024 * 1024)
             ) {
-                println(">>> [buildEvidence] REJECTED doc #$index validation: ext='$extension', size=$size")
                 throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
             }
             val rawBytes = document.file.readBytes()
@@ -1305,9 +1326,7 @@ class ProviderSetupViewModel(
                 val compressed = compressImageIfNeeded(rawBytes, document.name, rawMime)
                 Triple(compressed.bytes, compressed.fileName, compressed.mimeType)
             }
-            println(">>> [buildEvidence] doc #$index: prepared ${finalBytes.size} bytes ($finalMime)")
             if (finalBytes.size !in 1..5 * 1024 * 1024) {
-                println(">>> [buildEvidence] REJECTED doc #$index byte size: ${finalBytes.size}")
                 throw ProviderSetupException(ProviderSetupException.Reason.INVALID_INPUT)
             }
             ProviderEvidence(

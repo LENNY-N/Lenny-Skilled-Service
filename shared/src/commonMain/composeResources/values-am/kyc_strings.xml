@@ -70,4 +70,5 @@
     <string name="kyc_refresh_button">ሁኔታን አድስ</string>
     <string name="kyc_done_button">ጨርስ</string>
     <string name="kyc_start_button">የማንነት ማረጋገጫ ጀምር</string>
+    <string name="kyc_supporting_not_submitted">የተመረጡት ደጋፊ ሰነዶች በአሁኑ ማመልከቻ ውስጥ አልተላኩም። በዚህ መሣሪያ ላይ ተቀምጠዋል። ማመልከቻው በግምገማ ላይ ከሆነ ድጋፍን ያነጋግሩ ወይም ከተከለከለ በኋላ እንደገና ያስገቡ።</string>
 </resources>
