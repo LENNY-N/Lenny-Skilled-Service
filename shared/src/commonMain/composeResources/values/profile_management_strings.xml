@@ -7,6 +7,7 @@
     <string name="profile_invalid_area">Choose a valid service area. Provider locations must contain 2–160 characters.</string>
     <string name="profile_invalid_bio">Enter a professional bio between 20 and 4000 characters.</string>
     <string name="profile_invalid_years">Enter experience between 0 and 80 years.</string>
+    <string name="profile_invalid_pricing">Enter a valid starting price of at least 10 ETB.</string>
     <string name="profile_invalid_skills">Enter up to 30 skills, separated by commas.</string>
     <string name="profile_invalid_contact">Required contact or language information is missing. Reload your profile.</string>
     <string name="profile_invalid_schedule">Use HH:mm or HH:mm:ss, with start before end and no overlapping ranges. Availability requires at least one range.</string>

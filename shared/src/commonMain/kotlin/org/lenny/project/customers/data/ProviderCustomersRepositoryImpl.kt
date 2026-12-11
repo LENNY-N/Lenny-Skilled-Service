@@ -22,7 +22,9 @@ internal class ProviderCustomersRepositoryImpl(private val service: Service) : P
         val dto = response.body<ProviderCustomerProfileDto>()
         val requestUrl = response.call.request.url
         val resolvedUrl = publicPhotoUrl(requestUrl, dto.resolvedPhotoUrl)
-        val reviews = dto.reviews.mapIndexed { index, review -> review.toDomain(index, requestUrl) }
+        val reviews = dto.reviews.mapIndexed { index, review ->
+            review.toDomain(index, requestUrl, preferProviderReviewer = true)
+        }
         val parsedCounts = dto.ratingCounts.entries
             .mapNotNull { (key, value) -> key.toIntOrNull()?.takeIf { it in 1..5 }?.to(value.coerceAtLeast(0)) }
             .toMap()
@@ -69,7 +71,7 @@ internal class ProviderCustomersRepositoryImpl(private val service: Service) : P
         val response = service.getCustomerReviews(customerId, page, size)
         if (!response.status.isSuccess()) throw MarketplaceApiException(response.status.value)
         val element = response.body<JsonElement>()
-        Result.success(decodeReviewsPage(element, response.call.request.url))
+        Result.success(decodeReviewsPage(element, response.call.request.url, preferProviderReviewer = true))
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {

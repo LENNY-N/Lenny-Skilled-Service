@@ -43,6 +43,8 @@ import lenny.shared.generated.resources.edit_profile_skills_expertise
 import lenny.shared.generated.resources.edit_profile_view_and_edit
 import lenny.shared.generated.resources.edit_profile_weekly_schedule
 import lenny.shared.generated.resources.edit_profile_weekly_working_hours
+import lenny.shared.generated.resources.edit_profile_pricing_value
+import lenny.shared.generated.resources.edit_profile_starting_price
 import lenny.shared.generated.resources.edit_profile_years_of_experience
 import lenny.shared.generated.resources.edit_profile_years_value
 import lenny.shared.generated.resources.email_icon
@@ -51,6 +53,7 @@ import lenny.shared.generated.resources.mail_icon
 import lenny.shared.generated.resources.main_location_icon
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.phone_icon
+import lenny.shared.generated.resources.price_icon
 import lenny.shared.generated.resources.providers_ratings_reviews
 import lenny.shared.generated.resources.review_icon
 import lenny.shared.generated.resources.time_icon
@@ -76,6 +79,7 @@ fun ProviderEditProfileContent(
     onServicesSkillsClick: () -> Unit,
     onServiceAreaClick: () -> Unit,
     onYearsExperienceClick: () -> Unit,
+    onPricingClick: () -> Unit,
     onBioClick: () -> Unit,
     onWorkingHoursClick: () -> Unit,
     onCvClick: () -> Unit,
@@ -198,6 +202,15 @@ fun ProviderEditProfileContent(
                     stringResource(Res.string.edit_profile_years_value, it)
                 } ?: notConfigured,
                 onClick = onYearsExperienceClick
+            )
+            HorizontalDivider(color = profileBorder)
+            ProfileNavigationRow(
+                icon = Res.drawable.price_icon,
+                title = stringResource(Res.string.edit_profile_starting_price),
+                subtitle = draft.pricingSummary.trim().takeIf { it.isNotBlank() }?.let { raw ->
+                    if (raw.all(Char::isDigit)) stringResource(Res.string.edit_profile_pricing_value, raw) else raw
+                } ?: notConfigured,
+                onClick = onPricingClick
             )
             HorizontalDivider(color = profileBorder)
             ProfileNavigationRow(

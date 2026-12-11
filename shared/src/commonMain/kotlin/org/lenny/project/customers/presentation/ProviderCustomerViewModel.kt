@@ -63,13 +63,15 @@ class ProviderCustomerViewModel(private val repository: ProviderCustomersReposit
                 val profile = repository.getProfile(value)
                 currentCoroutineContext().ensureActive()
                 if (target != value) return@launch
+                val needsFullReviews = profile.reviews.isEmpty() ||
+                    profile.reviews.any { it.reviewerName.isBlank() || it.reviewerPhotoUrl.isNullOrBlank() }
                 state.value = CustomerProfileUiState(
                     isLoading = false,
                     profile = profile,
                     reviewsLoading = profile.reviews.isEmpty()
                 )
                 if (profile.hasPhoto) loadPhoto(value)
-                if (profile.reviews.isEmpty()) loadReviews(profile.id)
+                if (needsFullReviews) loadReviews(profile.id)
             } catch (error: CancellationException) { throw error }
             catch (_: Exception) {
                 currentCoroutineContext().ensureActive()
@@ -80,14 +82,15 @@ class ProviderCustomerViewModel(private val repository: ProviderCustomersReposit
 
     private fun loadReviews(customerId: String) {
         reviewsJob?.cancel()
-        state.update { it.copy(reviewsLoading = true, reviewsFailed = false) }
+        val hasExistingReviews = state.value.profile?.reviews?.isNotEmpty() == true
+        state.update { it.copy(reviewsLoading = !hasExistingReviews, reviewsFailed = false) }
         reviewsJob = viewModelScope.launch {
             val result = repository.getReviews(customerId)
             currentCoroutineContext().ensureActive()
             val reviews = result.getOrNull()
             state.update { current ->
                 if (current.profile?.id != customerId) return@update current
-                val updatedProfile = if (reviews != null) {
+                val updatedProfile = if (!reviews.isNullOrEmpty() || (reviews != null && current.profile.reviews.isEmpty())) {
                     val counts = if (reviews.isNotEmpty()) {
                         (1..5).associateWith { star -> reviews.count { it.rating.roundToInt() == star } }
                     } else {
@@ -100,7 +103,7 @@ class ProviderCustomerViewModel(private val repository: ProviderCustomersReposit
                 current.copy(
                     profile = updatedProfile,
                     reviewsLoading = false,
-                    reviewsFailed = result.isFailure
+                    reviewsFailed = result.isFailure && updatedProfile.reviews.isEmpty()
                 )
             }
         }

@@ -142,6 +142,63 @@ class MatchingProvidersViewModelTest {
         }
     }
 
+    @Test
+    fun repositoryExcludesCurrentSignedInUserFromSearchResults() = runTest {
+        val client = HttpClient(MockEngine {
+            respond(
+                """
+                {
+                  "items": [
+                    {
+                      "providerId": "customer",
+                      "professionalDescription": "Self provider profile",
+                      "pricingSummary": "500 ETB/hr",
+                      "serviceArea": "Bole",
+                      "experienceYears": 4,
+                      "available": true,
+                      "verificationApproved": true,
+                      "ratingCount": 5,
+                      "profileUpdatedAt": "2026-12-01T10:00:00Z",
+                      "profilePhotoAvailable": false,
+                      "displayName": "My Own Profile"
+                    },
+                    {
+                      "providerId": "other-provider",
+                      "professionalDescription": "Other provider profile",
+                      "pricingSummary": "600 ETB/hr",
+                      "serviceArea": "Bole",
+                      "experienceYears": 6,
+                      "available": true,
+                      "verificationApproved": true,
+                      "ratingCount": 12,
+                      "profileUpdatedAt": "2026-12-01T10:00:00Z",
+                      "profilePhotoAvailable": false,
+                      "displayName": "Other Provider"
+                    }
+                  ],
+                  "page": 0,
+                  "size": 20,
+                  "totalItems": 2,
+                  "totalPages": 1,
+                  "hasNext": false
+                }
+                """.trimIndent(),
+                headers = headersOf(HttpHeaders.ContentType, "application/json")
+            )
+        }) {
+            defaultRequest { url("https://example.test/") }
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val session = TestSession()
+            val repository = ProvidersRepositoryImpl(Service(client, session), session)
+            val providers = repository.searchProviders(categoryId = "cat-1").getOrThrow()
+            assertEquals(listOf("other-provider"), providers.map { it.id })
+        } finally {
+            client.close()
+        }
+    }
+
     private fun provider(id: String, rating: Float, hourlyRate: Int) = Provider(
         id = id,
         name = "Provider $id",

@@ -43,7 +43,7 @@ val homeModule = module {
     viewModel { org.lenny.project.customers.presentation.ProviderCustomerViewModel(get()) }
     single<ProviderHomeRepository> { ProviderHomeRepositoryImpl(get(), get(), get()) }
     viewModelOf(::ProviderHomeViewModel)
-    single<ProvidersRepository> { ProvidersRepositoryImpl(get()) }
+    single<ProvidersRepository> { ProvidersRepositoryImpl(get(), getOrNull()) }
     viewModelOf(::MatchingProvidersViewModel)
     viewModelOf(::ProviderDetailsViewModel)
     viewModelOf(::PostingViewModel)

@@ -121,6 +121,30 @@ class ProfileManagementTest {
         } finally { model.viewModelScope.cancel() }
     }
 
+    @Test fun providerPricingEditValidatesAndSavesPricingSummary() = runTest {
+        val repository = ProviderFake()
+        val model = ProviderProfileViewModel(repository, AccountFake(), ProfileSession())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect() }
+        try {
+            advanceUntilIdle()
+            assertEquals("Existing prices", model.uiState.value.draft.pricingSummary)
+
+            model.onEvent(ProviderProfileUiEvent.DraftChanged(model.uiState.value.draft.copy(pricingSummary = "5")))
+            model.onEvent(ProviderProfileUiEvent.Save)
+            advanceUntilIdle()
+            assertEquals(ProfileError.INVALID_PRICING, model.uiState.value.fieldErrors["pricingSummary"])
+            assertEquals(0, repository.writes)
+
+            model.onEvent(ProviderProfileUiEvent.DraftChanged(model.uiState.value.draft.copy(pricingSummary = "650")))
+            model.onEvent(ProviderProfileUiEvent.Save)
+            advanceUntilIdle()
+            assertEquals(1, repository.writes)
+            assertEquals("650", repository.profile.pricingSummary)
+            assertEquals("650", model.uiState.value.draft.pricingSummary)
+            assertFalse(model.uiState.value.hasUnsavedChanges)
+        } finally { model.viewModelScope.cancel() }
+    }
+
     @Test fun providerPhotoFollowsTheCurrentAccountAndDoesNotChangeTheDraft() = runTest {
         val session = ProfileSession()
         val photoUrl = "https://example.com/provider.jpg"

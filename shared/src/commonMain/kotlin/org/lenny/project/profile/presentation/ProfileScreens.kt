@@ -335,6 +335,7 @@ private enum class ProviderProfileSubScreen {
     SERVICES_SKILLS,
     SERVICE_AREA,
     YEARS_EXPERIENCE,
+    PRICING,
     BIO,
     WORKING_HOURS,
     CV_RESUME,
@@ -487,6 +488,19 @@ fun ProviderEditProfileScreen(
                             onBack = { activeSubScreen = null }
                         )
 
+                        ProviderProfileSubScreen.PRICING -> ProviderPricingSubScreen(
+                            state = state,
+                            onDraftChanged = {
+                                viewModel.onEvent(
+                                    ProviderProfileUiEvent.DraftChanged(
+                                        it
+                                    )
+                                )
+                            },
+                            onSave = { viewModel.onEvent(ProviderProfileUiEvent.Save) },
+                            onBack = { activeSubScreen = null }
+                        )
+
                         ProviderProfileSubScreen.BIO -> ProviderProfessionalBioSubScreen(
                             state = state,
                             onDraftChanged = {
@@ -603,6 +617,9 @@ fun ProviderEditProfileScreen(
                                 },
                                 onYearsExperienceClick = {
                                     activeSubScreen = ProviderProfileSubScreen.YEARS_EXPERIENCE
+                                },
+                                onPricingClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.PRICING
                                 },
                                 onBioClick = { activeSubScreen = ProviderProfileSubScreen.BIO },
                                 onWorkingHoursClick = {

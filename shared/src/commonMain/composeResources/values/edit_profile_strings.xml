@@ -14,6 +14,7 @@
     <string name="edit_profile_service_category_subcategory">SERVICE CATEGORY &amp; SUBCATEGORY</string>
     <string name="edit_profile_skills_expertise">SKILLS / EXPERTISE</string>
     <string name="edit_profile_years_of_experience">YEARS OF EXPERIENCE</string>
+    <string name="edit_profile_starting_price">STARTING PRICE</string>
     <string name="edit_profile_professional_bio">PROFESSIONAL BIO</string>
     <string name="edit_profile_projects_served_year">PROJECTS SERVED / YEAR</string>
     <string name="edit_profile_weekly_working_hours">WEEKLY WORKING HOURS</string>
@@ -99,6 +100,13 @@
     <string name="edit_profile_years_question">How many years of professional experience do you have?</string>
     <string name="edit_profile_years_label">Years</string>
     <string name="edit_profile_years_hint">This information helps customers understand your level of professional experience.</string>
+    <string name="edit_profile_pricing_value">ETB %1$s</string>
+    <string name="edit_profile_pricing_title">Starting Price</string>
+    <string name="edit_profile_your_pricing">Your starting rate</string>
+    <string name="edit_profile_pricing_question">What is your typical starting price for a service?</string>
+    <string name="edit_profile_pricing_unit">ETB</string>
+    <string name="edit_profile_pricing_placeholder">e.g. 500</string>
+    <string name="edit_profile_pricing_hint">This rate gives customers an estimate before you agree on the final job price.</string>
     <string name="edit_profile_bio_title">Professional Bio</string>
     <string name="edit_profile_introduce_yourself">Introduce yourself</string>
     <string name="edit_profile_bio_subtitle">Tell potential customers about yourself, your experience and the services you provide.</string>

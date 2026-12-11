@@ -41,7 +41,7 @@ fun ProviderRatingSummary(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = rating.toString(),
+                text = formatRatingScore(rating),
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
                 color = text

@@ -90,7 +90,7 @@ internal class CustomerProfileRepositoryImpl(
             throw ProfileRequestException(response.status.value)
         }
         val element = response.body<JsonElement>()
-        Result.success(decodeReviewsPageMetadata(element, response.call.request.url, page))
+        Result.success(decodeReviewsPageMetadata(element, response.call.request.url, page, preferProviderReviewer = true))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -321,6 +321,7 @@ internal class ProviderProfileRepositoryImpl(
             serviceArea.trim() == request.serviceArea.trim() &&
             experienceYears == request.experienceYears &&
             skills.toSet() == request.skills.toSet() &&
+            pricingSummary.trim() == request.pricingSummary.trim() &&
             professionalDescription.trim() == request.professionalDescription.trim() &&
             matchesPortfolio(request)
 

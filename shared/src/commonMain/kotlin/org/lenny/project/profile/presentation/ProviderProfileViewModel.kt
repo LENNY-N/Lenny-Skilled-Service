@@ -280,6 +280,9 @@ class ProviderProfileViewModel(
                 ','
             ).map(String::trim).filter(String::isNotEmpty).distinct()
         val years = current.draft.yearsExperience.toIntOrNull()
+        val pricingChanged = current.draft.pricingSummary != original.pricingSummary
+        val pricingTrimmed = current.draft.pricingSummary.trim()
+        val pricingValue = pricingTrimmed.toDoubleOrNull()
         val errors = buildMap {
             if (current.draft.fullName.trim().length !in 2..160) put(
                 "fullName",
@@ -291,6 +294,9 @@ class ProviderProfileViewModel(
             )
             if (current.draft.bio.trim().length !in 20..4000) put("bio", ProfileError.INVALID_BIO)
             if (years == null || years !in 0..80) put("yearsExperience", ProfileError.INVALID_YEARS)
+            if (pricingChanged && (pricingTrimmed.length !in 2..1000 || pricingValue == null || pricingValue <= 0.0)) {
+                put("pricingSummary", ProfileError.INVALID_PRICING)
+            }
             if (skills.size > 30) put("skills", ProfileError.INVALID_SKILLS)
         }
         state.update { it.copy(fieldErrors = errors) }
@@ -314,6 +320,7 @@ class ProviderProfileViewModel(
 
                     experienceYears = requireNotNull(years),
                     skills = skills,
+                    pricingSummary = if (pricingChanged) pricingTrimmed else original.pricingSummary,
 
                     professionalDescription =
                         if (current.draft.bio == original.professionalDescription)

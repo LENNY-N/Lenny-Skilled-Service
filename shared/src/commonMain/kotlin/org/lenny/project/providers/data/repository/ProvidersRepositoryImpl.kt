@@ -18,6 +18,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import org.lenny.project.home.ProviderReview
 import org.lenny.project.providers.domain.model.ProviderMainCategory
 import org.lenny.project.providers.domain.model.ProviderSubcategory
+import org.lenny.project.auth.core.session.SessionManager
 import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.home.Provider
 import org.lenny.project.providers.data.dto.PageResponseProviderReviewResponse
@@ -31,7 +32,8 @@ import org.lenny.project.utils.formatIsoDateForDisplay
 import org.lenny.project.utils.parseIsoTimestampOrNull
 
 internal class ProvidersRepositoryImpl(
-    private val service: Service
+    private val service: Service,
+    private val sessionManager: SessionManager? = null
 ) : ProvidersRepository {
 
     override suspend fun searchProviders(
@@ -60,7 +62,14 @@ internal class ProvidersRepositoryImpl(
             throw IllegalStateException("Failed to search providers: ${response.status}")
         }
         val pageResponse = response.body<PageResponsePublicProviderResponse>()
-        pageResponse.items.map { it.toDomain(response.call.request.url, categoryId) }
+        val currentAccountId = (sessionManager?.currentUser?.value?.id ?: sessionManager?.restoreUser()?.id)
+            ?.trim()
+            ?.ifBlank { null }
+        pageResponse.items
+            .asSequence()
+            .filterNot { currentAccountId != null && it.providerId.trim() == currentAccountId }
+            .map { it.toDomain(response.call.request.url, categoryId) }
+            .toList()
     }
 
     override suspend fun getProvider(providerId: String): Result<Provider> = runCatching {
@@ -220,17 +229,22 @@ internal fun protectedPhotoPath(base: Url, urlString: String?): String? =
 
 private val reviewJson = Json { ignoreUnknownKeys = true }
 
-internal fun decodeReviewsPage(element: JsonElement, base: Url): List<ProviderReview> =
-    decodeReviewsPageMetadata(element, base).items
+internal fun decodeReviewsPage(
+    element: JsonElement,
+    base: Url,
+    preferProviderReviewer: Boolean = false
+): List<ProviderReview> =
+    decodeReviewsPageMetadata(element, base, preferProviderReviewer = preferProviderReviewer).items
 
 internal fun decodeReviewsPageMetadata(
     element: JsonElement,
     base: Url,
-    requestedPage: Int = 0
+    requestedPage: Int = 0,
+    preferProviderReviewer: Boolean = false
 ): ProviderReviewsPage {
     return if (element is JsonArray) {
         val items = reviewJson.decodeFromJsonElement<List<ProviderReviewResponse>>(element)
-            .mapIndexed { index, dto -> dto.toDomain(index, base) }
+            .mapIndexed { index, dto -> dto.toDomain(index, base, preferProviderReviewer) }
         ProviderReviewsPage(
             items = items,
             page = requestedPage,
@@ -239,7 +253,7 @@ internal fun decodeReviewsPageMetadata(
         )
     } else {
         val pageResponse = reviewJson.decodeFromJsonElement<PageResponseProviderReviewResponse>(element)
-        val items = pageResponse.items.mapIndexed { index, dto -> dto.toDomain(index, base) }
+        val items = pageResponse.items.mapIndexed { index, dto -> dto.toDomain(index, base, preferProviderReviewer) }
         ProviderReviewsPage(
             items = items,
             page = pageResponse.page,
@@ -249,54 +263,83 @@ internal fun decodeReviewsPageMetadata(
     }
 }
 
-internal fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderReview {
-    val authorInfo = reviewer ?: customer ?: author
-    val resolvedName = listOf(
-        authorInfo?.fullName,
-        authorInfo?.fullNameSnake,
-        authorInfo?.displayName,
-        authorInfo?.displayNameSnake,
-        authorInfo?.name,
-        reviewerName,
-        reviewerNameSnake,
-        reviewerFullName,
-        reviewerFullNameSnake,
+internal fun ProviderReviewResponse.toDomain(
+    index: Int,
+    base: Url,
+    preferProviderReviewer: Boolean = false
+): ProviderReview {
+    val authorInfo = if (preferProviderReviewer) {
+        reviewer ?: provider ?: customer ?: author
+    } else {
+        reviewer ?: customer ?: provider ?: author
+    }
+    val providerNames = listOf(
+        providerName,
+        providerNameSnake,
+        providerFullName,
+        providerFullNameSnake
+    )
+    val customerNames = listOf(
         customerName,
         customerNameSnake,
         customerFullName,
-        customerFullNameSnake,
-        authorName,
-        authorNameSnake,
-        fullName,
-        fullNameSnake,
-        displayName,
-        displayNameSnake,
-        name,
-        reviewerLabel,
-        reviewerLabelSnake
+        customerFullNameSnake
+    )
+    val resolvedName = (
+        listOf(
+            authorInfo?.fullName,
+            authorInfo?.fullNameSnake,
+            authorInfo?.displayName,
+            authorInfo?.displayNameSnake,
+            authorInfo?.name,
+            reviewerName,
+            reviewerNameSnake,
+            reviewerFullName,
+            reviewerFullNameSnake
+        ) + (if (preferProviderReviewer) providerNames + customerNames else customerNames + providerNames) + listOf(
+            authorName,
+            authorNameSnake,
+            fullName,
+            fullNameSnake,
+            displayName,
+            displayNameSnake,
+            name,
+            reviewerLabel,
+            reviewerLabelSnake
+        )
     ).firstNotNullOfOrNull { it?.trim()?.takeIf { value -> value.isNotEmpty() } }.orEmpty()
 
-    val rawPhotoUrl = listOf(
+    val providerPhotos = listOf(
+        providerPhotoUrl,
+        providerPhotoUrlSnake,
+        providerProfilePhotoUrl,
+        providerProfilePhotoUrlSnake
+    )
+    val customerPhotos = listOf(
         customerPhotoUrl,
         customerPhotoUrlSnake,
         customerProfilePhotoUrl,
-        customerProfilePhotoUrlSnake,
-        reviewerPhotoUrl,
-        reviewerPhotoUrlSnake,
-        reviewerProfilePhotoUrl,
-        reviewerProfilePhotoUrlSnake,
-        profilePhotoUrl,
-        profilePhotoUrlSnake,
-        photoUrl,
-        photoUrlSnake,
-        avatarUrl,
-        avatarUrlSnake,
-        authorInfo?.profilePhotoUrl,
-        authorInfo?.profilePhotoUrlSnake,
-        authorInfo?.photoUrl,
-        authorInfo?.photoUrlSnake,
-        authorInfo?.avatarUrl,
-        authorInfo?.avatarUrlSnake
+        customerProfilePhotoUrlSnake
+    )
+    val rawPhotoUrl = (
+        (if (preferProviderReviewer) providerPhotos + customerPhotos else customerPhotos + providerPhotos) + listOf(
+            reviewerPhotoUrl,
+            reviewerPhotoUrlSnake,
+            reviewerProfilePhotoUrl,
+            reviewerProfilePhotoUrlSnake,
+            profilePhotoUrl,
+            profilePhotoUrlSnake,
+            photoUrl,
+            photoUrlSnake,
+            avatarUrl,
+            avatarUrlSnake,
+            authorInfo?.profilePhotoUrl,
+            authorInfo?.profilePhotoUrlSnake,
+            authorInfo?.photoUrl,
+            authorInfo?.photoUrlSnake,
+            authorInfo?.avatarUrl,
+            authorInfo?.avatarUrlSnake
+        )
     ).firstNotNullOfOrNull { it?.trim()?.takeIf { value -> value.isNotEmpty() } }
 
     val photoUrl = publicPhotoUrl(base, rawPhotoUrl)
@@ -312,6 +355,12 @@ internal fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderRev
         formatIsoDateForDisplay(isoDate) ?: isoDate
     }.orEmpty()
 
+    val resolvedAccountId = if (preferProviderReviewer) {
+        listOf(authorInfo?.id, providerId, providerIdSnake, customerId)
+    } else {
+        listOf(authorInfo?.id, customerId, providerId, providerIdSnake)
+    }.firstNotNullOfOrNull { it?.trim()?.takeIf { value -> value.isNotEmpty() } }
+
     return ProviderReview(
         id = id.ifBlank { "review-$index" },
         reviewerName = resolvedName,
@@ -320,6 +369,6 @@ internal fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderRev
         date = formattedDate,
         reviewerPhotoUrl = photoUrl,
         reviewerPhotoPath = protectedPhotoPath,
-        reviewerAccountId = customerId?.trim()?.takeIf { it.isNotEmpty() }
+        reviewerAccountId = resolvedAccountId
     )
 }

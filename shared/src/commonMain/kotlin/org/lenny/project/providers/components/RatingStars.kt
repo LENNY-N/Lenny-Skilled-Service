@@ -16,26 +16,50 @@ import lenny.shared.generated.resources.star_icon
 import org.jetbrains.compose.resources.painterResource
 import org.lenny.project.theme.starYellow
 
+import kotlin.math.roundToInt
+
+internal enum class RatingStarState {
+    FULL,
+    HALF,
+    EMPTY
+}
+
+internal fun resolveRatingStarStates(rating: Float): List<RatingStarState> {
+    val safeRating = if (rating.isFinite()) rating.coerceIn(0f, 5f) else 0f
+    return List(5) { index ->
+        val starValue = safeRating - index
+        when {
+            starValue >= 1f -> RatingStarState.FULL
+            starValue >= 0.25f -> RatingStarState.HALF
+            else -> RatingStarState.EMPTY
+        }
+    }
+}
+
+internal fun formatRatingScore(rating: Float): String {
+    val safeRating = if (rating.isFinite()) rating.coerceIn(0f, 5f) else 0f
+    val tenths = (safeRating * 10f).roundToInt()
+    return "${tenths / 10}.${tenths % 10}"
+}
+
 @Composable
 fun RatingStars(
     rating: Float,
     modifier: Modifier = Modifier,
     starSize: Dp = 15.dp
 ) {
-    val safeRating = rating.coerceIn(0f, 5f)
+    val starStates = resolveRatingStarStates(rating)
 
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        repeat(5) { index ->
-            val starValue = safeRating - index
-
-            val icon = when {
-                starValue >= 0.75f -> Res.drawable.star_icon
-                starValue >= 0.25f -> Res.drawable.half_empty_star
-                else -> Res.drawable.empty_star
+        starStates.forEach { state ->
+            val icon = when (state) {
+                RatingStarState.FULL -> Res.drawable.star_icon
+                RatingStarState.HALF -> Res.drawable.half_empty_star
+                RatingStarState.EMPTY -> Res.drawable.empty_star
             }
 
             Icon(

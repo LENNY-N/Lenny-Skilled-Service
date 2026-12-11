@@ -58,6 +58,7 @@ internal fun ProfileError.resource(): StringResource = when (this) {
     ProfileError.INVALID_AREA -> Res.string.profile_invalid_area
     ProfileError.INVALID_BIO -> Res.string.profile_invalid_bio
     ProfileError.INVALID_YEARS -> Res.string.profile_invalid_years
+    ProfileError.INVALID_PRICING -> Res.string.profile_invalid_pricing
     ProfileError.INVALID_SKILLS -> Res.string.profile_invalid_skills
     ProfileError.INVALID_CONTACT -> Res.string.profile_invalid_contact
     ProfileError.INVALID_SCHEDULE -> Res.string.profile_invalid_schedule

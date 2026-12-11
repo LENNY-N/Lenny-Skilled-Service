@@ -411,9 +411,9 @@ fun JobRequestDetailsContent(
                         val scheduleLabel = stringResource(
                             if (job.timeWindow.isBlank()) Res.string.request_date_label else Res.string.proposals_schedule
                         )
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             SummaryMetricTile(
                                 icon = Res.drawable.calendar_icon,

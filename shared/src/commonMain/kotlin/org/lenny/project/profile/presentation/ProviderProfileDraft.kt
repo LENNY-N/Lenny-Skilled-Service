@@ -9,6 +9,7 @@ data class ProviderProfileDraft(
     val serviceCategory: String = "",
     val skills: String = "",
     val yearsExperience: String = "",
+    val pricingSummary: String = "",
     val bio: String = "",
     val projectsServedPerYear: String = ""
 )

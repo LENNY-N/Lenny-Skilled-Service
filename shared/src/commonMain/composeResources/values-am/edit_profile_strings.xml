@@ -15,6 +15,7 @@
     <string name="edit_profile_service_category_subcategory">የአገልግሎት ምድብና ንዑስ ምድብ</string>
     <string name="edit_profile_skills_expertise">ችሎታ / ሙያ</string>
     <string name="edit_profile_years_of_experience">የልምድ ዓመታት</string>
+    <string name="edit_profile_starting_price">መነሻ ዋጋ</string>
     <string name="edit_profile_professional_bio">የሙያ መግለጫ</string>
     <string name="edit_profile_projects_served_year">በዓመት የተሠሩ ፕሮጀክቶች</string>
     <string name="edit_profile_weekly_working_hours">ሳምንታዊ የሥራ ሰዓት</string>
@@ -100,6 +101,13 @@
     <string name="edit_profile_years_question">ስንት ዓመት የሙያ ልምድ አለዎት?</string>
     <string name="edit_profile_years_label">ዓመታት</string>
     <string name="edit_profile_years_hint">ይህ መረጃ ደንበኞች የሙያ ልምድዎን እንዲረዱ ያግዛል።</string>
+    <string name="edit_profile_pricing_value">%1$s ብር</string>
+    <string name="edit_profile_pricing_title">መነሻ ዋጋ</string>
+    <string name="edit_profile_your_pricing">የእርስዎ መነሻ ዋጋ</string>
+    <string name="edit_profile_pricing_question">ለአገልግሎትዎ የተለመደው መነሻ ዋጋ ስንት ነው?</string>
+    <string name="edit_profile_pricing_unit">ብር</string>
+    <string name="edit_profile_pricing_placeholder">ለምሳሌ 500</string>
+    <string name="edit_profile_pricing_hint">ይህ ዋጋ የመጨረሻውን የሥራ ዋጋ ከመስማማትዎ በፊት ለደንበኞች ግምት ይሰጣል።</string>
     <string name="edit_profile_bio_title">የሙያ መግለጫ</string>
     <string name="edit_profile_introduce_yourself">ራስዎን ያስተዋውቁ</string>
     <string name="edit_profile_bio_subtitle">ለደንበኞች ስለራስዎ፣ ስለ ልምድዎ እና ስለሚሰጡት አገልግሎት ይንገሩ።</string>

@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.*
@@ -151,6 +152,103 @@ class ProviderCustomerProfileTest {
             runCurrent()
             assertEquals("new", model.uiState.value.profile?.id)
             assertContentEquals(byteArrayOf(2), model.uiState.value.photo)
+        }
+    }
+
+    @Test fun mapsProviderReviewerNamePhotoAndAccountIdOnCustomerReviews() = runTest {
+        val reviewsJson = """
+            {
+              "items": [
+                {
+                  "id": "rev-1",
+                  "customerId": "customer-1",
+                  "providerId": "provider-1",
+                  "provider": {
+                    "id": "provider-1",
+                    "displayName": "Abebe Bikila",
+                    "profilePhotoUrl": "/api/v1/providers/provider-1/profile-photo"
+                  },
+                  "rating": 5,
+                  "comment": "Great customer"
+                },
+                {
+                  "id": "rev-2",
+                  "customerId": "customer-1",
+                  "provider_id": "provider-2",
+                  "provider_name": "Hanna Tesfaye",
+                  "provider_profile_photo_url": "https://cdn.example.test/hanna.jpg",
+                  "rating": 4,
+                  "comment": "Clear instructions"
+                }
+              ],
+              "page": 0,
+              "size": 20,
+              "totalItems": 2,
+              "totalPages": 1,
+              "hasNext": false
+            }
+        """.trimIndent()
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/api/v1/customers/customer-1/reviews", request.url.encodedPath)
+            respond(reviewsJson, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }) {
+            defaultRequest { url("https://example.test/") }
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        try {
+            val repository = ProviderCustomersRepositoryImpl(Service(client, TestSession()))
+            val reviews = repository.getReviews("customer-1").getOrThrow()
+            assertEquals(2, reviews.size)
+
+            assertEquals("Abebe Bikila", reviews[0].reviewerName)
+            assertEquals("https://example.test/api/v1/providers/provider-1/profile-photo", reviews[0].reviewerPhotoUrl)
+            assertEquals("/api/v1/providers/provider-1/profile-photo", reviews[0].reviewerPhotoPath)
+            assertEquals("provider-1", reviews[0].reviewerAccountId)
+
+            assertEquals("Hanna Tesfaye", reviews[1].reviewerName)
+            assertEquals("https://cdn.example.test/hanna.jpg", reviews[1].reviewerPhotoUrl)
+            assertNull(reviews[1].reviewerPhotoPath)
+            assertEquals("provider-2", reviews[1].reviewerAccountId)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test fun fetchesFullReviewsWhenEmbeddedCustomerReviewsLackReviewerDetails() = runTest {
+        var reviewCalls = 0
+        val repository = object : ProviderCustomersRepository {
+            override suspend fun getProfile(target: CustomerProfileTarget) = CustomerProfile(
+                id = "customer-1",
+                fullName = "Sara",
+                generalArea = "Bole",
+                reviewCount = 1,
+                reviews = listOf(ProviderReview(id = "rev-1", reviewerName = "", rating = 5f, comment = "Great", date = ""))
+            )
+            override suspend fun getPhoto(target: CustomerProfileTarget): ByteArray = byteArrayOf()
+            override suspend fun getReviews(customerId: String, page: Int, size: Int): Result<List<ProviderReview>> {
+                reviewCalls++
+                return Result.success(
+                    listOf(
+                        ProviderReview(
+                            id = "rev-1",
+                            reviewerName = "Abebe Bikila",
+                            rating = 5f,
+                            comment = "Great",
+                            date = "Nov 11",
+                            reviewerPhotoUrl = "https://cdn.example.test/abebe.jpg"
+                        )
+                    )
+                )
+            }
+        }
+        withModel(repository) { model ->
+            model.onEvent(CustomerProfileUiEvent.Load(CustomerProfileTarget("request-1")))
+            runCurrent()
+            assertEquals(1, reviewCalls)
+            val review = model.uiState.value.profile?.reviews?.single()
+            assertEquals("Abebe Bikila", review?.reviewerName)
+            assertEquals("https://cdn.example.test/abebe.jpg", review?.reviewerPhotoUrl)
+            assertFalse(model.uiState.value.reviewsFailed)
         }
     }
 

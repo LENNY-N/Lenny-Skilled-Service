@@ -8,6 +8,7 @@
     <string name="profile_invalid_area">ትክክለኛ የአገልግሎት አካባቢ ይምረጡ። የአገልግሎት ሰጪው አካባቢ ከ2–160 ቁምፊ መሆን አለበት።</string>
     <string name="profile_invalid_bio">ከ20 እስከ4000 ቁምፊ ያለው የሙያ መግለጫ ያስገቡ።</string>
     <string name="profile_invalid_years">ከ0 እስከ80 ዓመት ያለ ልምድ ያስገቡ።</string>
+    <string name="profile_invalid_pricing">ቢያንስ 10 ብር የሆነ ትክክለኛ መነሻ ዋጋ ያስገቡ።</string>
     <string name="profile_invalid_skills">በኮማ የተለዩ እስከ30 ችሎታዎች ያስገቡ።</string>
     <string name="profile_invalid_contact">አስፈላጊ የግንኙነት ወይም የቋንቋ መረጃ ጎድሏል። ማህደርዎን እንደገና ይጫኑ።</string>
     <string name="profile_invalid_schedule">HH:mm ወይም HH:mm:ss ይጠቀሙ። መጀመሪያው ከመጨረሻው በፊት ይሁን፣ ሰዓቶችም አይደራረቡ። ቢያንስ አንድ የሰዓት ክልል ያስፈልጋል።</string>

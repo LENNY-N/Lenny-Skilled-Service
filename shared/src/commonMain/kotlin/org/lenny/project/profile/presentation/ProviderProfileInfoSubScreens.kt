@@ -66,6 +66,12 @@ import lenny.shared.generated.resources.edit_profile_sub_cities_selected
 import lenny.shared.generated.resources.edit_profile_tap_sub_city_hint
 import lenny.shared.generated.resources.edit_profile_writing_tips
 import lenny.shared.generated.resources.edit_profile_writing_tips_body
+import lenny.shared.generated.resources.edit_profile_pricing_hint
+import lenny.shared.generated.resources.edit_profile_pricing_placeholder
+import lenny.shared.generated.resources.edit_profile_pricing_question
+import lenny.shared.generated.resources.edit_profile_pricing_title
+import lenny.shared.generated.resources.edit_profile_pricing_unit
+import lenny.shared.generated.resources.edit_profile_your_pricing
 import lenny.shared.generated.resources.edit_profile_years_hint
 import lenny.shared.generated.resources.edit_profile_years_label
 import lenny.shared.generated.resources.edit_profile_years_question
@@ -74,6 +80,7 @@ import lenny.shared.generated.resources.edit_profile_your_experience
 import lenny.shared.generated.resources.experience_icon
 import lenny.shared.generated.resources.info_icon
 import lenny.shared.generated.resources.main_location_icon
+import lenny.shared.generated.resources.price_icon
 import lenny.shared.generated.resources.provider_setup_all_areas
 import lenny.shared.generated.resources.search
 import lenny.shared.generated.resources.work_icon
@@ -590,6 +597,173 @@ internal fun ProviderYearsExperienceSubScreen(
         )
 
         state.fieldErrors["yearsExperience"]?.let { ProfileFieldError(it) }
+        state.error?.let { ErrorText(stringResource(it.resource())) }
+    }
+}
+
+@Composable
+internal fun ProviderPricingSubScreen(
+    state: ProviderProfileUiState,
+    onDraftChanged: (ProviderProfileDraft) -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit
+) {
+    val step = 50
+    val maxPrice = 1_000_000
+    val currentPrice = remember(state.draft.pricingSummary) {
+        Regex("""\d[\d,]*(?:\.\d+)?""")
+            .find(state.draft.pricingSummary)
+            ?.value
+            ?.replace(",", "")
+            ?.toDoubleOrNull()
+            ?.toInt()
+            ?.coerceAtLeast(0)
+            ?: 0
+    }
+
+    ProfileSubScreenScaffold(
+        title = stringResource(Res.string.edit_profile_pricing_title),
+        onBack = onBack,
+        bottomBar = {
+            SaveButton(
+                isSaving = state.isSaving,
+                enabled = state.hasUnsavedChanges,
+                onSave = onSave
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(56.dp).clip(CircleShape).background(tealTint),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(Res.drawable.price_icon),
+                    contentDescription = null,
+                    tint = primary,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Text(
+                text = stringResource(Res.string.edit_profile_your_pricing),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = text
+            )
+            Text(
+                text = stringResource(Res.string.edit_profile_pricing_question),
+                fontSize = 12.sp,
+                color = secondaryText,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = surface,
+            border = BorderStroke(1.dp, border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(softSurface)
+                            .border(1.dp, border, CircleShape)
+                            .clickable(enabled = !state.isSaving && currentPrice > 0) {
+                                val next = (currentPrice - step).coerceAtLeast(0)
+                                onDraftChanged(state.draft.copy(pricingSummary = next.toString()))
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("−", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = text)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = currentPrice.toString(),
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = text
+                        )
+                        Text(
+                            text = stringResource(Res.string.edit_profile_pricing_unit),
+                            fontSize = 12.sp,
+                            color = secondaryText
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(softSurface)
+                            .border(1.dp, border, CircleShape)
+                            .clickable(enabled = !state.isSaving && currentPrice < maxPrice) {
+                                val next = (currentPrice + step).coerceAtMost(maxPrice)
+                                onDraftChanged(state.draft.copy(pricingSummary = next.toString()))
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = text)
+                    }
+                }
+
+                BasicTextField(
+                    value = state.draft.pricingSummary,
+                    onValueChange = { raw ->
+                        val sanitized = raw.filter(Char::isDigit).take(7)
+                        if (sanitized != state.draft.pricingSummary) {
+                            onDraftChanged(state.draft.copy(pricingSummary = sanitized))
+                        }
+                    },
+                    enabled = !state.isSaving,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = TextStyle(fontSize = 14.sp, color = text),
+                    cursorBrush = SolidColor(primary),
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { inner ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, border, RoundedCornerShape(10.dp))
+                                .background(softSurface)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            if (state.draft.pricingSummary.isEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.edit_profile_pricing_placeholder),
+                                    fontSize = 14.sp,
+                                    color = softTextGray
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(Res.string.edit_profile_pricing_hint),
+            fontSize = 12.sp,
+            color = secondaryText
+        )
+
+        state.fieldErrors["pricingSummary"]?.let { ProfileFieldError(it) }
         state.error?.let { ErrorText(stringResource(it.resource())) }
     }
 }
