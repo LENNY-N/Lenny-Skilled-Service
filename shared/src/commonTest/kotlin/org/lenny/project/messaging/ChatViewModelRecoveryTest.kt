@@ -4,6 +4,9 @@ import androidx.lifecycle.viewModelScope
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondOk
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -45,6 +49,57 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelRecoveryTest {
+
+    @Test
+    fun visiblePollingFetchesMissedMessagesWithoutDuplicatesAndStopsWhenCancelled() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = FakeChatMessagingRepository().apply { serverMessages += message("m1", "First", 10) }
+        val model = ChatViewModel(ChatLaunchArgs(conversationId = "conv-1"), repo, ProfileSession())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        try {
+            advanceUntilIdle()
+            val initialCalls = repo.loadMessagesCalls
+            val polling = launch { model.pollMessagesWhileVisible() }
+            runCurrent()
+            repo.serverMessages += message("m2", "Missed event", 20)
+            advanceTimeBy(1_999); runCurrent()
+            assertEquals(initialCalls, repo.loadMessagesCalls)
+            advanceTimeBy(1); runCurrent()
+            assertEquals(listOf("m1", "m2"), model.uiState.value.messages.map { it.id })
+            advanceTimeBy(2_000); runCurrent()
+            assertEquals(listOf("m1", "m2"), model.uiState.value.messages.map { it.id })
+            polling.cancel(); runCurrent()
+            val stoppedCalls = repo.loadMessagesCalls
+            advanceTimeBy(6_000); runCurrent()
+            assertEquals(stoppedCalls, repo.loadMessagesCalls)
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun pollingDoesNotOverlapASocketTriggeredFetch() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = FakeChatMessagingRepository()
+        val model = ChatViewModel(ChatLaunchArgs(conversationId = "conv-1"), repo, ProfileSession())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        try {
+            advanceUntilIdle()
+            repo.loadGate = CompletableDeferred()
+            repo.stream.emit(ChatStreamSignal.MessageCreated("conv-1", "m1")); runCurrent()
+            val busyCalls = repo.loadMessagesCalls
+            val polling = launch { model.pollMessagesWhileVisible() }
+            runCurrent(); advanceTimeBy(6_000); runCurrent()
+            assertEquals(busyCalls, repo.loadMessagesCalls)
+            polling.cancel(); repo.loadGate?.complete(Unit); advanceUntilIdle()
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
 
     @Test
     fun incomingMessageAndReconnectSyncWhileScreenRemainsOpen() = runTest {

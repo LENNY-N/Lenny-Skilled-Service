@@ -2,6 +2,9 @@ package org.lenny.project.messaging.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -531,6 +534,21 @@ class ChatViewModel(
         }
     }
 
+    // The screen owns this coroutine through repeatOnLifecycle; leaving/backgrounding cancels it.
+    suspend fun pollMessagesWhileVisible() {
+        while (currentCoroutineContext().isActive) {
+            delay(2_000)
+            val state = _uiState.value
+            val conversationId = state.conversationId ?: continue
+            if (state.isLoading || syncJob?.isActive == true || !syncMutex.tryLock()) continue
+            try {
+                syncLatestMessages(conversationId, scrollToBottom = false)
+            } finally {
+                syncMutex.unlock()
+            }
+        }
+    }
+
     private fun requestSync(conversationId: String) {
         val currentJob = syncJob
         if (currentJob?.isActive == true) {
@@ -548,7 +566,7 @@ class ChatViewModel(
         }
     }
 
-    private suspend fun syncLatestMessages(conversationId: String) {
+    private suspend fun syncLatestMessages(conversationId: String, scrollToBottom: Boolean = true) {
         when (val result = repository.loadMessages(conversationId, page = 0, size = PAGE_SIZE)) {
             is MessagingResult.Success -> {
                 val incoming = result.data.items.sortedBy { it.sentAt }.map(::toUi)
@@ -571,7 +589,7 @@ class ChatViewModel(
                     if (merged == state.messages) state else state.copy(messages = merged)
                 }
                 if (addedNew) {
-                    _effects.send(ChatEffect.ScrollToBottom)
+                    if (scrollToBottom) _effects.send(ChatEffect.ScrollToBottom)
                     markAsRead(conversationId)
                 }
             }
