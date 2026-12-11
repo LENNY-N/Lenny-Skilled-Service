@@ -13,6 +13,7 @@ import org.lenny.project.auth.data.remote.Service
 import org.lenny.project.profile.data.ProfileAccountRepositoryImpl
 import org.lenny.project.profile.data.ProviderProfileRepositoryImpl
 import org.lenny.project.profile.domain.*
+import org.lenny.project.setup.domain.model.ProviderEvidence
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import kotlin.test.*
 
@@ -174,6 +175,73 @@ class ProfileAccountApiTest {
             val session = ProfileSession()
             val repository = org.lenny.project.profile.data.CustomerProfileRepositoryImpl(Service(client, session), session)
             assertContentEquals(bytes, repository.getProfile().profilePhotoBytes)
+        } finally { client.close() }
+    }
+
+    @Test fun providerCvAndCertificateUpdatesUsePutVerificationDocumentsEndpoint() = runTest {
+        val requests = mutableListOf<Pair<HttpMethod, String>>()
+        val payloads = mutableListOf<String>()
+        val cvId = "00000000-0000-0000-0000-000000000010"
+        val certId = "00000000-0000-0000-0000-000000000011"
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+            requests += request.method to request.url.encodedPath
+            payloads += request.body.toByteArray().decodeToString()
+            respond(
+                """{"subjectUserId":"account","status":"APPROVED","submissions":[{"submittedAt":"2026-12-11T10:00:00Z","evidence":[{"id":"$cvId","originalFilename":"resume.pdf","type":"CV"},{"id":"$certId","originalFilename":"cert.png","type":"CERTIFICATE"}]}]}""",
+                headers = jsonHeaders
+            )
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val session = ProfileSession()
+            val repository = ProfileAccountRepositoryImpl(Service(client, session), session)
+            val cvUpdated = repository.submitEvidence(
+                role = ProfileRole.PROVIDER,
+                type = "cv",
+                fileName = "resume.pdf",
+                mimeType = "application/pdf",
+                bytes = "%PDF-1.4".encodeToByteArray()
+            )
+            assertEquals("APPROVED", cvUpdated.status)
+            assertEquals("resume.pdf", cvUpdated.cvDocument?.fileName)
+
+            val certsUpdated = repository.updateProviderDocuments(
+                listOf(
+                    ProviderEvidence("CERTIFICATE", "certificate-1", "cert.png", "image/png", byteArrayOf(1, 2, 3))
+                )
+            )
+            assertEquals(1, certsUpdated.certificates.size)
+            assertEquals(
+                listOf(
+                    HttpMethod.Put to "/api/v1/providers/me/verification/documents",
+                    HttpMethod.Put to "/api/v1/providers/me/verification/documents"
+                ),
+                requests
+            )
+            assertTrue(payloads[0].contains(""""type":"CV""""))
+            assertTrue(payloads[1].contains(""""type":"CERTIFICATE""""))
+        } finally { client.close() }
+    }
+
+    @Test fun providerVerificationDocumentsUpdateThrows409WhenPendingOrUnreviewed() = runTest {
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Put, request.method)
+            assertEquals("/api/v1/providers/me/verification/documents", request.url.encodedPath)
+            respond("{}", HttpStatusCode.Conflict, jsonHeaders)
+        }) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        try {
+            val session = ProfileSession()
+            val repository = ProfileAccountRepositoryImpl(Service(client, session), session)
+            val error = assertFailsWith<ProfileRequestException> {
+                repository.submitEvidence(
+                    role = ProfileRole.PROVIDER,
+                    type = "CV",
+                    fileName = "resume.pdf",
+                    mimeType = "application/pdf",
+                    bytes = "%PDF-1.4".encodeToByteArray()
+                )
+            }
+            assertEquals(409, error.status)
         } finally { client.close() }
     }
 

@@ -249,20 +249,29 @@ class Service(
     suspend fun submitProviderVerification(evidence: List<ProviderEvidence>): HttpResponse =
         httpClient.post(Routes.PROVIDER_VERIFICATION_SUBMISSIONS) {
             requireSession()
-            setBody(MultiPartFormDataContent(formData {
-                append("metadata", Json.encodeToString(VerificationSubmissionRequest(
-                    evidence.map { org.lenny.project.setup.data.dto.EvidenceDescriptorRequest(it.type, it.identifier) }
-                )), Headers.build {
-                    append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                })
-                evidence.forEach { file ->
-                    append("files", file.bytes, Headers.build {
-                        append(HttpHeaders.ContentType, file.mimeType)
-                        append(HttpHeaders.ContentDisposition, "filename=\"${file.fileName}\"")
-                    })
-                }
-            }))
+            setBody(providerVerificationMultipartContent(evidence))
         }
+
+    suspend fun updateProviderVerificationDocuments(evidence: List<ProviderEvidence>): HttpResponse =
+        httpClient.put(Routes.PROVIDER_VERIFICATION_DOCUMENTS) {
+            requireSession()
+            setBody(providerVerificationMultipartContent(evidence))
+        }
+
+    private fun providerVerificationMultipartContent(evidence: List<ProviderEvidence>) =
+        MultiPartFormDataContent(formData {
+            append("metadata", Json.encodeToString(VerificationSubmissionRequest(
+                evidence.map { org.lenny.project.setup.data.dto.EvidenceDescriptorRequest(it.type, it.identifier) }
+            )), Headers.build {
+                append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            })
+            evidence.forEach { file ->
+                append("files", file.bytes, Headers.build {
+                    append(HttpHeaders.ContentType, file.mimeType)
+                    append(HttpHeaders.ContentDisposition, "filename=\"${file.fileName}\"")
+                })
+            }
+        })
 
     suspend fun getCategories(): HttpResponse = httpClient.get(Routes.CATEGORIES)
 

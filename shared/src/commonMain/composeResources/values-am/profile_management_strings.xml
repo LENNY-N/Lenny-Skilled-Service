@@ -13,6 +13,7 @@
     <string name="profile_invalid_contact">አስፈላጊ የግንኙነት ወይም የቋንቋ መረጃ ጎድሏል። ማህደርዎን እንደገና ይጫኑ።</string>
     <string name="profile_invalid_schedule">HH:mm ወይም HH:mm:ss ይጠቀሙ። መጀመሪያው ከመጨረሻው በፊት ይሁን፣ ሰዓቶችም አይደራረቡ። ቢያንስ አንድ የሰዓት ክልል ያስፈልጋል።</string>
     <string name="profile_invalid_document">እስከ5 MB የሆነ PDF፣ JPG ወይም PNG ይምረጡና የሰነድ ዓይነት ያስገቡ።</string>
+    <string name="profile_verification_documents_locked">CV እና የምስክር ወረቀቶች ማረጋገጫዎ ከተገመገመ በኋላ ብቻ ሊዘምኑ ይችላሉ።</string>
     <string name="profile_unavailable">ይህ ተግባር በአሁኑ ጊዜ አይገኝም።</string>
     <string name="profile_saved">ለውጦች ተቀምጠዋል።</string>
     <string name="profile_retry">እንደገና ይሞክሩ</string>

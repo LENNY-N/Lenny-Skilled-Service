@@ -421,7 +421,13 @@ internal class ProfileAccountRepositoryImpl(
         require(type.trim().length in 2..100 && bytes.size in 1..5 * 1024 * 1024)
         require(mimeType in setOf("application/pdf", "image/jpeg", "image/png"))
         val normalizedType = type.trim()
-        val identifier = if (normalizedType.uppercase() in setOf("NATIONAL_ID", "PASSPORT", "KEBELE_ID", "IDENTITY-FRONT")) {
+        val upperType = normalizedType.uppercase()
+        if (role == ProfileRole.PROVIDER && upperType in PROVIDER_UPDATABLE_DOCUMENT_TYPES) {
+            return updateProviderDocuments(
+                listOf(ProviderEvidence(upperType, upperType.lowercase(), fileName, mimeType, bytes))
+            )
+        }
+        val identifier = if (upperType in setOf("NATIONAL_ID", "PASSPORT", "KEBELE_ID", "IDENTITY-FRONT")) {
             "identity-front"
         } else {
             normalizedType.lowercase()
@@ -435,6 +441,28 @@ internal class ProfileAccountRepositoryImpl(
         val result = response.checked().body<ProfileVerificationDto>().domain()
         check(result.evidence.isNotEmpty()) { "Missing evidence confirmation" }
         return result
+    }
+
+    override suspend fun updateProviderDocuments(documents: List<ProviderEvidence>): ProfileVerification {
+        require(documents.size in 1..10)
+        val normalized = documents.mapIndexed { index, doc ->
+            val upperType = doc.type.trim().uppercase()
+            require(upperType in PROVIDER_UPDATABLE_DOCUMENT_TYPES)
+            require(doc.bytes.size in 1..5 * 1024 * 1024)
+            require(doc.mimeType in setOf("application/pdf", "image/jpeg", "image/png"))
+            val identifier = doc.identifier.trim().ifBlank { "${upperType.lowercase()}-${index + 1}" }
+            doc.copy(type = upperType, identifier = identifier)
+        }
+        val result = service.updateProviderVerificationDocuments(normalized)
+            .checked()
+            .body<ProfileVerificationDto>()
+            .domain()
+        check(result.evidence.isNotEmpty()) { "Missing evidence confirmation" }
+        return result
+    }
+
+    private companion object {
+        val PROVIDER_UPDATABLE_DOCUMENT_TYPES = setOf("CV", "CERTIFICATE", "QUALIFICATION")
     }
 
     override suspend fun downloadEvidence(id: String): ByteArray {

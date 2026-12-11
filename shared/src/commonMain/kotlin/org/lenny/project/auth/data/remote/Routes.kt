@@ -17,6 +17,7 @@ object Routes {
     const val PROVIDER_CATEGORIES = "api/v1/providers/me/categories"
     const val PROVIDER_AVAILABILITY = "api/v1/providers/me/availability"
     const val PROVIDER_VERIFICATION_SUBMISSIONS = "api/v1/providers/me/verification/submissions"
+    const val PROVIDER_VERIFICATION_DOCUMENTS = "api/v1/providers/me/verification/documents"
     const val CATEGORIES = "api/v1/categories"
     const val DISTRICTS = "api/v1/districts"
     const val CUSTOMER_VERIFICATION_SUBMISSIONS =

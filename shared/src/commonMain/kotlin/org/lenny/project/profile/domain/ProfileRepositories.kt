@@ -5,6 +5,7 @@ import org.lenny.project.auth.domain.model.AccountRole
 import org.lenny.project.providers.domain.repository.ProviderReviewsPage
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
+import org.lenny.project.setup.domain.model.ProviderEvidence
 import org.lenny.project.setup.domain.model.ProviderPreviousWork
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import org.lenny.project.setup.domain.model.ProviderSetupCategory
@@ -79,6 +80,10 @@ interface ProfileAccountRepository {
     suspend fun savePreferences(preferences: ProfilePreferences): ProfilePreferences
     suspend fun getVerification(role: ProfileRole): ProfileVerification
     suspend fun submitEvidence(role: ProfileRole, type: String, fileName: String, mimeType: String, bytes: ByteArray): ProfileVerification
+    suspend fun updateProviderDocuments(documents: List<ProviderEvidence>): ProfileVerification {
+        val first = documents.firstOrNull() ?: throw IllegalArgumentException("At least one document is required")
+        return submitEvidence(ProfileRole.PROVIDER, first.type, first.fileName, first.mimeType, first.bytes)
+    }
     suspend fun downloadEvidence(id: String): ByteArray
     suspend fun getCategories(): List<ProviderSetupCategory>
     suspend fun getSelectedCategories(): Set<String>

@@ -12,6 +12,7 @@
     <string name="profile_invalid_contact">Required contact or language information is missing. Reload your profile.</string>
     <string name="profile_invalid_schedule">Use HH:mm or HH:mm:ss, with start before end and no overlapping ranges. Availability requires at least one range.</string>
     <string name="profile_invalid_document">Choose a PDF, JPG, or PNG up to 5 MB and enter a document type.</string>
+    <string name="profile_verification_documents_locked">CV and certificates can only be updated after your verification has been reviewed.</string>
     <string name="profile_unavailable">This action is currently unavailable.</string>
     <string name="profile_saved">Changes saved.</string>
     <string name="profile_retry">Retry</string>

@@ -8,7 +8,7 @@ import org.lenny.project.profile.domain.ProfileSaveUnconfirmedException
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 
-enum class ProfileError { LOAD_FAILED, SAVE_FAILED, SAVE_TIMEOUT, MISSING_PROFILE, INVALID_NAME, INVALID_AREA, INVALID_BIO, INVALID_YEARS, INVALID_PRICING, INVALID_SKILLS, INVALID_CONTACT, INVALID_SCHEDULE, INVALID_DOCUMENT, UNAVAILABLE, DELETE_FAILED }
+enum class ProfileError { LOAD_FAILED, SAVE_FAILED, SAVE_TIMEOUT, MISSING_PROFILE, INVALID_NAME, INVALID_AREA, INVALID_BIO, INVALID_YEARS, INVALID_PRICING, INVALID_SKILLS, INVALID_CONTACT, INVALID_SCHEDULE, INVALID_DOCUMENT, VERIFICATION_DOCUMENTS_LOCKED, UNAVAILABLE, DELETE_FAILED }
 
 internal fun Throwable.profileError(saving: Boolean = false, missingProfile: Boolean = true) = when {
     this is ProfileSaveUnconfirmedException -> ProfileError.SAVE_TIMEOUT

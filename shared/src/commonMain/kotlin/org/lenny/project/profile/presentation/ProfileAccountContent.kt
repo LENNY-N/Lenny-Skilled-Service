@@ -63,6 +63,7 @@ internal fun ProfileError.resource(): StringResource = when (this) {
     ProfileError.INVALID_CONTACT -> Res.string.profile_invalid_contact
     ProfileError.INVALID_SCHEDULE -> Res.string.profile_invalid_schedule
     ProfileError.INVALID_DOCUMENT -> Res.string.profile_invalid_document
+    ProfileError.VERIFICATION_DOCUMENTS_LOCKED -> Res.string.profile_verification_documents_locked
     ProfileError.UNAVAILABLE -> Res.string.profile_unavailable
     ProfileError.DELETE_FAILED -> Res.string.profile_delete_account_failed
 }

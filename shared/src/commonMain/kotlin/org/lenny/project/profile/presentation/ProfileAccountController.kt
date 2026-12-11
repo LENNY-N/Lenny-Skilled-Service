@@ -248,12 +248,58 @@ class ProfileAccountController(
                     Triple(compressed.bytes, compressed.fileName, compressed.mimeType)
                 }
                 require(bytes.size in 1..5 * 1024 * 1024)
-                val saved = repository.submitEvidence(role, event.type, fileName, finalMimeType, bytes)
+                val upperType = event.type.trim().uppercase()
+                val saved = if (role == ProfileRole.PROVIDER && upperType in setOf("CV", "CERTIFICATE", "QUALIFICATION")) {
+                    val docs = if (upperType in setOf("CERTIFICATE", "QUALIFICATION")) {
+                        val existing = current.original?.certificates.orEmpty()
+                        require(existing.size < 10)
+                        val preserved = existing.mapIndexed { idx, cert ->
+                            val certBytes = repository.downloadEvidence(cert.id)
+                            val certExt = cert.fileName.substringAfterLast('.', "").lowercase()
+                            val certMime = when (certExt) {
+                                "png" -> "image/png"
+                                "jpg", "jpeg" -> "image/jpeg"
+                                else -> "application/pdf"
+                            }
+                            ProviderEvidence(
+                                type = upperType,
+                                identifier = "${upperType.lowercase()}-${idx + 1}",
+                                fileName = cert.fileName,
+                                mimeType = certMime,
+                                bytes = certBytes
+                            )
+                        }
+                        preserved + ProviderEvidence(
+                            type = upperType,
+                            identifier = "${upperType.lowercase()}-${preserved.size + 1}",
+                            fileName = fileName,
+                            mimeType = finalMimeType,
+                            bytes = bytes
+                        )
+                    } else {
+                        listOf(
+                            ProviderEvidence(
+                                type = upperType,
+                                identifier = upperType.lowercase(),
+                                fileName = fileName,
+                                mimeType = finalMimeType,
+                                bytes = bytes
+                            )
+                        )
+                    }
+                    repository.updateProviderDocuments(docs)
+                } else {
+                    repository.submitEvidence(role, event.type, fileName, finalMimeType, bytes)
+                }
                 state.update { it.copy(verification = ProfileSection(saved, saved, isLoading = false)) }
                 effectChannel.send(ProfileAccountEffect.Saved)
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) { state.update { it.copy(verification = it.verification.copy(isSaving = false,
-                error = if (e is IllegalArgumentException) ProfileError.INVALID_DOCUMENT else e.profileError(saving = true, missingProfile = false))) } }
+                error = when {
+                    e is IllegalArgumentException -> ProfileError.INVALID_DOCUMENT
+                    e is ProfileRequestException && e.status == 409 -> ProfileError.VERIFICATION_DOCUMENTS_LOCKED
+                    else -> e.profileError(saving = true, missingProfile = false)
+                })) } }
         }
     }
 
