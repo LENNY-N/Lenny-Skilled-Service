@@ -126,6 +126,8 @@ data class BookingSession(
             "CANCELLED", "CANCELED" -> "Cancelled"
             "SCHEDULED" -> "Scheduled"
             "CONFIRMED" -> "Confirmed"
+            "COMPLETION_PENDING" -> "Waiting for confirmation"
+            "UNDER_REVIEW" -> "Under review"
             else -> status.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
         }
 }
@@ -173,11 +175,12 @@ data class CustomerBooking(
         }
 
     val isWaitingForConfirmation: Boolean
-        get() = status.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW")
+        get() = status.uppercase() == "COMPLETION_PENDING"
 
     val statusOptionLabel: String
         get() = when (status.uppercase()) {
-            "COMPLETION_PENDING", "UNDER_REVIEW" -> "Waiting for confirmation"
+            "COMPLETION_PENDING" -> "Waiting for confirmation"
+            "UNDER_REVIEW" -> "Under review"
             "CANCELLED", "CANCELED" -> "Cancelled"
             else -> when (jobStatus) {
                 JobStatus.CONFIRMED -> "Confirmed"

@@ -482,7 +482,8 @@ internal fun requestStatus(job: JobRequest, role: JobsRole, isBlocked: Boolean =
         }
         job.status in setOf("CANCELLED", "CANCELED") -> Res.string.marketplace_status_cancelled
         job.status == "COMPLETED" -> Res.string.provider_job_completed
-        job.status.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW") -> Res.string.jobs_waiting_for_confirmation
+        job.status.uppercase() == "COMPLETION_PENDING" -> Res.string.jobs_waiting_for_confirmation
+        job.status.uppercase() == "UNDER_REVIEW" -> Res.string.jobs_under_review
         job.bookingId != null && job.status == "CONFIRMED" -> Res.string.provider_job_confirmed
         job.bookingId != null && job.status == "IN_PROGRESS" -> Res.string.provider_job_in_progress
         job.bookingId != null -> Res.string.provider_jobs_active

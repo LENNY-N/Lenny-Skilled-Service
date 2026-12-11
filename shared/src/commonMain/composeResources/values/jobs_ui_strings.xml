@@ -105,6 +105,9 @@
     <string name="jobs_review_not_completed">Feedback can only be submitted after the booking is completed.</string>
     <string name="jobs_waiting_for_confirmation">Waiting for confirmation</string>
     <string name="jobs_waiting_confirmation_info">Provider has reported the work complete. Please confirm completion.</string>
+    <string name="jobs_waiting_confirmation_provider_info">You have reported the work complete. Waiting for the customer to confirm completion.</string>
+    <string name="jobs_under_review">Under review</string>
+    <string name="jobs_under_review_info">This booking is currently under review by our support team. Actions are temporarily disabled.</string>
     <string name="jobs_start_work">Start Work</string>
     <string name="jobs_report_work_complete">Report Work Complete</string>
     <string name="jobs_confirm_completion">Confirm Completion</string>

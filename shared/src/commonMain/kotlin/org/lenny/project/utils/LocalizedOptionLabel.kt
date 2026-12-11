@@ -30,6 +30,7 @@ import lenny.shared.generated.resources.home_confirmed
 import lenny.shared.generated.resources.home_in_progress
 import lenny.shared.generated.resources.home_scheduled
 import lenny.shared.generated.resources.home_tab_jobs
+import lenny.shared.generated.resources.jobs_under_review
 import lenny.shared.generated.resources.jobs_waiting_for_confirmation
 import lenny.shared.generated.resources.marketplace_status_cancelled
 import lenny.shared.generated.resources.options_10_years
@@ -122,6 +123,7 @@ fun localizedOptionLabel(value: String): String {
         "In Progress" -> Res.string.home_in_progress
         "Completed" -> Res.string.home_completed
         "Waiting for confirmation" -> Res.string.jobs_waiting_for_confirmation
+        "Under review" -> Res.string.jobs_under_review
         "Cancelled" -> Res.string.marketplace_status_cancelled
         "Monday" -> Res.string.provider_setup_monday
         "Tuesday" -> Res.string.provider_setup_tuesday

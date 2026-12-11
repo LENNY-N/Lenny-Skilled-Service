@@ -199,9 +199,15 @@ fun CustomerBookingDetailsContent(
             val canConfirm = data.availableActions.any { it.kind == BookingActionKind.CONFIRM_COMPLETION }
             val isTerminal = displayJob.status == JobStatus.COMPLETED ||
                 data.rawStatus.uppercase() in setOf("CANCELLED", "CANCELED")
-            val canCancel = !isTerminal || data.availableActions.any { it.kind == BookingActionKind.CANCEL }
-            val isWaitingForConfirmation = data.rawStatus.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW")
-            val statusLabelOverride = if (isWaitingForConfirmation || data.rawStatus.uppercase() in setOf("CANCELLED", "CANCELED")) {
+            val isWaitingForConfirmation = data.rawStatus.uppercase() == "COMPLETION_PENDING"
+            val isUnderReview = data.rawStatus.uppercase() == "UNDER_REVIEW"
+            val hasCancelAction = data.availableActions.any { it.kind == BookingActionKind.CANCEL }
+            val canCancel = if (data.availableActions.isNotEmpty()) {
+                hasCancelAction
+            } else {
+                !isTerminal && !isWaitingForConfirmation && !isUnderReview
+            }
+            val statusLabelOverride = if (isWaitingForConfirmation || isUnderReview || data.rawStatus.uppercase() in setOf("CANCELLED", "CANCELED")) {
                 localizedOptionLabel(data.statusLabel)
             } else null
 
@@ -229,6 +235,7 @@ fun CustomerBookingDetailsContent(
                     durationLabel = data.durationLabel,
                     statusLabelOverride = statusLabelOverride,
                     isWaitingForConfirmation = isWaitingForConfirmation,
+                    isUnderReview = isUnderReview,
                     onCustomerClick = data.activeJob.provider.id.takeIf { it.isNotBlank() }?.let { id ->
                         { onProviderProfile(id) }
                     },

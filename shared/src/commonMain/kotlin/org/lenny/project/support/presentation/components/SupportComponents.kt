@@ -40,7 +40,8 @@ fun supportBookingStatusLabel(status: String): String = when (status.trim().uppe
     "CONFIRMED" -> stringResource(Res.string.home_confirmed)
     "SCHEDULED" -> stringResource(Res.string.home_scheduled)
     "IN_PROGRESS", "STARTED" -> stringResource(Res.string.home_in_progress)
-    "COMPLETION_PENDING", "UNDER_REVIEW" -> stringResource(Res.string.jobs_waiting_for_confirmation)
+    "COMPLETION_PENDING" -> stringResource(Res.string.jobs_waiting_for_confirmation)
+    "UNDER_REVIEW" -> stringResource(Res.string.jobs_under_review)
     else -> stringResource(Res.string.support_booking_status_unavailable)
 }
 

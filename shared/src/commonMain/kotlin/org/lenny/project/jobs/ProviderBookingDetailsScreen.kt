@@ -56,6 +56,7 @@ import lenny.shared.generated.resources.jobs_rate_customer
 import lenny.shared.generated.resources.jobs_rate_customer_subtitle
 import lenny.shared.generated.resources.jobs_report_work_complete
 import lenny.shared.generated.resources.jobs_start_work
+import lenny.shared.generated.resources.jobs_under_review
 import lenny.shared.generated.resources.jobs_waiting_for_confirmation
 import lenny.shared.generated.resources.location_address_unavailable
 import lenny.shared.generated.resources.location_pin_selected
@@ -197,11 +198,18 @@ fun ProviderBookingDetailsScreen(
             val cancelAction = job.availableActions.firstOrNull { it.kind == BookingActionKind.CANCEL }
             val isTerminal = activeJob.status == JobStatus.COMPLETED ||
                 job.status.uppercase() in setOf("CANCELLED", "CANCELED")
-            val canCancel = !isTerminal || cancelAction != null
-            val isWaitingForConfirmation = job.status.uppercase() in setOf("COMPLETION_PENDING", "UNDER_REVIEW")
-            val statusLabelOverride = if (isWaitingForConfirmation) {
-                stringResource(Res.string.jobs_waiting_for_confirmation)
-            } else null
+            val isWaitingForConfirmation = job.status.uppercase() == "COMPLETION_PENDING"
+            val isUnderReview = job.status.uppercase() == "UNDER_REVIEW"
+            val canCancel = if (job.availableActions.isNotEmpty()) {
+                cancelAction != null
+            } else {
+                !isTerminal && !isWaitingForConfirmation && !isUnderReview
+            }
+            val statusLabelOverride = when {
+                isWaitingForConfirmation -> stringResource(Res.string.jobs_waiting_for_confirmation)
+                isUnderReview -> stringResource(Res.string.jobs_under_review)
+                else -> null
+            }
 
             if (showCancelDialog) {
                 AlertDialog(
@@ -315,6 +323,7 @@ fun ProviderBookingDetailsScreen(
                     agreedPriceText = requestBudget(job),
                     statusLabelOverride = statusLabelOverride,
                     isWaitingForConfirmation = isWaitingForConfirmation,
+                    isUnderReview = isUnderReview,
                     avatarContent = { CustomerAvatar(customerState, customerName, 50.dp) },
                     customerSubtitle = customerSubtitle,
                     onCustomerClick = { onCustomerProfile(job.id, job.invitationId) },

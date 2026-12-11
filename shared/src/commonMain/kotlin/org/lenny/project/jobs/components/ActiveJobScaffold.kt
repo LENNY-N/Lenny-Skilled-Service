@@ -36,7 +36,9 @@ import lenny.shared.generated.resources.jobs_cancel_job
 import lenny.shared.generated.resources.jobs_mark_completed
 import lenny.shared.generated.resources.jobs_report_issue
 import lenny.shared.generated.resources.jobs_view_full_info
+import lenny.shared.generated.resources.jobs_under_review_info
 import lenny.shared.generated.resources.jobs_waiting_confirmation_info
+import lenny.shared.generated.resources.jobs_waiting_confirmation_provider_info
 import lenny.shared.generated.resources.jobs_provider_value_will_confirm_schedule_arrival
 import lenny.shared.generated.resources.jobs_scope_materials
 import lenny.shared.generated.resources.jobs_service_is_currently_in_progress
@@ -127,6 +129,7 @@ fun ActiveJobScaffold(
     onReportClick: (() -> Unit)? = null,
     statusLabelOverride: String? = null,
     isWaitingForConfirmation: Boolean = false,
+    isUnderReview: Boolean = false,
     bottomBarContent: (@Composable () -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
@@ -241,7 +244,8 @@ fun ActiveJobScaffold(
                     status = job.status,
                     isCustomer = isCustomer,
                     providerName = job.provider.name,
-                    isWaitingForConfirmation = isWaitingForConfirmation
+                    isWaitingForConfirmation = isWaitingForConfirmation,
+                    isUnderReview = isUnderReview
                 )
             }
 
@@ -533,7 +537,8 @@ private fun ActiveJobProgressCard(
     status: JobStatus,
     isCustomer: Boolean,
     providerName: String,
-    isWaitingForConfirmation: Boolean = false
+    isWaitingForConfirmation: Boolean = false,
+    isUnderReview: Boolean = false
 ) {
     val labels = listOf(
         stringResource(Res.string.home_confirmed),
@@ -642,8 +647,14 @@ private fun ActiveJobProgressCard(
             )
 
             val statusMessage = when {
+                isUnderReview ->
+                    stringResource(Res.string.jobs_under_review_info)
+
                 isWaitingForConfirmation ->
-                    stringResource(Res.string.jobs_waiting_confirmation_info)
+                    if (isCustomer)
+                        stringResource(Res.string.jobs_waiting_confirmation_info)
+                    else
+                        stringResource(Res.string.jobs_waiting_confirmation_provider_info)
 
                 status == JobStatus.CONFIRMED ->
                     if (isCustomer)
