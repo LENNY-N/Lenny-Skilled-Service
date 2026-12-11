@@ -123,7 +123,8 @@ fun LoginScreen(
         )
 
         val failureMessage = when (state.failure) {
-            LoginResult.Failure.INVALID_CREDENTIALS -> Res.string.login_invalid_credentials
+            LoginResult.Failure.INVALID_CREDENTIALS,
+            LoginResult.Failure.ACCOUNT_NOT_FOUND -> Res.string.login_invalid_credentials
             LoginResult.Failure.INVALID_INPUT -> Res.string.login_invalid_input
             LoginResult.Failure.CONTACT_ALREADY_REGISTERED -> Res.string.phone_already_registered
             LoginResult.Failure.NETWORK_FAILURE -> Res.string.login_network_error

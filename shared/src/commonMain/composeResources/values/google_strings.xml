@@ -5,6 +5,7 @@
     <string name="google_no_account">No Google account is available. Add an account and try again.</string>
     <string name="google_missing_token">Google did not return a sign-in token. Please try again.</string>
     <string name="google_network_error">Unable to connect to Lenny. Check your connection and try again.</string>
+    <string name="google_account_not_found">No account was found for this Google account. Please sign up.</string>
     <string name="google_account_exists_with_email">An account with this email already exists. Please sign in with your email and password.</string>
     <string name="google_backend_error">Lenny could not authenticate your Google account. Please try again or contact support.</string>
     <string name="google_sdk_error">Google Sign-In could not be completed. Please try again.</string>

@@ -164,7 +164,15 @@ internal class AuthRepositoryImpl(
                     response.status == HttpStatusCode.Conflict ->
                         LoginResult.Failure.CONTACT_ALREADY_REGISTERED
 
-                    response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.NotFound ->
+                    response.status == HttpStatusCode.NotFound ||
+                        problem?.code in setOf(
+                            "auth.account_not_found",
+                            "auth.user_not_found",
+                            "auth.role_required"
+                        ) ->
+                        LoginResult.Failure.ACCOUNT_NOT_FOUND
+
+                    response.status == HttpStatusCode.Unauthorized ->
                         LoginResult.Failure.INVALID_CREDENTIALS
 
                     response.status == HttpStatusCode.BadRequest && problem?.code == "request.validation_failed" ->

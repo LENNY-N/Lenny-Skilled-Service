@@ -110,6 +110,7 @@ fun AuthMethodScreen(
                     GoogleSignInError.NO_ACCOUNT -> Res.string.google_no_account
                     GoogleSignInError.MISSING_TOKEN -> Res.string.google_missing_token
                     GoogleSignInError.NETWORK -> Res.string.google_network_error
+                    GoogleSignInError.ACCOUNT_NOT_FOUND -> Res.string.google_account_not_found
                     GoogleSignInError.ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL ->
                         Res.string.google_account_exists_with_email
                     GoogleSignInError.BACKEND -> Res.string.google_backend_error

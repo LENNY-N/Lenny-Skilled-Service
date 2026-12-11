@@ -145,8 +145,21 @@ class GoogleAuthTest {
             )
         }) { install(ContentNegotiation) { json() } }
         val repo = AuthRepositoryImpl(Service(client, session), session)
-        val loginVm = LoginViewModel(repo)
-        val signUpVm = SignUpViewModel(repo)
+        val fakeRepo = object : AuthRepository {
+            override suspend fun loginWithGoogle(idToken: String, requestedRole: AccountRole?): LoginResult =
+                LoginResult.Failure.CONTACT_ALREADY_REGISTERED
+            override suspend fun login(email: String, password: String): LoginResult = error("unused")
+            override suspend fun signUpCustomer(email: String, password: String): SignUpResult = error("unused")
+            override suspend fun signUpServiceProvider(email: String, password: String): SignUpResult = error("unused")
+            override suspend fun restoreSession(): User? = null
+            override suspend fun requestPhoneCode(phone: String, isSignUp: Boolean, requestedRole: AccountRole?): PhoneCodeResult = error("unused")
+            override suspend fun verifyPhoneCode(challengeId: String, code: String): PhoneVerificationResult = error("unused")
+            override suspend fun registerWithVerifiedPhone(verificationToken: String, role: AccountRole): LoginResult = error("unused")
+            override suspend fun loginWithVerifiedPhone(verificationToken: String): LoginResult = error("unused")
+            override suspend fun authenticateWithPhone(challengeId: String, code: String): PhoneAuthenticationResult = error("unused")
+        }
+        val loginVm = LoginViewModel(fakeRepo)
+        val signUpVm = SignUpViewModel(fakeRepo)
         try {
             assertEquals(LoginResult.Failure.CONTACT_ALREADY_REGISTERED, repo.loginWithGoogle("google-token", null))
 
@@ -162,6 +175,42 @@ class GoogleAuthTest {
         } finally {
             loginVm.viewModelScope.cancel()
             signUpVm.viewModelScope.cancel()
+            Dispatchers.resetMain()
+            client.close()
+        }
+    }
+
+    @Test fun notFoundMapsToAccountNotFoundAndUnauthorizedMapsToBackend() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val session = SessionManagerImpl(GoogleMemoryStorage())
+        var nextStatus = HttpStatusCode.NotFound
+        var nextCode = "auth.account_not_found"
+        val client = HttpClient(MockEngine {
+            respond(
+                """{"code":"$nextCode","detail":"Error"}""",
+                nextStatus,
+                headersOf(HttpHeaders.ContentType, "application/json")
+            )
+        }) { install(ContentNegotiation) { json() } }
+        val repo = AuthRepositoryImpl(Service(client, session), session)
+        val loginVm = LoginViewModel(repo)
+        try {
+            assertEquals(LoginResult.Failure.ACCOUNT_NOT_FOUND, repo.loginWithGoogle("google-token", null))
+
+            assertTrue(loginVm.beginGoogleSignIn())
+            loginVm.loginWithGoogle("google-token")
+            advanceUntilIdle()
+            assertEquals(GoogleSignInError.ACCOUNT_NOT_FOUND, loginVm.state.value.googleError)
+
+            nextStatus = HttpStatusCode.Unauthorized
+            nextCode = "auth.invalid_credentials"
+            assertEquals(LoginResult.Failure.INVALID_CREDENTIALS, repo.loginWithGoogle("google-token", null))
+            assertTrue(loginVm.beginGoogleSignIn())
+            loginVm.loginWithGoogle("google-token")
+            advanceUntilIdle()
+            assertEquals(GoogleSignInError.BACKEND, loginVm.state.value.googleError)
+        } finally {
+            loginVm.viewModelScope.cancel()
             Dispatchers.resetMain()
             client.close()
         }

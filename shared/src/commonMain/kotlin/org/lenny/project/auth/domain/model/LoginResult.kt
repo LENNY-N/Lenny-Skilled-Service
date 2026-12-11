@@ -6,6 +6,7 @@ sealed interface LoginResult {
     enum class Failure : LoginResult {
         INVALID_INPUT,
         INVALID_CREDENTIALS,
+        ACCOUNT_NOT_FOUND,
         CONTACT_ALREADY_REGISTERED,
         NETWORK_FAILURE,
         UNEXPECTED_ERROR
