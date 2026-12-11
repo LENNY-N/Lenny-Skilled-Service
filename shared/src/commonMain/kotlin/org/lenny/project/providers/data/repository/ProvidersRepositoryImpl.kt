@@ -25,6 +25,7 @@ import org.lenny.project.providers.data.dto.PageResponsePublicProviderResponse
 import org.lenny.project.providers.data.dto.ProviderReviewResponse
 import org.lenny.project.providers.data.dto.PublicProviderResponse
 import org.lenny.project.providers.domain.repository.ProviderNotFoundException
+import org.lenny.project.providers.domain.repository.ProviderReviewsPage
 import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.utils.formatIsoDateForDisplay
 import org.lenny.project.utils.parseIsoTimestampOrNull
@@ -78,13 +79,19 @@ internal class ProvidersRepositoryImpl(
         providerId: String,
         page: Int,
         size: Int
-    ): Result<List<ProviderReview>> = try {
+    ): Result<List<ProviderReview>> = getProviderReviewsPage(providerId, page, size).map { it.items }
+
+    override suspend fun getProviderReviewsPage(
+        providerId: String,
+        page: Int,
+        size: Int
+    ): Result<ProviderReviewsPage> = try {
         val response = service.getProviderReviews(providerId, page, size)
         if (!response.status.isSuccess()) {
             throw IllegalStateException("Failed to get provider reviews: ${response.status}")
         }
         val element = response.body<JsonElement>()
-        Result.success(decodeReviewsPage(element, response.call.request.url))
+        Result.success(decodeReviewsPageMetadata(element, response.call.request.url, page))
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
@@ -213,13 +220,33 @@ internal fun protectedPhotoPath(base: Url, urlString: String?): String? =
 
 private val reviewJson = Json { ignoreUnknownKeys = true }
 
-internal fun decodeReviewsPage(element: JsonElement, base: Url): List<ProviderReview> {
-    val items = if (element is JsonArray) {
-        reviewJson.decodeFromJsonElement<List<ProviderReviewResponse>>(element)
+internal fun decodeReviewsPage(element: JsonElement, base: Url): List<ProviderReview> =
+    decodeReviewsPageMetadata(element, base).items
+
+internal fun decodeReviewsPageMetadata(
+    element: JsonElement,
+    base: Url,
+    requestedPage: Int = 0
+): ProviderReviewsPage {
+    return if (element is JsonArray) {
+        val items = reviewJson.decodeFromJsonElement<List<ProviderReviewResponse>>(element)
+            .mapIndexed { index, dto -> dto.toDomain(index, base) }
+        ProviderReviewsPage(
+            items = items,
+            page = requestedPage,
+            totalItems = items.size.toLong(),
+            hasNext = false
+        )
     } else {
-        reviewJson.decodeFromJsonElement<PageResponseProviderReviewResponse>(element).items
+        val pageResponse = reviewJson.decodeFromJsonElement<PageResponseProviderReviewResponse>(element)
+        val items = pageResponse.items.mapIndexed { index, dto -> dto.toDomain(index, base) }
+        ProviderReviewsPage(
+            items = items,
+            page = pageResponse.page,
+            totalItems = pageResponse.totalItems.coerceAtLeast(items.size.toLong()),
+            hasNext = pageResponse.hasNext
+        )
     }
-    return items.mapIndexed { index, dto -> dto.toDomain(index, base) }
 }
 
 internal fun ProviderReviewResponse.toDomain(index: Int, base: Url): ProviderReview {

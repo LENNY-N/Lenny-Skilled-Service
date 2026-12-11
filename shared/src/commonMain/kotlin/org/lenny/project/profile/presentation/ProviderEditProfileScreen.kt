@@ -51,6 +51,8 @@ import lenny.shared.generated.resources.mail_icon
 import lenny.shared.generated.resources.main_location_icon
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.phone_icon
+import lenny.shared.generated.resources.providers_ratings_reviews
+import lenny.shared.generated.resources.review_icon
 import lenny.shared.generated.resources.time_icon
 import lenny.shared.generated.resources.work_icon
 import org.jetbrains.compose.resources.stringResource
@@ -83,6 +85,9 @@ fun ProviderEditProfileContent(
     avatar: Painter? = null,
     completedJobs: String? = null,
     rating: String? = null,
+    reviewsLabel: String? = null,
+    ratingsSummary: String? = null,
+    onRatingsReviewsClick: (() -> Unit)? = null,
     selectedCategorySummary: String? = null,
     selectedSkillsCount: Int = 0,
     cvFileName: String? = null,
@@ -114,7 +119,9 @@ fun ProviderEditProfileContent(
             rating = rating,
             isAvatarLoading = isAvatarLoading,
             roleLabel = stringResource(Res.string.edit_profile_role_provider),
-            isIdentityVerified = isIdentityVerified
+            isIdentityVerified = isIdentityVerified,
+            reviewsLabel = reviewsLabel,
+            onReviewsClick = onRatingsReviewsClick
         )
 
         Section(stringResource(Res.string.edit_profile_personal_information)) {
@@ -152,6 +159,15 @@ fun ProviderEditProfileContent(
             onSave = { onSave(draft) }
         )
         Section(stringResource(Res.string.edit_profile_additional_information)) {
+            if (onRatingsReviewsClick != null) {
+                ProfileNavigationRow(
+                    icon = Res.drawable.review_icon,
+                    title = stringResource(Res.string.providers_ratings_reviews),
+                    subtitle = ratingsSummary ?: notProvided,
+                    onClick = onRatingsReviewsClick
+                )
+                HorizontalDivider(color = profileBorder)
+            }
             ProfileNavigationRow(
                 icon = Res.drawable.work_icon,
                 title = stringResource(Res.string.edit_profile_service_categories),

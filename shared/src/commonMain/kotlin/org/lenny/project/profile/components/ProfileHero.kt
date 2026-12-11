@@ -60,7 +60,10 @@ internal fun ProfileHero(
     rating: String?,
     isAvatarLoading: Boolean = false,
     roleLabel: String? = null,
-    isIdentityVerified: Boolean = false
+    isIdentityVerified: Boolean = false,
+    completedJobsLabel: String? = null,
+    reviewsLabel: String? = null,
+    onReviewsClick: (() -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
@@ -152,14 +155,20 @@ internal fun ProfileHero(
                             fontSize = 13.sp
                         )
                         Text(
-                            stringResource(Res.string.edit_profile_jobs_done),
+                            completedJobsLabel ?: stringResource(Res.string.edit_profile_jobs_done),
                             color = profileSoftText,
                             fontSize = 9.sp
                         )
                     }
                     Box(Modifier.width(1.dp).height(27.dp).background(profileBorder))
                     Column(
-                        Modifier.weight(1f),
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(6.dp))
+                            .then(
+                                if (onReviewsClick != null) Modifier.clickable(onClick = onReviewsClick)
+                                else Modifier
+                            ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +185,7 @@ internal fun ProfileHero(
                             )
                         }
                         Text(
-                            stringResource(Res.string.edit_profile_reviews),
+                            reviewsLabel ?: stringResource(Res.string.edit_profile_reviews),
                             color = profileSoftText,
                             fontSize = 9.sp
                         )

@@ -2,6 +2,7 @@ package org.lenny.project.profile.presentation
 
 import io.github.vinceglb.filekit.PlatformFile
 import org.lenny.project.auth.core.preferences.ServiceArea
+import org.lenny.project.home.ProviderReview
 import org.lenny.project.profile.domain.ProfileRequestException
 import org.lenny.project.profile.domain.ProfileSaveUnconfirmedException
 import org.lenny.project.setup.domain.model.CustomerProfile
@@ -23,6 +24,7 @@ data class CustomerProfileUiState(
     val original: CustomerProfile? = null,
     val draft: CustomerProfileDraft = CustomerProfileDraft(),
     val districts: List<ServiceArea> = emptyList(),
+    val reputation: ProviderReputationUiState = ProviderReputationUiState(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingDetails: Boolean = false,
@@ -39,9 +41,24 @@ sealed interface CustomerProfileUiEvent {
     data object Retry : CustomerProfileUiEvent
     data object Refresh : CustomerProfileUiEvent
     data object Discard : CustomerProfileUiEvent
+    data object RetryReputation : CustomerProfileUiEvent
+    data object LoadMoreReviews : CustomerProfileUiEvent
 }
 
 internal fun CustomerProfile.draft() = CustomerProfileDraft(fullName.orEmpty(), phone.orEmpty(), email.orEmpty(), serviceArea?.name.orEmpty(), serviceArea?.id)
+
+data class ProviderReputationUiState(
+    val averageRating: Float? = null,
+    val reviewCount: Int = 0,
+    val completedBookings: Int? = null,
+    val reviews: List<ProviderReview> = emptyList(),
+    val ratingCounts: Map<Int, Int> = emptyMap(),
+    val isLoading: Boolean = false,
+    val isLoadingMoreReviews: Boolean = false,
+    val hasMoreReviews: Boolean = false,
+    val currentPage: Int = 0,
+    val failed: Boolean = false
+)
 
 data class ProviderProfileUiState(
     val original: ProviderProfessionalProfile? = null,
@@ -49,6 +66,7 @@ data class ProviderProfileUiState(
     val districts: List<ServiceArea> = emptyList(),
     val profilePhotoUrl: String? = null,
     val profilePhotoBytes: ByteArray? = null,
+    val reputation: ProviderReputationUiState = ProviderReputationUiState(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingDetails: Boolean = false,
@@ -72,6 +90,7 @@ data class ProviderProfileUiState(
             if (other.profilePhotoBytes == null) return false
             if (!profilePhotoBytes.contentEquals(other.profilePhotoBytes)) return false
         } else if (other.profilePhotoBytes != null) return false
+        if (reputation != other.reputation) return false
         if (isLoading != other.isLoading) return false
         if (isRefreshing != other.isRefreshing) return false
         if (isLoadingDetails != other.isLoadingDetails) return false
@@ -89,6 +108,7 @@ data class ProviderProfileUiState(
         result = 31 * result + districts.hashCode()
         result = 31 * result + (profilePhotoUrl?.hashCode() ?: 0)
         result = 31 * result + (profilePhotoBytes?.contentHashCode() ?: 0)
+        result = 31 * result + reputation.hashCode()
         result = 31 * result + isLoading.hashCode()
         result = 31 * result + isRefreshing.hashCode()
         result = 31 * result + isLoadingDetails.hashCode()
@@ -107,6 +127,8 @@ sealed interface ProviderProfileUiEvent {
     data object Retry : ProviderProfileUiEvent
     data object Refresh : ProviderProfileUiEvent
     data object Discard : ProviderProfileUiEvent
+    data object RetryReputation : ProviderProfileUiEvent
+    data object LoadMoreReviews : ProviderProfileUiEvent
     data class UploadPreviousWork(val title: String, val description: String, val file: PlatformFile) : ProviderProfileUiEvent
 }
 

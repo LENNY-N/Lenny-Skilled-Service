@@ -120,4 +120,13 @@
     <string name="edit_profile_portfolio_subtitle">Showcase your completed projects to potential customers.</string>
     <string name="edit_profile_project_photos">Project photos</string>
     <string name="edit_profile_add_photo">Add photo</string>
+    <string name="edit_profile_ratings_reviews_subtitle">View your accumulated rating, completed bookings, and customer reviews.</string>
+    <string name="edit_profile_completed_bookings">Completed Bookings</string>
+    <string name="edit_profile_received_reviews">Received Reviews</string>
+    <string name="edit_profile_ratings_summary_format">%1$s ★ · %2$s</string>
+    <string name="edit_profile_load_more_reviews">Load more reviews</string>
+    <string name="edit_profile_reputation_unavailable">Ratings and reviews could not be loaded right now.</string>
+    <string name="edit_profile_jobs_hired">Jobs Hired</string>
+    <string name="edit_profile_rating">Rating</string>
+    <string name="edit_profile_customer_ratings_reviews_subtitle">View your accumulated rating, jobs hired, and reviews from providers.</string>
 </resources>

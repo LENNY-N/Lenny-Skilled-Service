@@ -12,6 +12,7 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import org.lenny.project.auth.core.preferences.AppPreferences
 import org.lenny.project.auth.core.preferences.CustomerSetupDefaults
 import org.lenny.project.auth.core.preferences.CustomerSetupPreferences
@@ -30,6 +31,8 @@ import org.lenny.project.core.db.DistrictDao
 import org.lenny.project.core.db.DistrictEntity
 import org.lenny.project.language.domain.AppLanguagePreferences
 import org.lenny.project.profile.domain.*
+import org.lenny.project.providers.data.repository.decodeReviewsPageMetadata
+import org.lenny.project.providers.domain.repository.ProviderReviewsPage
 import org.lenny.project.setup.data.dto.*
 import org.lenny.project.setup.domain.model.*
 
@@ -59,6 +62,40 @@ internal class CustomerProfileRepositoryImpl(
     private val districtDao: DistrictDao? = null
 ) : CustomerProfileRepository {
     override suspend fun getDistricts(): List<ServiceArea> = loadDistricts(service, districtDao)
+
+    override suspend fun getCompletedBookingsCount(): Result<Int> = try {
+        val response = service.getCustomerBookings(page = 0, size = 1, status = "COMPLETED")
+        if (!response.status.isSuccess()) {
+            throw ProfileRequestException(response.status.value)
+        }
+        val page = response.body<CustomerBookingsCountPageDto>()
+        val count = page.totalItems
+            .coerceAtLeast(page.items.size.toLong())
+            .coerceIn(0L, Int.MAX_VALUE.toLong())
+            .toInt()
+        Result.success(count)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    override suspend fun getReceivedReviewsPage(
+        customerId: String,
+        page: Int,
+        size: Int
+    ): Result<ProviderReviewsPage> = try {
+        val response = service.getCustomerReviews(customerId, page, size)
+        if (!response.status.isSuccess()) {
+            throw ProfileRequestException(response.status.value)
+        }
+        val element = response.body<JsonElement>()
+        Result.success(decodeReviewsPageMetadata(element, response.call.request.url, page))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 
     override suspend fun getProfile(): CustomerProfile {
         val response = service.getCustomerProfile().checked()
@@ -313,6 +350,12 @@ internal class ProviderProfileRepositoryImpl(
         )
     }
 }
+
+@Serializable
+private data class CustomerBookingsCountPageDto(
+    val items: List<JsonElement> = emptyList(),
+    val totalItems: Long = 0
+)
 
 @Serializable
 internal data class ProfilePreferencesDto(

@@ -2,6 +2,7 @@ package org.lenny.project.profile.domain
 
 import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.auth.domain.model.AccountRole
+import org.lenny.project.providers.domain.repository.ProviderReviewsPage
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
 import org.lenny.project.setup.domain.model.ProviderPreviousWork
@@ -13,6 +14,12 @@ interface CustomerProfileRepository {
     suspend fun getProfile(): CustomerProfile
     suspend fun saveProfile(profile: CustomerProfileUpdate): CustomerProfile
     suspend fun getDistricts(): List<ServiceArea>
+    suspend fun getCompletedBookingsCount(): Result<Int> = Result.success(0)
+    suspend fun getReceivedReviewsPage(
+        customerId: String,
+        page: Int = 0,
+        size: Int = 20
+    ): Result<ProviderReviewsPage> = Result.success(ProviderReviewsPage())
 }
 
 interface ProviderProfileRepository {

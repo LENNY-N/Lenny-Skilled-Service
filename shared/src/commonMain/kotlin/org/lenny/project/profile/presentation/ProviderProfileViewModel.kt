@@ -7,22 +7,31 @@ import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.home.ProviderReview
 import org.lenny.project.profile.domain.*
+import org.lenny.project.providers.domain.repository.ProviderNotFoundException
+import org.lenny.project.providers.domain.repository.ProvidersRepository
 import org.lenny.project.setup.domain.model.ProviderProfessionalProfile
 import org.lenny.project.language.domain.AppLanguageRepository
 import org.lenny.project.navigation.session.MainSessionStore
 import org.lenny.project.utils.compressImageIfNeeded
+import kotlin.math.roundToInt
 
 class ProviderProfileViewModel(
     private val repository: ProviderProfileRepository,
     accountRepository: ProfileAccountRepository,
     private val session: SessionManager,
     languages: AppLanguageRepository? = null,
-    private val store: MainSessionStore? = null
+    private val store: MainSessionStore? = null,
+    private val providersRepository: ProvidersRepository? = null
 ) : ViewModel() {
     private val accountId = session.currentUser.value?.id
     private val state = MutableStateFlow(buildInitialState())
@@ -47,8 +56,12 @@ class ProviderProfileViewModel(
         store?.appPreferencesFlow
     )
 
+    private var reputationJob: Job? = null
+    private var loadMoreReviewsJob: Job? = null
+
     init {
         load()
+        loadReputation()
     }
 
 //    private fun buildInitialState(): ProviderProfileUiState {
@@ -163,6 +176,9 @@ class ProviderProfileViewModel(
                 }
             }
 
+            ProviderProfileUiEvent.RetryReputation -> loadReputation()
+            ProviderProfileUiEvent.LoadMoreReviews -> loadMoreReviews()
+
             is ProviderProfileUiEvent.UploadPreviousWork -> uploadPreviousWork(event.title, event.description, event.file)
         }
     }
@@ -173,6 +189,7 @@ class ProviderProfileViewModel(
         account.onEvent(ProfileAccountUiEvent.Retry)
         account.onEvent(ProfileAccountUiEvent.RefreshVerification)
         load(isPullRefresh = true)
+        loadReputation()
     }
 
     private fun load(isPullRefresh: Boolean = false) {
@@ -384,5 +401,112 @@ class ProviderProfileViewModel(
                 }
             }
         }
+    }
+
+    private fun loadReputation() {
+        val id = accountId ?: return
+        val repo = providersRepository ?: return
+        reputationJob?.cancel()
+        loadMoreReviewsJob?.cancel()
+        state.update { it.copy(reputation = it.reputation.copy(isLoading = true, failed = false)) }
+        reputationJob = viewModelScope.launch {
+            val (providerResult, reviewsResult) = coroutineScope {
+                val providerDeferred = async { repo.getProvider(id) }
+                val reviewsDeferred = async { repo.getProviderReviewsPage(id, page = 0, size = REVIEWS_PAGE_SIZE) }
+                providerDeferred.await() to reviewsDeferred.await()
+            }
+            ensureActive()
+            if (session.currentUser.value?.id != id) return@launch
+
+            val provider = providerResult.getOrNull()
+            val providerNotFound = providerResult.exceptionOrNull() is ProviderNotFoundException
+            val reviewsPage = reviewsResult.getOrNull()
+            val reviews = reviewsPage?.items.orEmpty()
+            val failed = provider == null && !providerNotFound && reviewsPage == null
+
+            val reviewCount = maxOf(
+                provider?.reviewCount ?: 0,
+                reviewsPage?.totalItems?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt() ?: 0,
+                reviews.size
+            )
+            val averageRating = when {
+                provider != null && (provider.reviewCount > 0 || provider.rating > 0f) -> provider.rating
+                reviews.isNotEmpty() -> (reviews.map { it.rating }.average()).toFloat()
+                else -> null
+            }
+            val completedBookings = provider?.completedJobs ?: if (providerNotFound) 0 else null
+
+            state.update { current ->
+                current.copy(
+                    reputation = if (failed) {
+                        current.reputation.copy(
+                            isLoading = false,
+                            isLoadingMoreReviews = false,
+                            failed = true
+                        )
+                    } else {
+                        ProviderReputationUiState(
+                            averageRating = averageRating,
+                            reviewCount = reviewCount,
+                            completedBookings = completedBookings,
+                            reviews = reviews,
+                            ratingCounts = computeRatingCounts(reviews),
+                            isLoading = false,
+                            isLoadingMoreReviews = false,
+                            hasMoreReviews = reviewsPage?.hasNext == true,
+                            currentPage = reviewsPage?.page ?: 0,
+                            failed = false
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    private fun loadMoreReviews() {
+        val id = accountId ?: return
+        val repo = providersRepository ?: return
+        val rep = state.value.reputation
+        if (rep.isLoading || rep.isLoadingMoreReviews || !rep.hasMoreReviews) return
+        val nextPage = rep.currentPage + 1
+        loadMoreReviewsJob?.cancel()
+        state.update { it.copy(reputation = it.reputation.copy(isLoadingMoreReviews = true)) }
+        loadMoreReviewsJob = viewModelScope.launch {
+            val result = repo.getProviderReviewsPage(id, page = nextPage, size = REVIEWS_PAGE_SIZE)
+            ensureActive()
+            if (session.currentUser.value?.id != id) return@launch
+            val page = result.getOrNull()
+            state.update { current ->
+                if (page == null) {
+                    current.copy(reputation = current.reputation.copy(isLoadingMoreReviews = false))
+                } else {
+                    val merged = (current.reputation.reviews + page.items).distinctBy { it.id }
+                    val updatedCount = maxOf(
+                        current.reputation.reviewCount,
+                        page.totalItems.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                        merged.size
+                    )
+                    current.copy(
+                        reputation = current.reputation.copy(
+                            reviews = merged,
+                            reviewCount = updatedCount,
+                            ratingCounts = computeRatingCounts(merged),
+                            isLoadingMoreReviews = false,
+                            hasMoreReviews = page.hasNext,
+                            currentPage = page.page
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun computeRatingCounts(reviews: List<ProviderReview>): Map<Int, Int> {
+        if (reviews.isEmpty()) return emptyMap()
+        return (1..5).associateWith { star -> reviews.count { it.rating.roundToInt() == star } }
+    }
+
+    private companion object {
+        const val REVIEWS_PAGE_SIZE = 20
     }
 }

@@ -3,15 +3,21 @@ package org.lenny.project.profile.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.lenny.project.auth.core.session.SessionManager
+import org.lenny.project.home.ProviderReview
 import org.lenny.project.profile.domain.*
 import org.lenny.project.setup.domain.model.CustomerProfile
 import org.lenny.project.setup.domain.model.CustomerProfileUpdate
 import org.lenny.project.language.domain.AppLanguageRepository
 import org.lenny.project.navigation.session.MainSessionStore
+import kotlin.math.roundToInt
 
 class CustomerProfileViewModel(
     private val repository: CustomerProfileRepository,
@@ -34,6 +40,9 @@ class CustomerProfileViewModel(
         store?.appPreferencesFlow
     )
 
+    private var reputationJob: Job? = null
+    private var loadMoreReviewsJob: Job? = null
+
     init {
         viewModelScope.launch {
             try {
@@ -47,6 +56,7 @@ class CustomerProfileViewModel(
             }
         }
         load()
+        loadReputation()
     }
 
     private fun buildInitialState(): CustomerProfileUiState {
@@ -102,6 +112,9 @@ class CustomerProfileViewModel(
                     )
                 }
             }
+
+            CustomerProfileUiEvent.RetryReputation -> loadReputation()
+            CustomerProfileUiEvent.LoadMoreReviews -> loadMoreReviews()
         }
     }
 
@@ -110,6 +123,7 @@ class CustomerProfileViewModel(
         if (loading || state.value.isSaving || account.currentState.isBusy) return
         account.onEvent(ProfileAccountUiEvent.Retry)
         load(isPullRefresh = true)
+        loadReputation()
     }
 
     private fun load(isPullRefresh: Boolean = false) {
@@ -211,5 +225,105 @@ class CustomerProfileViewModel(
                 state.update { it.copy(isSaving = false, error = e.profileError(saving = true)) }
             }
         }
+    }
+
+    private fun loadReputation() {
+        val id = accountId ?: return
+        reputationJob?.cancel()
+        loadMoreReviewsJob?.cancel()
+        state.update { it.copy(reputation = it.reputation.copy(isLoading = true, failed = false)) }
+        reputationJob = viewModelScope.launch {
+            val (bookingsResult, reviewsResult) = coroutineScope {
+                val bookingsDeferred = async { repository.getCompletedBookingsCount() }
+                val reviewsDeferred = async { repository.getReceivedReviewsPage(id, page = 0, size = REVIEWS_PAGE_SIZE) }
+                bookingsDeferred.await() to reviewsDeferred.await()
+            }
+            ensureActive()
+            if (session.currentUser.value?.id != id) return@launch
+
+            val completedBookings = bookingsResult.getOrNull()
+            val reviewsPage = reviewsResult.getOrNull()
+            val reviews = reviewsPage?.items.orEmpty()
+            val failed = reviewsPage == null
+
+            val reviewCount = maxOf(
+                reviewsPage?.totalItems?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt() ?: 0,
+                reviews.size
+            )
+            val averageRating = if (reviews.isNotEmpty()) {
+                reviews.map { it.rating }.average().toFloat()
+            } else {
+                null
+            }
+
+            state.update { current ->
+                current.copy(
+                    reputation = ProviderReputationUiState(
+                        averageRating = averageRating ?: current.reputation.averageRating,
+                        reviewCount = if (reviewsPage != null) reviewCount else current.reputation.reviewCount,
+                        completedBookings = completedBookings ?: current.reputation.completedBookings,
+                        reviews = if (reviewsPage != null) reviews else current.reputation.reviews,
+                        ratingCounts = if (reviewsPage != null) computeRatingCounts(reviews) else current.reputation.ratingCounts,
+                        isLoading = false,
+                        isLoadingMoreReviews = false,
+                        hasMoreReviews = reviewsPage?.hasNext == true,
+                        currentPage = reviewsPage?.page ?: 0,
+                        failed = failed
+                    )
+                )
+            }
+        }
+    }
+
+    private fun loadMoreReviews() {
+        val id = accountId ?: return
+        val rep = state.value.reputation
+        if (rep.isLoading || rep.isLoadingMoreReviews || !rep.hasMoreReviews) return
+        val nextPage = rep.currentPage + 1
+        loadMoreReviewsJob?.cancel()
+        state.update { it.copy(reputation = it.reputation.copy(isLoadingMoreReviews = true)) }
+        loadMoreReviewsJob = viewModelScope.launch {
+            val result = repository.getReceivedReviewsPage(id, page = nextPage, size = REVIEWS_PAGE_SIZE)
+            ensureActive()
+            if (session.currentUser.value?.id != id) return@launch
+            val page = result.getOrNull()
+            state.update { current ->
+                if (page == null) {
+                    current.copy(reputation = current.reputation.copy(isLoadingMoreReviews = false))
+                } else {
+                    val merged = (current.reputation.reviews + page.items).distinctBy { it.id }
+                    val updatedCount = maxOf(
+                        current.reputation.reviewCount,
+                        page.totalItems.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                        merged.size
+                    )
+                    val updatedAverage = if (merged.isNotEmpty()) {
+                        merged.map { it.rating }.average().toFloat()
+                    } else {
+                        current.reputation.averageRating
+                    }
+                    current.copy(
+                        reputation = current.reputation.copy(
+                            averageRating = updatedAverage,
+                            reviews = merged,
+                            reviewCount = updatedCount,
+                            ratingCounts = computeRatingCounts(merged),
+                            isLoadingMoreReviews = false,
+                            hasMoreReviews = page.hasNext,
+                            currentPage = page.page
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun computeRatingCounts(reviews: List<ProviderReview>): Map<Int, Int> {
+        if (reviews.isEmpty()) return emptyMap()
+        return (1..5).associateWith { star -> reviews.count { it.rating.roundToInt() == star } }
+    }
+
+    private companion object {
+        const val REVIEWS_PAGE_SIZE = 20
     }
 }

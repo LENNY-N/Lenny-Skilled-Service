@@ -9,16 +9,22 @@ import lenny.shared.generated.resources.Res
 import lenny.shared.generated.resources.call_icon
 import lenny.shared.generated.resources.edit_profile_email_address
 import lenny.shared.generated.resources.edit_profile_full_name
+import lenny.shared.generated.resources.edit_profile_jobs_hired
+import lenny.shared.generated.resources.edit_profile_not_provided
 import lenny.shared.generated.resources.edit_profile_personal_information
 import lenny.shared.generated.resources.edit_profile_phone_number
+import lenny.shared.generated.resources.edit_profile_rating
 import lenny.shared.generated.resources.edit_profile_role_customer
 import lenny.shared.generated.resources.email_icon
 import lenny.shared.generated.resources.mail_icon
 import lenny.shared.generated.resources.person_icon
 import lenny.shared.generated.resources.phone_icon
+import lenny.shared.generated.resources.providers_ratings_reviews
+import lenny.shared.generated.resources.review_icon
 import org.jetbrains.compose.resources.stringResource
 import org.lenny.project.profile.components.ErrorText
 import org.lenny.project.profile.components.ProfileHero
+import org.lenny.project.profile.components.ProfileNavigationRow
 import org.lenny.project.profile.components.ProfilePage
 import org.lenny.project.profile.components.ProfilePersonalInfoRow
 import org.lenny.project.profile.components.SaveButton
@@ -36,6 +42,9 @@ fun CustomerEditProfileContent(
     avatar: Painter? = null,
     completedJobs: String? = null,
     rating: String? = null,
+    reviewsLabel: String? = null,
+    ratingsSummary: String? = null,
+    onRatingsReviewsClick: (() -> Unit)? = null,
     isSaving: Boolean = false,
     errorMessage: String? = null,
     emailEditable: Boolean = false,
@@ -59,7 +68,10 @@ fun CustomerEditProfileContent(
             rating = rating,
             isAvatarLoading = isAvatarLoading,
             roleLabel = stringResource(Res.string.edit_profile_role_customer),
-            isIdentityVerified = isIdentityVerified
+            isIdentityVerified = isIdentityVerified,
+            completedJobsLabel = stringResource(Res.string.edit_profile_jobs_hired),
+            reviewsLabel = reviewsLabel ?: stringResource(Res.string.edit_profile_rating),
+            onReviewsClick = onRatingsReviewsClick
         )
         Section(stringResource(Res.string.edit_profile_personal_information)) {
             ProfilePersonalInfoRow(
@@ -99,6 +111,16 @@ fun CustomerEditProfileContent(
             enabled = hasUnsavedChanges,
             onSave = { onSave(draft) }
         )
+        if (onRatingsReviewsClick != null) {
+            Section(stringResource(Res.string.providers_ratings_reviews)) {
+                ProfileNavigationRow(
+                    icon = Res.drawable.review_icon,
+                    title = stringResource(Res.string.providers_ratings_reviews),
+                    subtitle = ratingsSummary ?: stringResource(Res.string.edit_profile_not_provided),
+                    onClick = onRatingsReviewsClick
+                )
+            }
+        }
         accountContent()
         errorMessage?.takeIf { it.isNotBlank() }?.let { ErrorText(it) }
     }

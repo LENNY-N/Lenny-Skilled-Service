@@ -17,7 +17,9 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
@@ -27,10 +29,21 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.util.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import lenny.shared.generated.resources.*
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.math.roundToInt
+import org.lenny.project.auth.core.preferences.ServiceArea
 import org.lenny.project.profile.components.ProfileScreenSkeleton
 import org.lenny.project.profile.components.SmallLabel
+import org.lenny.project.theme.border
+import org.lenny.project.theme.primary
+import org.lenny.project.theme.secondaryText
+import org.lenny.project.theme.softSurface
+import org.lenny.project.theme.softTextGray
+import org.lenny.project.theme.surface
+import org.lenny.project.theme.text
 import org.lenny.project.utils.components.LennyPullToRefreshBox
 import org.lenny.project.utils.components.ShimmerBox
 import org.lenny.project.utils.components.ShimmerCircle
@@ -48,8 +61,10 @@ fun CustomerEditProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val accountState by viewModel.account.uiState.collectAsStateWithLifecycle()
+    var showRatingsReviews by remember { mutableStateOf(false) }
     val currentOnSaved by rememberUpdatedState(onSaved)
     LaunchedEffect(viewModel) { viewModel.effects.collect { currentOnSaved() } }
+    BackHandler(enabled = showRatingsReviews) { showRatingsReviews = false }
 
     var pendingPhotoFile by remember { mutableStateOf<PlatformFile?>(null) }
     val photoPicker = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
@@ -110,68 +125,86 @@ fun CustomerEditProfileScreen(
                             CustomerProfileUiEvent.Retry
                         )
                     }
-                    else CustomerEditProfileContent(
-                        profile = state.draft,
-                        onDraftChanged = { viewModel.onEvent(CustomerProfileUiEvent.DraftChanged(it)) },
-                        onSave = { viewModel.onEvent(CustomerProfileUiEvent.Save) },
-                        onChangePhoto = { photoPicker.launch() },
-                        avatar = if (showCustomerAvatar) customerAvatar else null,
-                        isSaving = state.isSaving,
-                        errorMessage = state.error?.let { stringResource(it.resource()) },
-                        hasUnsavedChanges = state.hasUnsavedChanges,
-                        fieldErrors = state.fieldErrors,
-                        isAvatarLoading = isCustomerAvatarLoading,
-                        isIdentityVerified = accountState.verification.original?.status in setOf(
-                            "VERIFIED",
-                            "APPROVED"
-                        ),
-                        onSettingsClick = { requestLeave(onOpenSettings) },
-                        locationContent = {
-                            var expanded by remember { mutableStateOf(false) }
-                            SmallLabel(stringResource(Res.string.edit_profile_location))
-                            if (state.isLoadingDetails && state.districts.isEmpty()) {
-                                ShimmerBox(
-                                    Modifier.width(180.dp).height(40.dp),
-                                    RoundedCornerShape(8.dp)
-                                )
-                            } else {
-                                Box {
-                                    OutlinedButton(
-                                        onClick = { expanded = true },
-                                        enabled = !state.isSaving
-                                    ) {
-                                        Text(state.draft.location.ifBlank { stringResource(Res.string.edit_profile_location) })
-                                    }
-                                    DropdownMenu(
-                                        expanded,
-                                        { expanded = false },
-                                        modifier = Modifier.heightIn(max = 280.dp)
-                                    ) {
-                                        state.districts.forEach { area ->
-                                            DropdownMenuItem(text = { Text(area.name) }, onClick = {
-                                                viewModel.onEvent(
-                                                    CustomerProfileUiEvent.DraftChanged(
-                                                        state.draft.copy(
-                                                            location = area.name,
-                                                            serviceAreaId = area.id
-                                                        )
-                                                    )
-                                                )
-                                                expanded = false
-                                            })
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        accountContent = {
-                            ProfileAccountContent(
-                                accountState,
-                                viewModel.account,
-                                onSaved
-                            )
+                    else if (showRatingsReviews) {
+                        ProviderRatingsReviewsSubScreen(
+                            reputation = state.reputation,
+                            onRetry = { viewModel.onEvent(CustomerProfileUiEvent.RetryReputation) },
+                            onLoadMoreReviews = { viewModel.onEvent(CustomerProfileUiEvent.LoadMoreReviews) },
+                            onBack = { showRatingsReviews = false },
+                            completedLabel = stringResource(Res.string.edit_profile_jobs_hired),
+                            subtitle = stringResource(Res.string.edit_profile_customer_ratings_reviews_subtitle)
+                        )
+                    }
+                    else {
+                        val reputation = state.reputation
+                        val formattedRating = reputation.averageRating?.let { value ->
+                            val tenths = (value * 10f).roundToInt()
+                            "${tenths / 10}.${tenths % 10}"
                         }
-                    )
+                        val reviewCountText = pluralStringResource(
+                            Res.plurals.ui_review_count,
+                            reputation.reviewCount,
+                            reputation.reviewCount
+                        )
+                        val ratingsSummary = when {
+                            formattedRating != null -> stringResource(
+                                Res.string.edit_profile_ratings_summary_format,
+                                formattedRating,
+                                reviewCountText
+                            )
+                            reputation.reviewCount > 0 -> reviewCountText
+                            else -> stringResource(Res.string.public_provider_no_reviews)
+                        }
+                        CustomerEditProfileContent(
+                            profile = state.draft,
+                            onDraftChanged = { viewModel.onEvent(CustomerProfileUiEvent.DraftChanged(it)) },
+                            onSave = { viewModel.onEvent(CustomerProfileUiEvent.Save) },
+                            onChangePhoto = { photoPicker.launch() },
+                            avatar = if (showCustomerAvatar) customerAvatar else null,
+                            completedJobs = reputation.completedBookings?.toString()
+                                ?: if (!reputation.isLoading) "0" else null,
+                            rating = formattedRating,
+                            reviewsLabel = if (reputation.reviewCount > 0) reviewCountText else null,
+                            ratingsSummary = ratingsSummary,
+                            onRatingsReviewsClick = { showRatingsReviews = true },
+                            isSaving = state.isSaving,
+                            errorMessage = state.error?.let { stringResource(it.resource()) },
+                            hasUnsavedChanges = state.hasUnsavedChanges,
+                            fieldErrors = state.fieldErrors,
+                            isAvatarLoading = isCustomerAvatarLoading,
+                            isIdentityVerified = accountState.verification.original?.status in setOf(
+                                "VERIFIED",
+                                "APPROVED"
+                            ),
+                            onSettingsClick = { requestLeave(onOpenSettings) },
+                            locationContent = {
+                                CustomerDistrictDropdown(
+                                    selectedLocation = state.draft.location,
+                                    selectedServiceAreaId = state.draft.serviceAreaId,
+                                    districts = state.districts,
+                                    isLoading = state.isLoadingDetails && state.districts.isEmpty(),
+                                    enabled = !state.isSaving,
+                                    onSelect = { area ->
+                                        viewModel.onEvent(
+                                            CustomerProfileUiEvent.DraftChanged(
+                                                state.draft.copy(
+                                                    location = area.name,
+                                                    serviceAreaId = area.id
+                                                )
+                                            )
+                                        )
+                                    }
+                                )
+                            },
+                            accountContent = {
+                                ProfileAccountContent(
+                                    accountState,
+                                    viewModel.account,
+                                    onSaved
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -192,7 +225,113 @@ fun CustomerEditProfileScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomerDistrictDropdown(
+    selectedLocation: String,
+    selectedServiceAreaId: String?,
+    districts: List<ServiceArea>,
+    isLoading: Boolean,
+    enabled: Boolean,
+    onSelect: (ServiceArea) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val canExpand = enabled && districts.isNotEmpty()
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SmallLabel(stringResource(Res.string.edit_profile_location))
+        if (isLoading) {
+            ShimmerBox(
+                Modifier.fillMaxWidth().height(52.dp),
+                RoundedCornerShape(8.dp)
+            )
+        } else {
+            ExposedDropdownMenuBox(
+                expanded = expanded && canExpand,
+                onExpandedChange = { expanded = it && canExpand }
+            ) {
+                OutlinedTextField(
+                    value = selectedLocation,
+                    onValueChange = {},
+                    readOnly = true,
+                    enabled = canExpand,
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = stringResource(Res.string.setup_select_district),
+                            fontSize = 12.sp,
+                            color = secondaryText
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(Res.drawable.location_icon),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = primary
+                        )
+                    },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(
+                            expanded = expanded && canExpand
+                        )
+                    },
+                    textStyle = TextStyle(
+                        fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
+                        fontSize = 12.sp,
+                        color = text
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = primary,
+                        unfocusedBorderColor = border,
+                        disabledBorderColor = border,
+                        focusedContainerColor = softSurface,
+                        unfocusedContainerColor = softSurface,
+                        disabledContainerColor = softSurface,
+                        focusedTextColor = text,
+                        unfocusedTextColor = text,
+                        disabledTextColor = softTextGray
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(
+                            ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                            enabled = canExpand
+                        )
+                )
+
+                ExposedDropdownMenu(
+                    expanded = expanded && canExpand,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier.heightIn(max = 250.dp),
+                    containerColor = surface
+                ) {
+                    districts.forEach { area ->
+                        val isSelected = area.id == selectedServiceAreaId ||
+                            (selectedServiceAreaId == null && area.name == selectedLocation)
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = area.name,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) primary else text
+                                )
+                            },
+                            onClick = {
+                                onSelect(area)
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 private enum class ProviderProfileSubScreen {
+    RATINGS_REVIEWS,
     SERVICES_SKILLS,
     SERVICE_AREA,
     YEARS_EXPERIENCE,
@@ -309,6 +448,13 @@ fun ProviderEditProfileScreen(
                         )
                     }
                     else when (activeSubScreen) {
+                        ProviderProfileSubScreen.RATINGS_REVIEWS -> ProviderRatingsReviewsSubScreen(
+                            reputation = state.reputation,
+                            onRetry = { viewModel.onEvent(ProviderProfileUiEvent.RetryReputation) },
+                            onLoadMoreReviews = { viewModel.onEvent(ProviderProfileUiEvent.LoadMoreReviews) },
+                            onBack = { activeSubScreen = null }
+                        )
+
                         ProviderProfileSubScreen.SERVICES_SKILLS -> ProviderServicesSkillsSubScreen(
                             accountState = accountState,
                             controller = viewModel.account,
@@ -419,6 +565,25 @@ fun ProviderEditProfileScreen(
                             val selectedCategoryNames = accountState.categoryOptions
                                 .filter { cat -> cat.subcategories.any { it.id in selectedIds } }
                                 .joinToString(", ") { it.name }
+                            val reputation = state.reputation
+                            val formattedRating = reputation.averageRating?.let { value ->
+                                val tenths = (value * 10f).roundToInt()
+                                "${tenths / 10}.${tenths % 10}"
+                            }
+                            val reviewCountText = pluralStringResource(
+                                Res.plurals.ui_review_count,
+                                reputation.reviewCount,
+                                reputation.reviewCount
+                            )
+                            val ratingsSummary = when {
+                                formattedRating != null -> stringResource(
+                                    Res.string.edit_profile_ratings_summary_format,
+                                    formattedRating,
+                                    reviewCountText
+                                )
+                                reputation.reviewCount > 0 -> reviewCountText
+                                else -> stringResource(Res.string.public_provider_no_reviews)
+                            }
                             ProviderEditProfileContent(
                                 profile = state.draft,
                                 onDraftChanged = {
@@ -451,6 +616,14 @@ fun ProviderEditProfileScreen(
                                 },
                                 onPortfolioClick = {
                                     activeSubScreen = ProviderProfileSubScreen.PORTFOLIO
+                                },
+                                completedJobs = reputation.completedBookings?.toString()
+                                    ?: if (!reputation.isLoading) "0" else null,
+                                rating = formattedRating,
+                                reviewsLabel = if (reputation.reviewCount > 0) reviewCountText else null,
+                                ratingsSummary = ratingsSummary,
+                                onRatingsReviewsClick = {
+                                    activeSubScreen = ProviderProfileSubScreen.RATINGS_REVIEWS
                                 },
                                 selectedCategorySummary = selectedCategoryNames.ifBlank { state.draft.serviceCategory },
                                 selectedSkillsCount = selectedIds.size,

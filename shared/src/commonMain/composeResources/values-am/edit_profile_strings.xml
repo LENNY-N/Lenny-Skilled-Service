@@ -121,4 +121,13 @@
     <string name="edit_profile_portfolio_subtitle">የጨረሷቸውን ሥራዎች ለደንበኞች ያሳዩ።</string>
     <string name="edit_profile_project_photos">የሥራ ፎቶዎች</string>
     <string name="edit_profile_add_photo">ፎቶ ያክሉ</string>
+    <string name="edit_profile_ratings_reviews_subtitle">ጠቅላላ ደረጃዎን፣ የተጠናቀቁ ቦታ ማስያዣዎችን እና የደንበኛ ግምገማዎችን ይመልከቱ።</string>
+    <string name="edit_profile_completed_bookings">የተጠናቀቁ ቦታ ማስያዣዎች</string>
+    <string name="edit_profile_received_reviews">የተቀበሉ ግምገማዎች</string>
+    <string name="edit_profile_ratings_summary_format">%1$s ★ · %2$s</string>
+    <string name="edit_profile_load_more_reviews">ተጨማሪ ግምገማዎችን ይጫኑ</string>
+    <string name="edit_profile_reputation_unavailable">ደረጃዎችን እና ግምገማዎችን አሁን መጫን አልተቻለም።</string>
+    <string name="edit_profile_jobs_hired">የተቀጠሩ ሥራዎች</string>
+    <string name="edit_profile_rating">ደረጃ</string>
+    <string name="edit_profile_customer_ratings_reviews_subtitle">ጠቅላላ ደረጃዎን፣ የተቀጠሩ ሥራዎችን እና ከአገልግሎት ሰጪዎች የተቀበሉ ግምገማዎችን ይመልከቱ።</string>
 </resources>
