@@ -1,0 +1,94 @@
+<resources>
+    <string name="support_center_title">የድጋፍ ማዕከል</string>
+    <string name="support_booking_selected">ተዛማጅ ቦታ ማስያዝ</string>
+    <string name="support_booking_details_unavailable">የቦታ ማስያዣ ዝርዝሮች በአሁኑ ጊዜ አይገኙም። እንደገና ለመሞከር ወደ ታች ይጎትቱ።</string>
+    <string name="support_booking_status">ሁኔታ፦ %1$s</string>
+    <string name="support_booking_status_unavailable">ሁኔታው አይገኝም</string>
+    <string name="support_detail_response_title">የድጋፍ ምላሽ</string>
+    <string name="support_detail_response_pending">እስካሁን ምንም የድጋፍ ምላሽ አልተጋራም። አዳዲስ መረጃዎችን ለማየት ወደ ታች ይጎትቱ።</string>
+    <string name="support_booking_none">ምንም ተዛማጅ ቦታ ማስያዝ የለም</string>
+    <string name="support_description_count">%1$d/%2$d</string>
+    <string name="support_detail_related_request">ተዛማጅ የሥራ ጥያቄ</string>
+    <string name="support_error_forbidden">ይህን የድጋፍ ጥያቄ የማግኘት ፈቃድ የለዎትም።</string>
+    <string name="support_error_validation">መግለጫዎን እና ተዛማጅ ቦታ ማስያዣውን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="support_new_request">አዲስ ጥያቄ</string>
+    <string name="support_filter_all">ሁሉም</string>
+    <string name="support_filter_active">ንቁ</string>
+    <string name="support_filter_needs_info">መረጃ ያስፈልጋል</string>
+    <string name="support_filter_resolved">ተፈቷል</string>
+
+    <string name="support_empty_title">ምንም ጥያቄዎች አልቀረቡም</string>
+    <string name="support_empty_subtitle">በመለያዎ ወይም በቦታ ማስያዝ ላይ እገዛ ይፈልጋሉ? ጥያቄ ያቅርቡ እና ሁኔታውን እዚህ ይከታተሉ።</string>
+    <string name="support_empty_filtered_subtitle">ከዚህ ማጣሪያ ጋር የሚዛመድ የድጋፍ ጥያቄ የለም።</string>
+    <string name="support_create_cta">የድጋፍ ጥያቄ ፍጠር</string>
+
+    <string name="support_status_open">ክፍት</string>
+    <string name="support_status_in_review">በግምገማ ላይ</string>
+    <string name="support_status_needs_info">መረጃ ተጠይቋል</string>
+    <string name="support_status_resolved">ተፈቷል</string>
+    <string name="support_status_closed">ተዘግቷል</string>
+
+    <string name="support_type_general">አጠቃላይ ድጋፍ</string>
+    <string name="support_type_booking">የቦታ ማስያዝ አለመግባባት</string>
+    <string name="support_badge_action_needed">እርምጃ ያስፈልጋል</string>
+    <string name="support_badge_admin_replied">አስተዳዳሪ ምላሽ ሰጥቷል</string>
+
+    <string name="support_category_account">መለያ</string>
+    <string name="support_category_billing">ክፍያ እና ደረሰኝ</string>
+    <string name="support_category_booking">የቦታ ማስያዝ ችግር</string>
+    <string name="support_category_conduct">ስነ-ምግባር እና ደህንነት</string>
+    <string name="support_category_technical">ቴክኒካዊ ችግር</string>
+    <string name="support_category_other">ሌላ</string>
+
+    <string name="support_create_title">አዲስ የድጋፍ ጥያቄ</string>
+    <string name="support_create_type_label">የጥያቄ ዓይነት</string>
+    <string name="support_create_category_label">ዘርፍ</string>
+    <string name="support_create_booking_label">ተዛማጅ ቦታ ማስያዝ (አማራጭ)</string>
+    <string name="support_create_booking_placeholder">ቦታ ማስያዝ ይምረጡ</string>
+    <string name="support_create_booking_empty">ለመለያዎ ምንም ቦታ ማስያዣዎች አልተገኙም።</string>
+    <string name="support_create_subject_label">ርዕስ</string>
+    <string name="support_create_subject_placeholder">የችግርዎ አጭር ማጠቃለያ</string>
+    <string name="support_create_description_label">መግለጫ</string>
+    <string name="support_create_description_placeholder">ጠቃሚ ዝርዝሮችን ጨምሮ የተፈጠረውን ይግለጹ…</string>
+    <string name="support_create_attachments_label">ደጋፊ አባሪዎች</string>
+    <string name="support_create_attachments_hint">አማራጭ ስክሪንሾቶች፣ ፎቶዎች ወይም የPDF ሰነዶች (እስከ 5 ፋይሎች)</string>
+    <string name="support_add_attachment">አባሪ አክል</string>
+    <string name="support_remove_attachment">አባሪ አስወግድ</string>
+    <string name="support_submit_button">ጥያቄ አቅርብ</string>
+    <string name="support_submitting">በማቅረብ ላይ…</string>
+    <string name="support_submit_unavailable">ጥያቄዎን አሁን ማቅረብ አልተቻለም። እባክዎ ቆይተው እንደገና ይሞክሩ።</string>
+
+    <string name="support_validation_subject">እባክዎ ለጥያቄዎ ርዕስ ያስገቡ።</string>
+    <string name="support_validation_description">እባክዎ የችግርዎን መግለጫ ያቅርቡ።</string>
+    <string name="support_validation_booking">እባክዎ ይህ ጥያቄ የሚመለከተውን ቦታ ማስያዝ ይምረጡ።</string>
+    <string name="support_attachment_failed">የተመረጠውን ፋይል ማንበብ አልተቻለም።</string>
+    <string name="support_attachment_limit">በአንድ መልዕክት እስከ 5 ፋይሎችን ማያያዝ ይችላሉ።</string>
+
+    <string name="support_detail_title">የድጋፍ ጥያቄ</string>
+    <string name="support_detail_status_label">የጥያቄ ሁኔታ</string>
+    <string name="support_detail_booking_label">የተገናኘ ቦታ ማስያዝ</string>
+    <string name="support_detail_description_label">መግለጫ</string>
+    <string name="support_detail_attachments_label">አባሪዎች</string>
+    <string name="support_detail_responses_label">ዝማኔዎች እና ምላሾች</string>
+    <string name="support_detail_no_responses">እስካሁን ምንም የአስተዳዳሪ ምላሾች የሉም። ቡድናችን ጥያቄዎን በቅርቡ ይገመግማል።</string>
+    <string name="support_detail_sender_admin">የድጋፍ ቡድን</string>
+    <string name="support_detail_sender_user">እርስዎ</string>
+    <string name="support_detail_sender_system">ስርዓት</string>
+
+    <string name="support_detail_needs_info_title">ተጨማሪ መረጃ ተጠይቋል</string>
+    <string name="support_detail_needs_info_hint">እባክዎ መቀጠል እንድንችል የተጠየቁትን ዝርዝሮች ወይም ደጋፊ ፋይሎች ይላኩ።</string>
+    <string name="support_detail_reply_placeholder">ምላሽዎን ይጻፉ…</string>
+    <string name="support_detail_send_reply">መረጃ ላክ</string>
+    <string name="support_detail_sending_reply">በመላክ ላይ…</string>
+    <string name="support_detail_reply_empty">እባክዎ መልዕክት ያስገቡ ወይም ፋይል ያያይዙ።</string>
+
+    <string name="support_detail_resolution_title">መፍትሄ</string>
+    <string name="support_detail_resolution_default">ይህ የድጋፍ ጥያቄ እንደተፈታ ምልክት ተደርጎበታል።</string>
+
+    <string name="support_error_network">የድጋፍ አገልግሎቶችን ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="support_error_unauthenticated">የድጋፍ ማዕከሉን ለመጠቀም እባክዎ እንደገና ይግቡ።</string>
+    <string name="support_error_not_found">የድጋፍ ጥያቄው አልተገኘም።</string>
+    <string name="support_error_generic">የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።</string>
+    <string name="support_retry">እንደገና ሞክር</string>
+    <string name="support_need_help_booking">በዚህ ቦታ ማስያዝ ላይ እገዛ ይፈልጋሉ? ድጋፍን ያግኙ</string>
+</resources>

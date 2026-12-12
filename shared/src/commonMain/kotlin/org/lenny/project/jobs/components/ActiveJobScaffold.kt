@@ -480,6 +480,7 @@ private fun ActiveJobTitleCard(
         ) {
             val categoryLabel = listOf(category, specialization)
                 .filter { it.isNotBlank() }
+                .map { localizedOptionLabel(it) }
                 .joinToString(" · ")
             if (categoryLabel.isNotBlank()) {
                 Surface(

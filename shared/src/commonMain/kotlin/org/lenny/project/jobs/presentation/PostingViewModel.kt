@@ -49,7 +49,6 @@ internal sealed interface PostingUiEvent {
     data object PullRefresh : PostingUiEvent
     data object Pay : PostingUiEvent
     data class BankAccountChanged(val value: String) : PostingUiEvent
-    data class InitializeBankAccount(val value: String) : PostingUiEvent
     data class FtNumberChanged(val value: String) : PostingUiEvent
     data class SubmitFtNumber(val requestId: String) : PostingUiEvent
     data object DismissEligibilityDialog : PostingUiEvent
@@ -87,9 +86,6 @@ internal class PostingViewModel(
             PostingUiEvent.Refresh -> activeRequestId?.let { refresh(it, isPullRefresh = false) }
             PostingUiEvent.PullRefresh -> activeRequestId?.let { refresh(it, isPullRefresh = true) }
             PostingUiEvent.Pay -> activeRequestId?.let(::pay)
-            is PostingUiEvent.InitializeBankAccount -> if (state.value.bankAccount.isEmpty()) {
-                state.update { it.copy(bankAccount = event.value) }
-            }
             is PostingUiEvent.BankAccountChanged -> state.update {
                 it.copy(bankAccount = event.value, bankAccountError = false, error = null, errorDetail = null)
             }

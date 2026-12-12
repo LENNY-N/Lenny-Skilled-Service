@@ -31,4 +31,6 @@
     <string name="public_provider_close_work">ዝጋ</string>
     <string name="public_provider_all_reviews_title">ሁሉም ግምገማዎች</string>
     <string name="public_provider_reviews_retry">ግምገማዎችን እንደገና ይጫኑ</string>
+    <string name="public_provider_report_review">ግምገማውን ሪፖርት አድርግ</string>
+    <string name="public_provider_blocked_invite_notice">ይህን አገልግሎት ሰጪ አግደውታል። ለመገናኘት በቅንብሮች ውስጥ እገዳውን ያንሱ።</string>
 </resources>

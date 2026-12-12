@@ -43,6 +43,7 @@ import org.lenny.project.theme.secondaryText
 import org.lenny.project.theme.softSurface
 import org.lenny.project.theme.softTextGray
 import org.lenny.project.theme.surface
+import org.lenny.project.utils.localizedOptionLabel
 import org.lenny.project.theme.text
 import org.lenny.project.utils.components.LennyPullToRefreshBox
 import org.lenny.project.utils.components.ShimmerBox
@@ -251,7 +252,7 @@ private fun CustomerDistrictDropdown(
                 onExpandedChange = { expanded = it && canExpand }
             ) {
                 OutlinedTextField(
-                    value = selectedLocation,
+                    value = localizedOptionLabel(selectedLocation),
                     onValueChange = {},
                     readOnly = true,
                     enabled = canExpand,
@@ -313,7 +314,7 @@ private fun CustomerDistrictDropdown(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = area.name,
+                                    text = localizedOptionLabel(area.name),
                                     fontSize = 12.sp,
                                     color = if (isSelected) primary else text
                                 )

@@ -33,4 +33,8 @@
     <string name="jobs_list_back">ተመለስ</string>
     <string name="jobs_list_schedule">የተመረጠ ቀጠሮ</string>
     <string name="jobs_list_invitation_message">የግብዣ መልእክት</string>
+    <string name="jobs_list_customer_active_empty">ምንም ንቁ ሥራዎች የሉም</string>
+    <string name="jobs_list_customer_history_empty">እስካሁን የሥራ ታሪክ የለም</string>
+    <string name="jobs_list_customer_active_hint">የተረጋገጡ እና በሂደት ላይ ያሉ ቦታ ማስያዣዎችዎ እዚህ ይታያሉ።</string>
+    <string name="jobs_list_customer_history_hint">የተጠናቀቁ፣ የተሰረዙ እና የተዘጉ ሥራዎች እዚህ ይታያሉ።</string>
 </resources>

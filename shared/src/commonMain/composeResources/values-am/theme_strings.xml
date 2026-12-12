@@ -1,0 +1,18 @@
+<resources>
+    <string name="theme_setting_title">የመተግበሪያ ገጽታ</string>
+    <string name="theme_setting_hint">ብርሃን፣ አማራጭ ብርሃን ወይም ጨለማ ገጽታ ይምረጡ</string>
+    <string name="theme_select_title">የመተግበሪያ ገጽታ</string>
+    <string name="theme_select_description">በመተግበሪያው ውስጥ ጥቅም ላይ የሚውለውን የቀለም ገጽታ ይምረጡ።</string>
+    <string name="theme_system">የስርዓት ነባሪ</string>
+    <string name="theme_system_desc">በመሳሪያው መሰረት መደበኛ ብርሃን ወይም ጨለማ</string>
+    <string name="theme_light_main">መደበኛ ብርሃን</string>
+    <string name="theme_light_main_desc">ቲል እና ሞቅ ያለ ነጭ</string>
+    <string name="theme_light_alt">ኢንዲጎ ብርሃን</string>
+    <string name="theme_light_alt_desc">ጥልቅ ኢንዲጎ እና ለስላሳ ግራጫ</string>
+    <string name="theme_dark">ጨለማ</string>
+    <string name="theme_dark_desc">ከሰል እና ደማቅ ቲል</string>
+    <string name="theme_loading">የገጽታ ምርጫዎን በመጫን ላይ…</string>
+    <string name="theme_saving">ገጽታን በማስቀመጥ ላይ…</string>
+    <string name="theme_load_failed">የገጽታ ምርጫዎን መጫን አልተቻለም። ነባሪውን ገጽታ በመጠቀም ላይ።</string>
+    <string name="theme_save_failed">ገጽታውን ማስቀመጥ አልተቻለም። የቀድሞው ገጽታ ተይዟል። እባክዎ እንደገና ይሞክሩ።</string>
+</resources>

@@ -98,6 +98,7 @@ import org.lenny.project.theme.softTextGray
 import org.lenny.project.theme.surface
 import org.lenny.project.theme.tealTint
 import org.lenny.project.theme.text
+import org.lenny.project.utils.localizedOptionLabel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -409,7 +410,7 @@ internal fun ProviderServiceAreaSubScreen(
                             }
                             onDraftChanged(state.draft.copy(location = nextList.joinToString(", ")))
                         },
-                        label = { Text(district.name, fontSize = 12.sp) },
+                        label = { Text(localizedOptionLabel(district.name), fontSize = 12.sp) },
                         leadingIcon = {
                             Icon(
                                 painter = painterResource(Res.drawable.main_location_icon),

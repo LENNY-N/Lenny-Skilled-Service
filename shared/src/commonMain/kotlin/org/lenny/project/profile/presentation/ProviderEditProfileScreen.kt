@@ -68,6 +68,7 @@ import org.lenny.project.profile.components.SaveButton
 import org.lenny.project.profile.components.Section
 import org.lenny.project.theme.border as profileBorder
 import org.lenny.project.utils.components.ShimmerLine
+import org.lenny.project.utils.localizedServiceArea
 
 /** Scrollable provider profile content; the hosting screen owns bottom navigation and sub-screens. */
 @Composable
@@ -191,7 +192,7 @@ fun ProviderEditProfileContent(
             ProfileNavigationRow(
                 icon = Res.drawable.main_location_icon,
                 title = stringResource(Res.string.edit_profile_service_area),
-                subtitle = draft.location.ifBlank { notConfigured },
+                subtitle = draft.location.takeIf { it.isNotBlank() }?.let { localizedServiceArea(it) } ?: notConfigured,
                 onClick = onServiceAreaClick
             )
             HorizontalDivider(color = profileBorder)

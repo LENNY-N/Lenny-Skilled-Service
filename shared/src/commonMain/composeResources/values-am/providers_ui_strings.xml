@@ -70,4 +70,5 @@
     <string name="providers_invite_to_job">ወደ ሥራ ይጋብዙ</string>
     <string name="providers_general_service_area_coverage_in_addis_ababa">በአዲስ አበባ ያለው አጠቃላይ የአገልግሎት ክልል።</string>
     <string name="providers_default_request_title">የወጥ ቤት ማጠቢያ ፍሳሽ\nጥገና</string>
+    <string name="providers_already_invited">ቀድሞውኑ ተጋብዟል</string>
 </resources>

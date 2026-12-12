@@ -170,9 +170,7 @@ internal fun PostingFeeTransferScreen(
     val displayAmount = (amount.roundToLong().takeIf { it > 0 } ?: 200L).toString()
     val displayCurrency = currency.ifBlank { stringResource(Res.string.home_etb) }
 
-    val initialBankAccount = stringResource(Res.string.marketplace_cbe_account_number)
     LaunchedEffect(requestId, viewModel) {
-        viewModel.onEvent(PostingUiEvent.InitializeBankAccount(initialBankAccount))
         viewModel.onEvent(PostingUiEvent.Open(requestId))
     }
     LaunchedEffect(viewModel) {
